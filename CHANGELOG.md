@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.3.4
 
 - Templates bring back the whole look: a template saved with a thin solid line puts the line
   back to thin and solid, not only the text. Templates saved earlier fill in what they lack
