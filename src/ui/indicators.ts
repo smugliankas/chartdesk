@@ -169,7 +169,21 @@ export function setupIndicatorsUi(opts: {
   manager.onChange(() => requestAnimationFrame(layout));
   syncCounts();
   new ResizeObserver(() => layout()).observe(chart);
-  // Dragging the border between panes changes their sizes without resizing the chart.
+  // Dragging the border between panes changes their sizes without resizing the chart: while a
+  // button is held on the chart, the rows are placed again every frame (the chart moves its
+  // panes in its own frame, so one look per mouse move would trail behind).
+  let holding = false;
+  const follow = () => {
+    layout();
+    if (settingsFor) placeSettings();
+    if (holding) requestAnimationFrame(follow);
+  };
+  chart.addEventListener('pointerdown', () => {
+    if (holding || manager.list.every((c) => INDICATORS[c.kind].pane !== 'own')) return;
+    holding = true;
+    requestAnimationFrame(follow);
+  });
+  window.addEventListener('pointerup', () => (holding = false));
   window.addEventListener('pointerup', () => requestAnimationFrame(layout));
 
   // --- settings panel -------------------------------------------------------------------
@@ -190,7 +204,11 @@ export function setupIndicatorsUi(opts: {
     const hostRect = host.getBoundingClientRect();
     const rowRect = r.row.getBoundingClientRect();
     panel.style.left = `${rowRect.left - hostRect.left}px`;
-    panel.style.top = `${rowRect.bottom - hostRect.top + 6}px`;
+    // Under the row, or above it when there's no room below (RSI's pane is at the bottom).
+    const height = panel.offsetHeight;
+    const below = rowRect.bottom - hostRect.top + 6;
+    const above = rowRect.top - hostRect.top - 6 - height;
+    panel.style.top = `${below + height > hostRect.height - 8 && above >= 8 ? above : Math.max(8, Math.min(below, hostRect.height - height - 8))}px`;
   }
 
   function openSettings(id: string): void {
