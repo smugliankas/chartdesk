@@ -15,9 +15,9 @@ your machine.
 
 - Candlestick chart with volume; timeframes 1m, 5m, 15m, 30m, 1H, 4H, 1D, 1W and 1M
 - Older history loads automatically as you scroll left
-- Indicators: moving average, EMA, Bollinger Bands, VWAP and RSI (in its own pane), as many as
-  you like, each with its own length, price source, color and line width. Values show next to
-  the chart and follow the crosshair; worked out like TradingView's, so they match side by side
+- Indicators: Moving Averages (MA and EMA lines in one, each turned on or off in its settings),
+  Bollinger Bands, VWAP and RSI (in its own pane), each with its own settings. Values show next
+  to the chart and follow the crosshair; worked out like TradingView's, so they match side by side
 - Crypto, forex, gold, oil and stocks with no account: Binance, plus Bybit and Binance
   perpetual futures on traditional markets; one symbol search across all sources (picking
   a result switches the source), plain names, live updates

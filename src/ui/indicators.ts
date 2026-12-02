@@ -1,6 +1,6 @@
 import type { IndicatorManager } from '../indicators/IndicatorManager';
 import { SOURCES, type Source } from '../indicators/math';
-import { INDICATOR_KINDS, INDICATORS, indicatorTitle, type IndicatorConfig } from '../indicators/model';
+import { INDICATOR_COLORS, INDICATOR_KINDS, INDICATORS, indicatorTitle, maLineName, type IndicatorConfig, type MaLine } from '../indicators/model';
 import { enhanceSelect } from './selectMenu';
 import { ICONS } from './tools';
 
@@ -38,7 +38,14 @@ export function setupIndicatorsUi(opts: {
     item.innerHTML = `<span class="indicator-item-head"><span class="indicator-item-name"></span><span class="indicator-item-count"></span></span><span class="indicator-item-text"></span>`;
     item.querySelector('.indicator-item-name')!.textContent = info.name;
     item.querySelector('.indicator-item-text')!.textContent = info.description;
-    item.addEventListener('click', () => manager.add(kind));
+    item.addEventListener('click', () => {
+      // One Moving Averages is enough (its lines are turned on in it): picking it again opens it.
+      const existing = kind === 'ma' ? manager.list.find((c) => c.kind === 'ma') : undefined;
+      if (existing) {
+        closeMenu();
+        openSettings(existing.id);
+      } else manager.add(kind);
+    });
     counts.set(kind, item.querySelector('.indicator-item-count')!);
     menu.append(item);
   }
@@ -118,16 +125,30 @@ export function setupIndicatorsUi(opts: {
     if (settingsFor) placeSettings();
   }
 
-  /** Puts the rows in place: under the main legend, and at the top of each indicator pane. */
+  /**
+   * Puts the rows in place: under the main legend, and at the top of each indicator pane. A
+   * pane the chart hasn't laid out yet (no element, or no height) is tried again next frame.
+   */
+  let retry = 0;
   function layout(): void {
     const hostTop = host.getBoundingClientRect().top;
     mainRows.style.top = `${legend.offsetTop + legend.offsetHeight + 4}px`;
+    let pending = false;
     for (const config of manager.list) {
       const box = paneRows.get(config.id);
       if (!box) continue;
       const el = manager.paneElement(config.id);
-      if (el) box.style.top = `${el.getBoundingClientRect().top - hostTop + 4}px`;
+      const rect = el?.getBoundingClientRect();
+      if (!rect || rect.height === 0) {
+        pending = true;
+        box.style.visibility = 'hidden';
+        continue;
+      }
+      box.style.top = `${rect.top - hostTop + 4}px`;
+      box.style.visibility = '';
     }
+    cancelAnimationFrame(retry);
+    if (pending) retry = requestAnimationFrame(layout);
   }
 
   function showValues(time?: number): void {
@@ -137,19 +158,26 @@ export function setupIndicatorsUi(opts: {
       const r = rows.get(config.id);
       if (!r) continue;
       const v = values.get(config.id) ?? [];
-      r.values.replaceChildren(
-        ...v.map((x) => {
-          const span = document.createElement('span');
-          span.style.color = config.color;
-          span.textContent = x === null ? '–' : manager.format(config, x);
-          return span;
-        }),
-      );
+      const spans: HTMLElement[] = [];
+      v.forEach((x, k) => {
+        const line = config.kind === 'ma' ? config.lines?.[k] : undefined;
+        if (config.kind === 'ma' && !line?.on) return;
+        const span = document.createElement('span');
+        span.style.color = line?.color ?? config.color;
+        const value = x === null ? '–' : manager.format(config, x);
+        // Moving Averages has several lines: each value says which one it is.
+        span.textContent = line ? `${maLineName(line)} ${value}` : value;
+        spans.push(span);
+      });
+      r.values.replaceChildren(...spans);
     }
   }
 
   manager.onChange(render);
   manager.onChange(syncCounts);
+  // The chart lays its panes out a frame later: place the rows again then, and whenever the
+  // bars change (a new symbol can change the price scale's width and the panes with it).
+  manager.onChange(() => requestAnimationFrame(layout));
   syncCounts();
   new ResizeObserver(() => layout()).observe(chart);
   // Dragging the border between panes changes their sizes without resizing the chart.
@@ -226,11 +254,13 @@ export function setupIndicatorsUi(opts: {
       field('Source', select);
       enhanceSelect(select);
     }
-    const color = document.createElement('input');
-    color.type = 'color';
-    color.value = config.color;
-    color.addEventListener('input', () => set({ color: color.value }));
-    field('Color', color);
+    if (config.kind !== 'ma') {
+      const color = document.createElement('input');
+      color.type = 'color';
+      color.value = config.color;
+      color.addEventListener('input', () => set({ color: color.value }));
+      field('Color', color);
+    }
 
     const widths = document.createElement('div');
     widths.className = 'indicator-widths';
@@ -248,8 +278,101 @@ export function setupIndicatorsUi(opts: {
     }
     field('Line width', widths);
 
+    if (config.kind === 'ma') panel.append(maLinesEditor(id));
+
     panel.classList.remove('hidden');
     placeSettings();
+  }
+
+  /**
+   * Moving Averages' lines: each one turned on or off with its box, MA or EMA, its length and
+   * color; lines can be added and taken out.
+   */
+  function maLinesEditor(id: string): HTMLElement {
+    const box = document.createElement('div');
+    box.className = 'ma-lines';
+    const lines = (): MaLine[] => (manager.list.find((c) => c.id === id)?.lines ?? []).map((l) => ({ ...l }));
+    const save = (next: MaLine[]) => manager.update(id, { lines: next });
+    const refresh = () => box.replaceWith(maLinesEditor(id));
+
+    lines().forEach((line, k) => {
+      const row = document.createElement('div');
+      row.className = 'ma-line' + (line.on ? '' : ' off');
+
+      const on = document.createElement('input');
+      on.type = 'checkbox';
+      on.checked = line.on;
+      on.title = line.on ? 'Hide this line' : 'Show this line';
+      on.addEventListener('change', () => {
+        const next = lines();
+        next[k].on = on.checked;
+        save(next);
+        row.classList.toggle('off', !on.checked);
+      });
+
+      const type = document.createElement('button');
+      type.type = 'button';
+      type.className = 'ma-type';
+      type.textContent = line.type === 'ema' ? 'EMA' : 'MA';
+      type.title = 'Switch between MA and EMA';
+      type.addEventListener('click', () => {
+        const next = lines();
+        next[k].type = next[k].type === 'ema' ? 'sma' : 'ema';
+        type.textContent = next[k].type === 'ema' ? 'EMA' : 'MA';
+        save(next);
+      });
+
+      const length = numberInput(line.length, 1, 500, 1);
+      length.title = 'Length';
+      length.addEventListener('change', () => {
+        const n = Math.round(Number(length.value));
+        const next = lines();
+        if (n >= 1 && n <= 500) {
+          next[k].length = n;
+          save(next);
+        } else length.value = String(next[k].length);
+      });
+
+      const color = document.createElement('input');
+      color.type = 'color';
+      color.value = line.color;
+      color.title = 'Color';
+      color.addEventListener('input', () => {
+        const next = lines();
+        next[k].color = color.value;
+        save(next);
+      });
+
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'ma-remove';
+      remove.innerHTML = ICONS.close;
+      remove.title = 'Remove this line';
+      remove.disabled = lines().length <= 1;
+      remove.addEventListener('click', () => {
+        save(lines().filter((_, i) => i !== k));
+        refresh();
+      });
+
+      row.append(on, type, length, color, remove);
+      box.append(row);
+    });
+
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'ma-add';
+    add.textContent = '+ Add line';
+    add.addEventListener('click', () => {
+      const current = lines();
+      const used = new Set(current.map((l) => l.color.toLowerCase()));
+      const lengths = [20, 50, 100, 200, 9, 10, 21, 30, 55, 89, 144];
+      const length = lengths.find((n) => !current.some((l) => l.type === 'sma' && l.length === n)) ?? 20;
+      const color = INDICATOR_COLORS.find((c) => !used.has(c)) ?? INDICATOR_COLORS[0];
+      save([...current, { type: 'sma', length, color, on: true }]);
+      refresh();
+    });
+    box.append(add);
+    return box;
   }
 
   // --- closing ----------------------------------------------------------------------------
@@ -266,7 +389,13 @@ export function setupIndicatorsUi(opts: {
   });
 
   render();
-  return { showValues };
+  requestAnimationFrame(layout);
+  return {
+    showValues: (time?: number) => {
+      showValues(time);
+      layout();
+    },
+  };
 }
 
 function numberInput(value: number, min: number, max: number, step: number): HTMLInputElement {

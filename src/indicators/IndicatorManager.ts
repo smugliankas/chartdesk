@@ -103,19 +103,21 @@ export class IndicatorManager {
     this.drawn = this.configs.map((config) => {
       const own = INDICATORS[config.kind].pane === 'own';
       const pane = own ? nextPane++ : 0;
-      const lineCount = config.kind === 'bb' ? 3 : 1;
+      const lineCount = config.kind === 'bb' ? 3 : config.kind === 'ma' ? (config.lines ?? []).length : 1;
       const series: ISeriesApi<'Line'>[] = [];
       for (let k = 0; k < lineCount; k++) {
-        const middle = config.kind === 'bb' && k === 0;
+        const band = config.kind === 'bb' && k > 0;
+        const maLine = config.kind === 'ma' ? config.lines![k] : null;
         series.push(
           chart.addSeries(
             LineSeries,
             {
-              color: config.kind === 'bb' && !middle ? withAlpha(config.color, 0.75) : config.color,
+              color: maLine ? maLine.color : band ? withAlpha(config.color, 0.75) : config.color,
               lineWidth: config.width as 1 | 2 | 3 | 4,
-              visible: !config.hidden,
+              // A Moving Averages line turned off in the settings is not drawn.
+              visible: !config.hidden && (!maLine || maLine.on),
               priceLineVisible: false,
-              lastValueVisible: !(config.kind === 'bb' && !middle),
+              lastValueVisible: !band,
               crosshairMarkerVisible: false,
               ...(own
                 ? {
@@ -165,6 +167,10 @@ export class IndicatorManager {
       }
       d.series.forEach((s, k) => {
         const values = d.lines[k];
+        if (values.length === 0 && candles.length > 0) {
+          if (all) s.setData([]); // a line turned off
+          return;
+        }
         if (all || values.length === 0) s.setData(values.map((v, i) => point(this.times[i], v)));
         else {
           // A new bar: the one before it is final now, so give it its last value too.
@@ -180,10 +186,9 @@ export class IndicatorManager {
 function compute(c: IndicatorConfig, candles: readonly Candle[]): (number | null)[][] {
   const src = sourceOf(candles, c.source);
   switch (c.kind) {
-    case 'sma':
-      return [sma(src, c.length)];
-    case 'ema':
-      return [ema(src, c.length)];
+    case 'ma':
+      // Lines turned off are skipped (an empty list), so they cost nothing.
+      return (c.lines ?? []).map((l) => (!l.on ? [] : l.type === 'ema' ? ema(src, l.length) : sma(src, l.length)));
     case 'rsi':
       return [rsi(src, c.length)];
     case 'vwap':

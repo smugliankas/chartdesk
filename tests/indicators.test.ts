@@ -60,21 +60,40 @@ describe('indicator math', () => {
 });
 
 describe('indicator settings', () => {
-  it('gives each new indicator of a kind the next usual length and a color not in use', async () => {
-    const { newIndicator, indicatorTitle } = await import('../src/indicators/model');
-    const a = newIndicator('ema', [], 'a');
-    const b = newIndicator('ema', [a], 'b');
-    const c = newIndicator('ema', [a, b], 'c');
-    expect([a.length, b.length, c.length]).toEqual([20, 50, 100]);
-    // Once the usual and the other common lengths are all there, the next free one.
-    const many = [20, 50, 100, 200, 9, 10, 21, 30, 34, 55, 89, 144, 150, 233, 300].map((length, i) => ({ ...a, id: `m${i}`, length }));
-    expect(newIndicator('ema', many.slice(0, 4), 'x').length).toBe(9);
-    expect(newIndicator('ema', many, 'y').length).toBe(301);
-    expect(new Set([a.color, b.color, c.color]).size).toBe(3);
-    // Each kind counts its own: an MA after an EMA 20 still starts at 20.
-    expect(newIndicator('sma', [a], 'z').length).toBe(20);
-    expect(indicatorTitle(a)).toBe('EMA 20 close');
+  it('Moving Averages comes with its usual lines, EMA 20, MA 20 and MA 50 turned on', async () => {
+    const { newIndicator, indicatorTitle, maLineName } = await import('../src/indicators/model');
+    const ma = newIndicator('ma', [], 'a');
+    expect(ma.lines!.filter((l) => l.on).map(maLineName)).toEqual(['EMA 20', 'MA 20', 'MA 50']);
+    expect(ma.lines!.map(maLineName)).toEqual(['EMA 9', 'EMA 20', 'EMA 50', 'MA 20', 'MA 50', 'MA 100', 'MA 200']);
+    expect(indicatorTitle(ma)).toBe('Moving Averages close');
     expect(indicatorTitle(newIndicator('bb', [], 'd'))).toBe('BB 20 close 2');
     expect(indicatorTitle(newIndicator('vwap', [], 'e'))).toBe('VWAP hlc3');
+    expect(indicatorTitle(newIndicator('rsi', [], 'f'))).toBe('RSI 14 close');
+  });
+
+  it('gives each new indicator a color not in use', async () => {
+    const { newIndicator } = await import('../src/indicators/model');
+    const a = newIndicator('bb', [], 'a');
+    const b = newIndicator('rsi', [a], 'b');
+    expect(a.color).not.toBe(b.color);
+  });
+
+  it('turns separate MA and EMA indicators saved before into the lines of one Moving Averages', async () => {
+    const { loadIndicators, maLineName } = await import('../src/indicators/model');
+    const saved = [
+      { id: 'x', kind: 'rsi', length: 14, source: 'close', mult: 2, color: '#111111', width: 2 },
+      { id: 'e20', kind: 'ema', length: 20, source: 'close', mult: 2, color: '#123456', width: 2 },
+      { id: 's50', kind: 'sma', length: 50, source: 'close', mult: 2, color: '#abcdef', width: 2 },
+      { id: 's33', kind: 'sma', length: 33, source: 'close', mult: 2, color: '#000000', width: 2, hidden: true },
+    ];
+    const storage = { getItem: () => JSON.stringify(saved) } as unknown as Storage;
+    const list = loadIndicators(storage);
+    expect(list.map((c) => c.kind)).toEqual(['rsi', 'ma']);
+    const ma = list[1];
+    expect(ma.id).toBe('e20');
+    expect(ma.lines!.filter((l) => l.on).map(maLineName)).toEqual(['EMA 20', 'MA 50']);
+    expect(ma.lines!.find((l) => maLineName(l) === 'EMA 20')!.color).toBe('#123456');
+    // A length that isn't one of the usual lines comes along, off as it was hidden.
+    expect(ma.lines!.at(-1)).toEqual({ type: 'sma', length: 33, color: '#000000', on: false });
   });
 });

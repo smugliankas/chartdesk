@@ -1,6 +1,30 @@
 import type { Source } from './math';
 
-export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'rsi';
+export type IndicatorKind = 'ma' | 'bb' | 'vwap' | 'rsi';
+
+/** One line of the Moving Averages indicator: a simple (MA) or exponential (EMA) average. */
+export interface MaLine {
+  type: 'sma' | 'ema';
+  length: number;
+  color: string;
+  /** Drawn or not: turned on and off in the settings. */
+  on: boolean;
+}
+
+/** The lines a new Moving Averages indicator comes with; EMA 20, MA 20 and MA 50 are on. */
+export const DEFAULT_MA_LINES: readonly MaLine[] = [
+  { type: 'ema', length: 9, color: '#26c6da', on: false },
+  { type: 'ema', length: 20, color: '#f5a623', on: true },
+  { type: 'ema', length: 50, color: '#4f8cff', on: false },
+  { type: 'sma', length: 20, color: '#cddc39', on: true },
+  { type: 'sma', length: 50, color: '#ff7043', on: true },
+  { type: 'sma', length: 100, color: '#ec407a', on: false },
+  { type: 'sma', length: 200, color: '#b0bec5', on: false },
+];
+
+export function maLineName(l: MaLine): string {
+  return `${l.type === 'ema' ? 'EMA' : 'MA'} ${l.length}`;
+}
 
 /** One indicator on the chart, as the user set it up. Kept for every symbol, like TradingView's layout. */
 export interface IndicatorConfig {
@@ -14,6 +38,8 @@ export interface IndicatorConfig {
   color: string;
   width: number;
   hidden?: boolean;
+  /** Moving Averages: its lines. */
+  lines?: MaLine[];
 }
 
 export interface IndicatorInfo {
@@ -30,21 +56,13 @@ export interface IndicatorInfo {
 }
 
 export const INDICATORS: Record<IndicatorKind, IndicatorInfo> = {
-  sma: {
-    name: 'Moving Average',
+  ma: {
+    name: 'Moving Averages',
     short: 'MA',
-    description: 'The average price over the last bars.',
+    description: 'MA and EMA lines in one indicator: EMA 20, MA 20 and MA 50 to start; turn others on in its settings.',
     pane: 'main',
-    lengths: [20, 50, 100, 200],
-    fields: ['length', 'source'],
-  },
-  ema: {
-    name: 'Exponential Moving Average',
-    short: 'EMA',
-    description: 'A moving average that weighs recent bars more, so it turns sooner.',
-    pane: 'main',
-    lengths: [20, 50, 100, 200],
-    fields: ['length', 'source'],
+    lengths: [0],
+    fields: ['source'],
   },
   bb: {
     name: 'Bollinger Bands',
@@ -77,10 +95,10 @@ export const INDICATOR_KINDS = Object.keys(INDICATORS) as IndicatorKind[];
 /** Colors new indicators take in turn (no purple: it reads poorly on the default themes). */
 export const INDICATOR_COLORS: readonly string[] = ['#f5a623', '#4f8cff', '#26c6da', '#cddc39', '#ff7043', '#ec407a', '#ef5350', '#8a8a8a'];
 
-/** The legend's name for an indicator, e.g. "EMA 20 close", "BB 20 close 2" or "VWAP hlc3". */
+/** The legend's name for an indicator, e.g. "Moving Averages close", "BB 20 close 2" or "VWAP hlc3". */
 export function indicatorTitle(c: IndicatorConfig): string {
   const info = INDICATORS[c.kind];
-  const parts = [info.short];
+  const parts = [c.kind === 'ma' ? info.name : info.short];
   if (info.fields.includes('length')) parts.push(String(c.length));
   if (info.fields.includes('source')) parts.push(c.source);
   if (info.fields.includes('mult')) parts.push(String(c.mult));
@@ -101,7 +119,9 @@ export function newIndicator(kind: IndicatorKind, existing: readonly IndicatorCo
     [...info.lengths, ...MORE_LENGTHS].find((l) => !taken(l)) ?? Math.max(...sameKind.map((c) => c.length)) + 1;
   const used = new Set(existing.map((c) => c.color.toLowerCase()));
   const color = INDICATOR_COLORS.find((c) => !used.has(c)) ?? INDICATOR_COLORS[existing.length % INDICATOR_COLORS.length];
-  return { id, kind, length, source: defaultSource(kind), mult: 2, color, width: kind === 'bb' ? 1 : 2 };
+  const config: IndicatorConfig = { id, kind, length, source: defaultSource(kind), mult: 2, color, width: kind === 'bb' ? 1 : 2 };
+  if (kind === 'ma') config.lines = DEFAULT_MA_LINES.map((l) => ({ ...l }));
+  return config;
 }
 
 /** Lengths traders often use, for when the usual ones of a kind are all on the chart. */
@@ -111,11 +131,36 @@ const STORAGE_KEY = 'chartdesk:indicators';
 
 export function loadIndicators(storage: Storage = localStorage): IndicatorConfig[] {
   try {
-    const list = JSON.parse(storage.getItem(STORAGE_KEY) ?? '[]') as IndicatorConfig[];
-    return Array.isArray(list) ? list.filter((c) => c && c.kind in INDICATORS) : [];
+    const list = JSON.parse(storage.getItem(STORAGE_KEY) ?? '[]') as (Omit<IndicatorConfig, 'kind'> & { kind: string })[];
+    return Array.isArray(list) ? mergeMovingAverages(list) : [];
   } catch {
     return [];
   }
+}
+
+/**
+ * Separate MA and EMA indicators (saved before they became one) turn into the lines of one
+ * Moving Averages indicator, where the first of them was; the usual lines they don't cover
+ * are there too, turned off.
+ */
+function mergeMovingAverages(list: (Omit<IndicatorConfig, 'kind'> & { kind: string })[]): IndicatorConfig[] {
+  const old = list.filter((c) => c && (c.kind === 'sma' || c.kind === 'ema'));
+  const out: IndicatorConfig[] = [];
+  for (const c of list) {
+    if (!c) continue;
+    if (c.kind === 'sma' || c.kind === 'ema') {
+      if (c !== old[0]) continue;
+      const lines = DEFAULT_MA_LINES.map((l) => ({ ...l, on: false }));
+      for (const o of old) {
+        const type = o.kind as MaLine['type'];
+        const same = lines.find((l) => l.type === type && l.length === o.length);
+        if (same) Object.assign(same, { on: !o.hidden, color: o.color });
+        else lines.push({ type, length: o.length, color: o.color, on: !o.hidden });
+      }
+      out.push({ ...(c as IndicatorConfig), kind: 'ma', hidden: false, lines });
+    } else if (c.kind in INDICATORS) out.push(c as IndicatorConfig);
+  }
+  return out;
 }
 
 export function saveIndicators(list: readonly IndicatorConfig[], storage: Storage = localStorage): void {
