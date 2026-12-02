@@ -2647,15 +2647,6 @@ button.with-label svg {
   opacity: 0.45;
 }
 
-.session-kz-toggle {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 10px 0 4px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-  cursor: pointer;
-}
 
 .session-time {
   font-variant-numeric: tabular-nums;

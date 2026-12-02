@@ -1,7 +1,7 @@
 import type { Source } from './math';
 import { DEFAULT_SESSION_ZONE, DEFAULT_SESSIONS, type SessionDef } from './sessions';
 
-export type IndicatorKind = 'ma' | 'bb' | 'vwap' | 'rsi' | 'sessions';
+export type IndicatorKind = 'ma' | 'bb' | 'vwap' | 'rsi' | 'sessions' | 'killzones';
 
 /** Where a session's name goes: above its box, inside at its top or bottom, or below it. */
 export type SessionLabelPlace = 'above' | 'top' | 'bottom' | 'below';
@@ -45,9 +45,10 @@ export interface IndicatorConfig {
   hidden?: boolean;
   /** Moving Averages: its lines. */
   lines?: MaLine[];
-  /** Sessions: the sessions and killzones, the time zone their hours are in, and their names. */
+  /** Sessions and ICT Killzones: their sessions, the time zone their hours are in, their names. */
   sessions?: SessionDef[];
   zone?: string;
+  /** Saved before killzones became their own indicator (moved there when loading). */
   killzones?: boolean;
   showNames?: boolean;
   namePlace?: SessionLabelPlace;
@@ -96,7 +97,15 @@ export const INDICATORS: Record<IndicatorKind, IndicatorInfo> = {
   sessions: {
     name: 'Sessions',
     short: 'Sessions',
-    description: 'Asia, London and New York as boxes over their hours, with ICT killzones to turn on.',
+    description: 'Asia, London and New York as boxes over their hours, in the time zone you choose.',
+    pane: 'main',
+    lengths: [0],
+    fields: [],
+  },
+  killzones: {
+    name: 'ICT Killzones',
+    short: 'Killzones',
+    description: "The hours ICT watches: Asia, London and New York AM, with London Close and NY PM to turn on.",
     pane: 'main',
     lengths: [0],
     fields: [],
@@ -119,7 +128,7 @@ export const INDICATOR_COLORS: readonly string[] = ['#f5a623', '#4f8cff', '#26c6
 /** The legend's name for an indicator, e.g. "Moving Averages close", "BB 20 close 2" or "VWAP hlc3". */
 export function indicatorTitle(c: IndicatorConfig): string {
   const info = INDICATORS[c.kind];
-  const parts = [c.kind === 'ma' || c.kind === 'sessions' ? info.name : info.short];
+  const parts = [c.kind === 'ma' || c.kind === 'sessions' || c.kind === 'killzones' ? info.name : info.short];
   if (info.fields.includes('length')) parts.push(String(c.length));
   if (info.fields.includes('source')) parts.push(c.source);
   if (info.fields.includes('mult')) parts.push(String(c.mult));
@@ -142,13 +151,14 @@ export function newIndicator(kind: IndicatorKind, existing: readonly IndicatorCo
   const color = INDICATOR_COLORS.find((c) => !used.has(c)) ?? INDICATOR_COLORS[existing.length % INDICATOR_COLORS.length];
   const config: IndicatorConfig = { id, kind, length, source: defaultSource(kind), mult: 2, color, width: kind === 'bb' ? 1 : 2 };
   if (kind === 'ma') config.lines = DEFAULT_MA_LINES.map((l) => ({ ...l }));
-  if (kind === 'sessions') {
+  if (kind === 'sessions' || kind === 'killzones') {
+    const killzones = kind === 'killzones';
     Object.assign(config, {
-      sessions: DEFAULT_SESSIONS.map((x) => ({ ...x })),
+      sessions: DEFAULT_SESSIONS.filter((x) => x.killzone === killzones).map((x) => ({ ...x })),
       zone: DEFAULT_SESSION_ZONE,
-      killzones: false,
       showNames: true,
-      namePlace: 'above',
+      // Killzones' names under their boxes, the sessions' above theirs: they don't meet.
+      namePlace: killzones ? 'below' : 'above',
       nameAlign: 'left',
       nameSize: 11,
     });
@@ -164,10 +174,30 @@ const STORAGE_KEY = 'chartdesk:indicators';
 export function loadIndicators(storage: Storage = localStorage): IndicatorConfig[] {
   try {
     const list = JSON.parse(storage.getItem(STORAGE_KEY) ?? '[]') as (Omit<IndicatorConfig, 'kind'> & { kind: string })[];
-    return Array.isArray(list) ? mergeMovingAverages(list) : [];
+    return Array.isArray(list) ? splitKillzones(mergeMovingAverages(list)) : [];
   } catch {
     return [];
   }
+}
+
+/**
+ * Killzones used to live inside Sessions: they move to an ICT Killzones indicator of their own
+ * (right after it, with its time zone and names), if they were turned on there.
+ */
+function splitKillzones(list: IndicatorConfig[]): IndicatorConfig[] {
+  const out: IndicatorConfig[] = [];
+  for (const c of list) {
+    if (c.kind !== 'sessions' || !c.sessions?.some((x) => x.killzone)) {
+      out.push(c);
+      continue;
+    }
+    const { killzones: on, ...rest } = c;
+    out.push({ ...rest, sessions: c.sessions.filter((x) => !x.killzone) });
+    if (on && !list.some((x) => x.kind === 'killzones')) {
+      out.push({ ...rest, id: `${c.id}-kz`, kind: 'killzones', sessions: c.sessions.filter((x) => x.killzone), namePlace: 'below' });
+    }
+  }
+  return out;
 }
 
 /**

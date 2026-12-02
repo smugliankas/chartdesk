@@ -23,15 +23,55 @@ export interface SessionDef {
   opacity: number;
 }
 
-/** "local" stands for the computer's own time zone. */
-export const SESSION_ZONES: readonly { id: string; label: string }[] = [
-  { id: 'America/New_York', label: 'New York' },
-  { id: 'Europe/London', label: 'London' },
-  { id: 'Europe/Istanbul', label: 'Istanbul' },
-  { id: 'Asia/Tokyo', label: 'Tokyo' },
-  { id: 'UTC', label: 'UTC' },
-  { id: 'local', label: 'This computer' },
+/**
+ * Time zones to choose from, one city for each offset from UTC, as TradingView lists them.
+ * "local" stands for the computer's own time zone.
+ */
+const ZONES: readonly { id: string; city: string }[] = [
+  { id: 'Pacific/Honolulu', city: 'Honolulu' },
+  { id: 'America/Anchorage', city: 'Anchorage' },
+  { id: 'America/Los_Angeles', city: 'Los Angeles' },
+  { id: 'America/Denver', city: 'Denver' },
+  { id: 'America/Chicago', city: 'Chicago' },
+  { id: 'America/New_York', city: 'New York' },
+  { id: 'America/Halifax', city: 'Halifax' },
+  { id: 'America/Sao_Paulo', city: 'São Paulo' },
+  { id: 'Atlantic/Azores', city: 'Azores' },
+  { id: 'UTC', city: 'UTC' },
+  { id: 'Europe/London', city: 'London' },
+  { id: 'Europe/Berlin', city: 'Berlin' },
+  { id: 'Europe/Athens', city: 'Athens' },
+  { id: 'Europe/Istanbul', city: 'Istanbul' },
+  { id: 'Asia/Dubai', city: 'Dubai' },
+  { id: 'Asia/Karachi', city: 'Karachi' },
+  { id: 'Asia/Kolkata', city: 'Kolkata' },
+  { id: 'Asia/Dhaka', city: 'Dhaka' },
+  { id: 'Asia/Bangkok', city: 'Bangkok' },
+  { id: 'Asia/Singapore', city: 'Singapore' },
+  { id: 'Asia/Tokyo', city: 'Tokyo' },
+  { id: 'Australia/Sydney', city: 'Sydney' },
+  { id: 'Pacific/Auckland', city: 'Auckland' },
 ];
+
+/** "UTC+3", "UTC-5", "UTC+5:30", or "UTC". */
+export function offsetLabel(minutes: number): string {
+  if (minutes === 0) return 'UTC';
+  const sign = minutes > 0 ? '+' : '-';
+  const m = Math.abs(minutes);
+  return `UTC${sign}${Math.floor(m / 60)}${m % 60 ? `:${String(m % 60).padStart(2, '0')}` : ''}`;
+}
+
+/**
+ * The time zones as "(UTC-5) New York", "(UTC+3) Istanbul"…, by their offset today (it moves
+ * with daylight saving), and this computer's own at the end.
+ */
+export function sessionZones(at = Date.now() / 1000): { id: string; label: string }[] {
+  const list = ZONES.map((z) => ({ id: z.id, offset: zoneOffset(z.id, at), city: z.city }))
+    .sort((a, b) => a.offset - b.offset)
+    .map((z) => ({ id: z.id, label: z.id === 'UTC' ? 'UTC' : `(${offsetLabel(z.offset)}) ${z.city}` }));
+  list.push({ id: 'local', label: `(${offsetLabel(zoneOffset('local', at))}) This computer` });
+  return list;
+}
 
 /** New York time, as ICT gives them. */
 export const DEFAULT_SESSION_ZONE = 'America/New_York';

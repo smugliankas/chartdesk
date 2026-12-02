@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { convertTime, sessionBoxes, toMinutes, zoneOffset, type SessionDef } from '../src/indicators/sessions';
+import { convertTime, offsetLabel, sessionBoxes, sessionZones, toMinutes, zoneOffset, type SessionDef } from '../src/indicators/sessions';
+import { loadIndicators, newIndicator } from '../src/indicators/model';
 import type { Candle } from '../src/types';
 
 const utc = (s: string) => Date.parse(s) / 1000;
@@ -53,5 +54,45 @@ describe('sessions', () => {
     expect(convertTime('19:00', 'America/New_York', 'UTC', winter)).toBe('00:00');
     expect(convertTime('16:00', 'Europe/Istanbul', 'America/New_York', winter)).toBe('08:00');
     expect(toMinutes('13:30')).toBe(810);
+  });
+
+  it('lists time zones as TradingView does, by their offset that day', () => {
+    expect(offsetLabel(180)).toBe('UTC+3');
+    expect(offsetLabel(-300)).toBe('UTC-5');
+    expect(offsetLabel(330)).toBe('UTC+5:30');
+    const winter = sessionZones(utc('2026-01-15T12:00:00Z')).map((z) => z.label);
+    expect(winter).toContain('(UTC-5) New York');
+    expect(winter).toContain('(UTC+3) Istanbul');
+    expect(winter).toContain('UTC');
+    expect(winter.indexOf('(UTC-5) New York')).toBeLessThan(winter.indexOf('UTC'));
+    expect(winter.at(-1)).toMatch(/This computer$/);
+    expect(sessionZones(utc('2026-07-15T12:00:00Z')).map((z) => z.label)).toContain('(UTC-4) New York');
+  });
+});
+
+describe('Sessions and ICT Killzones indicators', () => {
+  it('come with their own lists: three sessions, five killzones', () => {
+    expect(newIndicator('sessions', [], 's').sessions!.map((x) => x.name)).toEqual(['Asia', 'London', 'New York']);
+    const kz = newIndicator('killzones', [], 'k');
+    expect(kz.sessions!.map((x) => [x.name, x.on])).toEqual([
+      ['Asia KZ', true],
+      ['London KZ', true],
+      ['NY AM KZ', true],
+      ['London Close KZ', false],
+      ['NY PM KZ', false],
+    ]);
+    expect(kz.namePlace).toBe('below');
+  });
+
+  it('moves killzones saved inside Sessions to an indicator of their own, when they were on', () => {
+    const old = { ...newIndicator('sessions', [], 's'), sessions: [...newIndicator('sessions', [], 'a').sessions!, ...newIndicator('killzones', [], 'b').sessions!] };
+    const load = (killzones: boolean) => loadIndicators({ getItem: () => JSON.stringify([{ ...old, killzones }]) } as unknown as Storage);
+    const on = load(true);
+    expect(on.map((c) => c.kind)).toEqual(['sessions', 'killzones']);
+    expect(on[0].sessions!.length).toBe(3);
+    expect(on[1].sessions!.length).toBe(5);
+    const off = load(false);
+    expect(off.map((c) => c.kind)).toEqual(['sessions']);
+    expect(off[0].sessions!.length).toBe(3);
   });
 });

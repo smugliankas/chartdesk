@@ -1,6 +1,6 @@
 import type { IndicatorManager } from '../indicators/IndicatorManager';
 import { SOURCES, type Source } from '../indicators/math';
-import { convertTime, SESSION_ZONES, type SessionDef } from '../indicators/sessions';
+import { convertTime, sessionZones, type SessionDef } from '../indicators/sessions';
 import type { SessionLabelAlign, SessionLabelPlace } from '../indicators/model';
 import { INDICATOR_COLORS, INDICATOR_KINDS, INDICATORS, indicatorTitle, maLineName, type IndicatorConfig, type MaLine } from '../indicators/model';
 import { enhanceSelect } from './selectMenu';
@@ -263,7 +263,7 @@ export function setupIndicatorsUi(opts: {
       field('Source', select);
       enhanceSelect(select);
     }
-    if (config.kind === 'sessions') {
+    if (config.kind === 'sessions' || config.kind === 'killzones') {
       panel.classList.add('wide');
       panel.append(sessionsEditor(id));
       panel.classList.remove('hidden');
@@ -302,9 +302,8 @@ export function setupIndicatorsUi(opts: {
   }
 
   /**
-   * Sessions: the time zone the hours are in, where the names go, and a row per session
-   * (on/off, name, start, end, line color, fill color, fill opacity). The killzones' rows show
-   * once killzones are turned on.
+   * Sessions and ICT Killzones: the time zone the hours are in, where the names go, and a row
+   * per session (on/off, name, start, end, line color, fill color, fill opacity).
    */
   function sessionsEditor(id: string): HTMLElement {
     const box = document.createElement('div');
@@ -340,7 +339,7 @@ export function setupIndicatorsUi(opts: {
       row(
         'Time zone',
         select(
-          SESSION_ZONES.map((z) => [z.id, z.label] as [string, string]),
+          sessionZones().map((z) => [z.id, z.label] as [string, string]),
           zone,
           (next) => {
             const from = config().zone ?? 'America/New_York';
@@ -383,7 +382,7 @@ export function setupIndicatorsUi(opts: {
 
     const head = document.createElement('div');
     head.className = 'session-row session-head';
-    head.innerHTML = '<span></span><span>Session</span><span>Start</span><span>End</span><span>Lines</span><span>Fill</span><span>Opacity</span>';
+    head.innerHTML = `<span></span><span>${config().kind === 'killzones' ? 'Killzone' : 'Session'}</span><span>Start</span><span>End</span><span>Lines</span><span>Fill</span><span>Opacity</span>`;
     box.append(head);
 
     const sessionRow = (s: SessionDef, k: number) => {
@@ -442,21 +441,7 @@ export function setupIndicatorsUi(opts: {
       return r;
     };
 
-    const all = list();
-    all.forEach((s, k) => !s.killzone && box.append(sessionRow(s, k)));
-
-    const kz = document.createElement('label');
-    kz.className = 'session-kz-toggle';
-    const kzBox = document.createElement('input');
-    kzBox.type = 'checkbox';
-    kzBox.checked = !!config().killzones;
-    kzBox.addEventListener('change', () => {
-      set({ killzones: kzBox.checked });
-      refresh();
-    });
-    kz.append(kzBox, document.createTextNode(' Show ICT killzones'));
-    box.append(kz);
-    if (config().killzones) all.forEach((s, k) => s.killzone && box.append(sessionRow(s, k)));
+    list().forEach((s, k) => box.append(sessionRow(s, k)));
     return box;
   }
 

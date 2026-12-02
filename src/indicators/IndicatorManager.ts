@@ -201,14 +201,16 @@ export class IndicatorManager {
   }
 
   /**
-   * The session boxes, on charts of an hour a bar or less (on longer bars a session is one or
-   * two bars, and the boxes say nothing). Killzones count only while they are turned on.
+   * The Sessions and ICT Killzones boxes, on charts of an hour a bar or less (on longer bars a
+   * session is one or two bars, and the boxes say nothing).
    */
   private updateSessions(candles: readonly Candle[]): void {
-    const config = this.configs.find((c) => c.kind === 'sessions') ?? null;
-    if (!config?.sessions || this.cc.intervalSeconds > 3600) return this.sessions.set([], null);
-    const sessions = config.sessions.map((x) => ({ ...x, on: x.on && (!x.killzone || !!config.killzones) }));
-    this.sessions.set(sessionBoxes(candles, sessions, config.zone ?? 'America/New_York'), config);
+    if (this.cc.intervalSeconds > 3600) return this.sessions.set([]);
+    this.sessions.set(
+      this.configs
+        .filter((c) => (c.kind === 'sessions' || c.kind === 'killzones') && c.sessions)
+        .map((config) => ({ config, boxes: sessionBoxes(candles, config.sessions!, config.zone ?? 'America/New_York') })),
+    );
   }
 
   /** Works the values out again; `all`: give the lines all of them, else only the last bar. */
@@ -244,7 +246,7 @@ export class IndicatorManager {
 
 /** How many lines an indicator draws (sessions draw boxes, no lines). */
 function lineCount(c: IndicatorConfig): number {
-  return c.kind === 'bb' ? 3 : c.kind === 'ma' ? (c.lines ?? []).length : c.kind === 'sessions' ? 0 : 1;
+  return c.kind === 'bb' ? 3 : c.kind === 'ma' ? (c.lines ?? []).length : c.kind === 'sessions' || c.kind === 'killzones' ? 0 : 1;
 }
 
 function compute(c: IndicatorConfig, candles: readonly Candle[]): (number | null)[][] {
@@ -256,6 +258,7 @@ function compute(c: IndicatorConfig, candles: readonly Candle[]): (number | null
     case 'rsi':
       return [rsi(src, c.length)];
     case 'sessions':
+    case 'killzones':
       return [];
     case 'vwap':
       return [vwap(candles, c.source)];
