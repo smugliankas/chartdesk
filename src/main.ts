@@ -643,7 +643,11 @@ let priceAlertPrice: number | null = null;
 let priceAlertHover = false;
 let priceAlertHideTimer: ReturnType<typeof setTimeout> | undefined;
 
+/** While its menu is open, the bell stays where it was clicked. */
+const priceAlertMenuOpen = () => priceAlertButton.classList.contains('open');
+
 function hidePriceAlertButtonSoon(): void {
+  if (priceAlertMenuOpen()) return;
   clearTimeout(priceAlertHideTimer);
   priceAlertHideTimer = setTimeout(() => {
     if (!priceAlertHover) priceAlertButton.classList.add('hidden');
@@ -652,11 +656,13 @@ function hidePriceAlertButtonSoon(): void {
 
 /** Gone at once, like TradingView's: the moment the mouse reaches the price scale. */
 function hidePriceAlertButtonNow(): void {
+  if (priceAlertMenuOpen()) return;
   clearTimeout(priceAlertHideTimer);
   priceAlertButton.classList.add('hidden');
 }
 
 function placePriceAlertButton(y: number | null): void {
+  if (priceAlertMenuOpen()) return;
   // Only over the chart itself, not over an indicator pane below it.
   const price = y === null || y >= cc.paneSize().height ? null : cc.yToPrice(y);
   if (y === null || price === null || !provider.subscribe || drawings.currentTool !== 'cursor' || hoveringAlertLine) {
@@ -710,10 +716,35 @@ chartWrap.addEventListener(
     e.preventDefault();
     e.stopImmediatePropagation();
     priceAlertPress = true;
-    if (priceAlertPrice !== null) addAlertAt(priceAlertPrice);
+    openPriceAlertMenu();
   },
   true,
 );
+
+/**
+ * The bell opens a small menu rather than setting the alert at once, like TradingView's "+":
+ * a stray click near the last bars (where drawing clicks go) only opens the menu, and the alert
+ * takes a second, deliberate click. `Alt/⌥` + `A` still sets it straight away.
+ */
+function openPriceAlertMenu(): void {
+  const price = priceAlertPrice;
+  if (price === null) return;
+  const r = priceAlertButton.getBoundingClientRect();
+  const text = cc.formatPrice(price);
+  priceAlertButton.classList.add('open');
+  showContextMenu(
+    r.left,
+    r.bottom + 4,
+    [
+      { label: `Add alert at ${text}`, icon: ICONS.bell, shortcut: `${ALT}A`, disabled: !provider.subscribe, action: () => addAlertAt(price) },
+      { label: `Horizontal line at ${text}`, icon: ICONS.hline, action: () => drawings.addHorizontalLine(price) },
+    ],
+    () => {
+      priceAlertButton.classList.remove('open');
+      hidePriceAlertButtonSoon();
+    },
+  );
+}
 chartWrap.addEventListener(
   'click',
   (e) => {
@@ -725,7 +756,7 @@ chartWrap.addEventListener(
 );
 // Keyboard: Tab to the bell and press Enter.
 priceAlertButton.addEventListener('click', (e) => {
-  if (e.detail === 0 && priceAlertPrice !== null) addAlertAt(priceAlertPrice);
+  if (e.detail === 0) openPriceAlertMenu();
 });
 
 // Hover an alert line for its price and a × to delete it; drag it to move the alert.

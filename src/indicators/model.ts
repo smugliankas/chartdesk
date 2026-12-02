@@ -35,7 +35,7 @@ export const INDICATORS: Record<IndicatorKind, IndicatorInfo> = {
     short: 'MA',
     description: 'The average price over the last bars.',
     pane: 'main',
-    lengths: [20, 50, 200],
+    lengths: [20, 50, 100, 200],
     fields: ['length', 'source'],
   },
   ema: {
@@ -43,7 +43,7 @@ export const INDICATORS: Record<IndicatorKind, IndicatorInfo> = {
     short: 'EMA',
     description: 'A moving average that weighs recent bars more, so it turns sooner.',
     pane: 'main',
-    lengths: [20, 50, 200],
+    lengths: [20, 50, 100, 200],
     fields: ['length', 'source'],
   },
   bb: {
@@ -95,11 +95,17 @@ export function defaultSource(kind: IndicatorKind): IndicatorConfig['source'] {
 export function newIndicator(kind: IndicatorKind, existing: readonly IndicatorConfig[], id: string): IndicatorConfig {
   const info = INDICATORS[kind];
   const sameKind = existing.filter((c) => c.kind === kind);
-  const length = info.lengths.find((l) => !sameKind.some((c) => c.length === l)) ?? info.lengths[info.lengths.length - 1];
+  const taken = (l: number) => sameKind.some((c) => c.length === l);
+  // The usual lengths first, then other common ones, then the next free one after the longest.
+  const length =
+    [...info.lengths, ...MORE_LENGTHS].find((l) => !taken(l)) ?? Math.max(...sameKind.map((c) => c.length)) + 1;
   const used = new Set(existing.map((c) => c.color.toLowerCase()));
   const color = INDICATOR_COLORS.find((c) => !used.has(c)) ?? INDICATOR_COLORS[existing.length % INDICATOR_COLORS.length];
   return { id, kind, length, source: defaultSource(kind), mult: 2, color, width: kind === 'bb' ? 1 : 2 };
 }
+
+/** Lengths traders often use, for when the usual ones of a kind are all on the chart. */
+const MORE_LENGTHS = [9, 10, 21, 30, 34, 55, 89, 144, 150, 233, 300];
 
 const STORAGE_KEY = 'chartdesk:indicators';
 

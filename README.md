@@ -24,7 +24,8 @@ your machine.
 - Watchlist with live prices and 24h change, mixing symbols from several sources; click a
   symbol to open it
 - Price alerts with sound, desktop notification and on-screen message; set from the bell menu,
-  the bell next to the price scale, `Alt/⌥` + `A`, or on a horizontal or sloped line. Watched for all symbols while ChartDesk is open
+  the bell next to the price scale (it opens a small menu, so a stray click sets nothing),
+  `Alt/⌥` + `A`, or on a horizontal or sloped line. Watched for all symbols while ChartDesk is open
 - Countdown to bar close in the last-price label (can be turned off in the settings)
 - Drawing tools: trend line, ray, extended line, arrow, horizontal line and ray, vertical line,
   cross line, Fibonacci retracement, parallel channel, rectangle, brush, long/short position,

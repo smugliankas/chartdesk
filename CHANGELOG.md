@@ -9,10 +9,15 @@
   The math is TradingView's (Pine's ta.sma, ta.ema, ta.rsi…), so the values match. The same
   indicators stay on every symbol and timeframe, and are kept in backups. The list stays open
   after adding one, so several go on in a row, and shows how many of each are on the chart.
+  Each new moving average takes a length not on the chart yet: 20, 50, 100, 200, then other
+  common ones (9, 21, 55…).
 - Brush: its own button in the toolbar (no longer under the rectangle), a brush icon, and
   `Alt/⌥` + `B`. Strokes are smooth curves, catching every mouse move instead of joining
   points with straight lines, and the brush stays on after a stroke for the next one (Esc or
   the cursor button leaves it).
+- The alert bell beside the price scale opens a small menu ("Add alert at …", "Horizontal line
+  at …") instead of setting an alert at once, as TradingView's does: a stray click near the last
+  bars no longer leaves alerts everywhere. `Alt/⌥` + `A` still sets one straight away.
 
 ## v0.3.4
 

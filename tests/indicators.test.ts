@@ -65,8 +65,14 @@ describe('indicator settings', () => {
     const a = newIndicator('ema', [], 'a');
     const b = newIndicator('ema', [a], 'b');
     const c = newIndicator('ema', [a, b], 'c');
-    expect([a.length, b.length, c.length]).toEqual([20, 50, 200]);
+    expect([a.length, b.length, c.length]).toEqual([20, 50, 100]);
+    // Once the usual and the other common lengths are all there, the next free one.
+    const many = [20, 50, 100, 200, 9, 10, 21, 30, 34, 55, 89, 144, 150, 233, 300].map((length, i) => ({ ...a, id: `m${i}`, length }));
+    expect(newIndicator('ema', many.slice(0, 4), 'x').length).toBe(9);
+    expect(newIndicator('ema', many, 'y').length).toBe(301);
     expect(new Set([a.color, b.color, c.color]).size).toBe(3);
+    // Each kind counts its own: an MA after an EMA 20 still starts at 20.
+    expect(newIndicator('sma', [a], 'z').length).toBe(20);
     expect(indicatorTitle(a)).toBe('EMA 20 close');
     expect(indicatorTitle(newIndicator('bb', [], 'd'))).toBe('BB 20 close 2');
     expect(indicatorTitle(newIndicator('vwap', [], 'e'))).toBe('VWAP hlc3');

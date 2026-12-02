@@ -453,6 +453,11 @@ export class DrawingManager implements DrawingSource {
     });
   }
 
+  /** Adds a horizontal line at a price (from the alert bell's menu), selected. */
+  addHorizontalLine(price: number): void {
+    this.add({ id: newId(), type: 'hline', ...this.styleFor('hline'), price });
+  }
+
   /** Selects a drawing by id (null to clear the selection). */
   select(id: string | null): void {
     const d = id ? this.drawings.find((x) => x.id === id) : null;

@@ -870,7 +870,8 @@ button.link:hover:not(:disabled) {
   pointer-events: none;
 }
 
-.price-alert.hover {
+.price-alert.hover,
+.price-alert.open {
   border-color: var(--accent);
   color: var(--accent);
 }
