@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## v0.4.0
+
+Indicators (Moving Averages, Bollinger Bands, VWAP, RSI, Sessions and ICT Killzones), a
+smoother brush and a safer alert bell.
 
 - Indicators (the new Indicators button): Moving Averages, Bollinger Bands, VWAP and RSI.
   Moving Averages is one indicator with several lines: EMA 9, 20, 50 and MA 20, 50, 100, 200,
