@@ -1,6 +1,11 @@
 import type { Source } from './math';
+import { DEFAULT_SESSION_ZONE, DEFAULT_SESSIONS, type SessionDef } from './sessions';
 
-export type IndicatorKind = 'ma' | 'bb' | 'vwap' | 'rsi';
+export type IndicatorKind = 'ma' | 'bb' | 'vwap' | 'rsi' | 'sessions';
+
+/** Where a session's name goes: above its box, inside at its top or bottom, or below it. */
+export type SessionLabelPlace = 'above' | 'top' | 'bottom' | 'below';
+export type SessionLabelAlign = 'left' | 'center' | 'right';
 
 /** One line of the Moving Averages indicator: a simple (MA) or exponential (EMA) average. */
 export interface MaLine {
@@ -40,6 +45,14 @@ export interface IndicatorConfig {
   hidden?: boolean;
   /** Moving Averages: its lines. */
   lines?: MaLine[];
+  /** Sessions: the sessions and killzones, the time zone their hours are in, and their names. */
+  sessions?: SessionDef[];
+  zone?: string;
+  killzones?: boolean;
+  showNames?: boolean;
+  namePlace?: SessionLabelPlace;
+  nameAlign?: SessionLabelAlign;
+  nameSize?: number;
 }
 
 export interface IndicatorInfo {
@@ -80,6 +93,14 @@ export const INDICATORS: Record<IndicatorKind, IndicatorInfo> = {
     lengths: [1],
     fields: ['source'],
   },
+  sessions: {
+    name: 'Sessions',
+    short: 'Sessions',
+    description: 'Asia, London and New York as boxes over their hours, with ICT killzones to turn on.',
+    pane: 'main',
+    lengths: [0],
+    fields: [],
+  },
   rsi: {
     name: 'Relative Strength Index',
     short: 'RSI',
@@ -98,7 +119,7 @@ export const INDICATOR_COLORS: readonly string[] = ['#f5a623', '#4f8cff', '#26c6
 /** The legend's name for an indicator, e.g. "Moving Averages close", "BB 20 close 2" or "VWAP hlc3". */
 export function indicatorTitle(c: IndicatorConfig): string {
   const info = INDICATORS[c.kind];
-  const parts = [c.kind === 'ma' ? info.name : info.short];
+  const parts = [c.kind === 'ma' || c.kind === 'sessions' ? info.name : info.short];
   if (info.fields.includes('length')) parts.push(String(c.length));
   if (info.fields.includes('source')) parts.push(c.source);
   if (info.fields.includes('mult')) parts.push(String(c.mult));
@@ -121,6 +142,17 @@ export function newIndicator(kind: IndicatorKind, existing: readonly IndicatorCo
   const color = INDICATOR_COLORS.find((c) => !used.has(c)) ?? INDICATOR_COLORS[existing.length % INDICATOR_COLORS.length];
   const config: IndicatorConfig = { id, kind, length, source: defaultSource(kind), mult: 2, color, width: kind === 'bb' ? 1 : 2 };
   if (kind === 'ma') config.lines = DEFAULT_MA_LINES.map((l) => ({ ...l }));
+  if (kind === 'sessions') {
+    Object.assign(config, {
+      sessions: DEFAULT_SESSIONS.map((x) => ({ ...x })),
+      zone: DEFAULT_SESSION_ZONE,
+      killzones: false,
+      showNames: true,
+      namePlace: 'above',
+      nameAlign: 'left',
+      nameSize: 11,
+    });
+  }
   return config;
 }
 

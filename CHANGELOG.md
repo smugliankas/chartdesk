@@ -15,6 +15,13 @@
   what is on the chart; each indicator is there once, and picking one already on the chart
   opens its settings. Changing or adding an indicator only touches its own lines, so the RSI
   pane keeps the height it has.
+- Sessions indicator: Asia, London and New York as boxes over their hours, from each day's
+  high to its low, with the name above, inside or below (left, center or right). Each session
+  has its hours, line color, fill color and fill opacity, and can be turned off. ICT killzones
+  (Asia, London, NY AM, London Close, NY PM) turn on inside its settings. The hours are in a
+  time zone of your choice (New York to start; London, Istanbul, Tokyo, UTC or this
+  computer's); changing it turns the hours into the new zone. Daylight saving follows that
+  zone. Shown on charts of an hour a bar or less.
 - Brush: its own button in the toolbar (no longer under the rectangle), a brush icon, and
   `Alt/⌥` + `B`. Strokes are smooth curves, catching every mouse move instead of joining
   points with straight lines, and the brush stays on after a stroke for the next one (Esc or

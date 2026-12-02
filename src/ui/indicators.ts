@@ -1,5 +1,7 @@
 import type { IndicatorManager } from '../indicators/IndicatorManager';
 import { SOURCES, type Source } from '../indicators/math';
+import { convertTime, SESSION_ZONES, type SessionDef } from '../indicators/sessions';
+import type { SessionLabelAlign, SessionLabelPlace } from '../indicators/model';
 import { INDICATOR_COLORS, INDICATOR_KINDS, INDICATORS, indicatorTitle, maLineName, type IndicatorConfig, type MaLine } from '../indicators/model';
 import { enhanceSelect } from './selectMenu';
 import { ICONS } from './tools';
@@ -261,6 +263,14 @@ export function setupIndicatorsUi(opts: {
       field('Source', select);
       enhanceSelect(select);
     }
+    if (config.kind === 'sessions') {
+      panel.classList.add('wide');
+      panel.append(sessionsEditor(id));
+      panel.classList.remove('hidden');
+      placeSettings();
+      return;
+    }
+    panel.classList.remove('wide');
     if (config.kind !== 'ma') {
       const color = document.createElement('input');
       color.type = 'color';
@@ -289,6 +299,165 @@ export function setupIndicatorsUi(opts: {
 
     panel.classList.remove('hidden');
     placeSettings();
+  }
+
+  /**
+   * Sessions: the time zone the hours are in, where the names go, and a row per session
+   * (on/off, name, start, end, line color, fill color, fill opacity). The killzones' rows show
+   * once killzones are turned on.
+   */
+  function sessionsEditor(id: string): HTMLElement {
+    const box = document.createElement('div');
+    box.className = 'sessions-editor';
+    const config = () => manager.list.find((c) => c.id === id)!;
+    const set = (patch: Partial<IndicatorConfig>) => manager.update(id, patch);
+    const list = (): SessionDef[] => (config().sessions ?? []).map((x) => ({ ...x }));
+    const refresh = () => box.replaceWith(sessionsEditor(id));
+    const row = (label: string, ...controls: HTMLElement[]) => {
+      const r = document.createElement('div');
+      r.className = 'indicator-field';
+      const text = document.createElement('span');
+      text.textContent = label;
+      const right = document.createElement('div');
+      right.className = 'field-controls';
+      right.append(...controls);
+      r.append(text, right);
+      box.append(r);
+      return r;
+    };
+    const select = <T extends string>(options: readonly [T, string][], value: T, onChange: (v: T) => void) => {
+      const el = document.createElement('select');
+      for (const [v, label] of options) el.append(new Option(label, v));
+      el.value = value;
+      el.addEventListener('change', () => onChange(el.value as T));
+      return el;
+    };
+    const enhanceIn = (r: HTMLElement) => r.querySelectorAll('select').forEach((x) => enhanceSelect(x));
+
+    // Time zone: changing it turns the hours into the new zone, keeping the sessions' real hours.
+    const zone = config().zone ?? 'America/New_York';
+    enhanceIn(
+      row(
+        'Time zone',
+        select(
+          SESSION_ZONES.map((z) => [z.id, z.label] as [string, string]),
+          zone,
+          (next) => {
+            const from = config().zone ?? 'America/New_York';
+            set({ zone: next, sessions: list().map((x) => ({ ...x, start: convertTime(x.start, from, next), end: convertTime(x.end, from, next) })) });
+            refresh();
+          },
+        ),
+      ),
+    );
+
+    const names = document.createElement('input');
+    names.type = 'checkbox';
+    names.checked = config().showNames !== false;
+    names.addEventListener('change', () => set({ showNames: names.checked }));
+    const place = select<SessionLabelPlace>(
+      [
+        ['above', 'Above'],
+        ['top', 'Inside top'],
+        ['bottom', 'Inside bottom'],
+        ['below', 'Below'],
+      ],
+      config().namePlace ?? 'above',
+      (v) => set({ namePlace: v }),
+    );
+    const align = select<SessionLabelAlign>(
+      [
+        ['left', 'Left'],
+        ['center', 'Center'],
+        ['right', 'Right'],
+      ],
+      config().nameAlign ?? 'left',
+      (v) => set({ nameAlign: v }),
+    );
+    const size = select(
+      ['10', '11', '12', '13', '14', '16'].map((v) => [v, `${v}px`] as [string, string]),
+      String(config().nameSize ?? 11),
+      (v) => set({ nameSize: Number(v) }),
+    );
+    enhanceIn(row('Names', names, place, align, size));
+
+    const head = document.createElement('div');
+    head.className = 'session-row session-head';
+    head.innerHTML = '<span></span><span>Session</span><span>Start</span><span>End</span><span>Lines</span><span>Fill</span><span>Opacity</span>';
+    box.append(head);
+
+    const sessionRow = (s: SessionDef, k: number) => {
+      const r = document.createElement('div');
+      r.className = 'session-row' + (s.on ? '' : ' off');
+      const update = (patch: Partial<SessionDef>) => {
+        const next = list();
+        next[k] = { ...next[k], ...patch };
+        set({ sessions: next });
+      };
+      const on = document.createElement('input');
+      on.type = 'checkbox';
+      on.checked = s.on;
+      on.addEventListener('change', () => {
+        update({ on: on.checked });
+        r.classList.toggle('off', !on.checked);
+      });
+      const name = document.createElement('input');
+      name.type = 'text';
+      name.value = s.name;
+      name.addEventListener('change', () => update({ name: name.value.trim() || s.name }));
+      // 24-hour "HH:MM" as plain text: a time field would show AM/PM on some computers.
+      const time = (value: string, key: 'start' | 'end') => {
+        const t = document.createElement('input');
+        t.type = 'text';
+        t.className = 'session-time';
+        t.inputMode = 'numeric';
+        t.maxLength = 5;
+        t.placeholder = 'HH:MM';
+        t.value = value;
+        t.addEventListener('change', () => {
+          const m = /^(\d{1,2})[:.]?(\d{2})$/.exec(t.value.trim());
+          if (m && Number(m[1]) < 24 && Number(m[2]) < 60) {
+            t.value = `${m[1].padStart(2, '0')}:${m[2]}`;
+            update({ [key]: t.value });
+          } else t.value = list()[k][key];
+        });
+        return t;
+      };
+      const color = (value: string, key: 'border' | 'fill', title: string) => {
+        const c = document.createElement('input');
+        c.type = 'color';
+        c.value = value;
+        c.title = title;
+        c.addEventListener('input', () => update({ [key]: c.value }));
+        return c;
+      };
+      const opacity = numberInput(s.opacity, 0, 100, 5);
+      opacity.title = 'Fill opacity, %';
+      opacity.addEventListener('change', () => {
+        const v = Math.round(Number(opacity.value));
+        if (v >= 0 && v <= 100) update({ opacity: v });
+        else opacity.value = String(list()[k].opacity);
+      });
+      r.append(on, name, time(s.start, 'start'), time(s.end, 'end'), color(s.border, 'border', 'Top and bottom lines'), color(s.fill, 'fill', 'Fill'), opacity);
+      return r;
+    };
+
+    const all = list();
+    all.forEach((s, k) => !s.killzone && box.append(sessionRow(s, k)));
+
+    const kz = document.createElement('label');
+    kz.className = 'session-kz-toggle';
+    const kzBox = document.createElement('input');
+    kzBox.type = 'checkbox';
+    kzBox.checked = !!config().killzones;
+    kzBox.addEventListener('change', () => {
+      set({ killzones: kzBox.checked });
+      refresh();
+    });
+    kz.append(kzBox, document.createTextNode(' Show ICT killzones'));
+    box.append(kz);
+    if (config().killzones) all.forEach((s, k) => s.killzone && box.append(sessionRow(s, k)));
+    return box;
   }
 
   /**

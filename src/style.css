@@ -2594,3 +2594,70 @@ button.with-label svg {
   padding: 0 10px;
   font-size: 12px;
 }
+
+/* Sessions settings (a wider panel). */
+.indicator-settings.wide {
+  width: 560px;
+}
+
+.sessions-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.field-controls .select-button {
+  min-width: 0;
+}
+
+.session-row {
+  display: grid;
+  grid-template-columns: 18px 1fr 64px 64px 34px 34px 58px;
+  align-items: center;
+  gap: 6px;
+}
+
+.session-head {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.session-row input[type='text'],
+.session-row input[type='number'] {
+  width: 100%;
+  min-width: 0;
+}
+
+.session-row input[type='color'] {
+  width: 34px;
+  height: 24px;
+  padding: 0 2px;
+}
+
+.session-row.off input:not([type='checkbox']) {
+  opacity: 0.45;
+}
+
+.session-kz-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.session-time {
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}

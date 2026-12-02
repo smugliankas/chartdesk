@@ -3,6 +3,8 @@ import type { ChartController } from '../chart/ChartController';
 import { withAlpha } from '../chart/appearance';
 import type { Candle } from '../types';
 import { bollinger, ema, rsi, sma, sourceOf, vwap } from './math';
+import { SessionsPrimitive } from './SessionsPrimitive';
+import { sessionBoxes } from './sessions';
 import { INDICATORS, loadIndicators, newIndicator, saveIndicators, type IndicatorConfig, type IndicatorKind } from './model';
 
 /** Height of a new indicator pane (RSI), in pixels; the user can drag the border to change it. */
@@ -28,7 +30,12 @@ export class IndicatorManager {
   private times: number[] = [];
   private listeners: (() => void)[] = [];
 
+  /** Session boxes are drawn behind the candles rather than as lines. */
+  private readonly sessions: SessionsPrimitive;
+
   constructor(private readonly cc: ChartController) {
+    this.sessions = new SessionsPrimitive(cc);
+    cc.candles.attachPrimitive(this.sessions);
     this.build();
     cc.onData((change) => (change === 'all' ? this.recompute(true) : this.recompute(false)));
   }
@@ -193,11 +200,23 @@ export class IndicatorManager {
     });
   }
 
+  /**
+   * The session boxes, on charts of an hour a bar or less (on longer bars a session is one or
+   * two bars, and the boxes say nothing). Killzones count only while they are turned on.
+   */
+  private updateSessions(candles: readonly Candle[]): void {
+    const config = this.configs.find((c) => c.kind === 'sessions') ?? null;
+    if (!config?.sessions || this.cc.intervalSeconds > 3600) return this.sessions.set([], null);
+    const sessions = config.sessions.map((x) => ({ ...x, on: x.on && (!x.killzone || !!config.killzones) }));
+    this.sessions.set(sessionBoxes(candles, sessions, config.zone ?? 'America/New_York'), config);
+  }
+
   /** Works the values out again; `all`: give the lines all of them, else only the last bar. */
   private recompute(all: boolean): void {
     const candles = this.cc.allCandles();
     const grew = candles.length !== this.times.length;
     this.times = candles.map((c) => c.time);
+    this.updateSessions(candles);
     const precision = this.cc.pricePrecision;
     for (const d of this.drawn) {
       d.lines = compute(d.config, candles);
@@ -223,9 +242,9 @@ export class IndicatorManager {
   }
 }
 
-/** How many lines an indicator draws. */
+/** How many lines an indicator draws (sessions draw boxes, no lines). */
 function lineCount(c: IndicatorConfig): number {
-  return c.kind === 'bb' ? 3 : c.kind === 'ma' ? (c.lines ?? []).length : 1;
+  return c.kind === 'bb' ? 3 : c.kind === 'ma' ? (c.lines ?? []).length : c.kind === 'sessions' ? 0 : 1;
 }
 
 function compute(c: IndicatorConfig, candles: readonly Candle[]): (number | null)[][] {
@@ -236,6 +255,8 @@ function compute(c: IndicatorConfig, candles: readonly Candle[]): (number | null
       return (c.lines ?? []).map((l) => (!l.on ? [] : l.type === 'ema' ? ema(src, l.length) : sma(src, l.length)));
     case 'rsi':
       return [rsi(src, c.length)];
+    case 'sessions':
+      return [];
     case 'vwap':
       return [vwap(candles, c.source)];
     case 'bb': {
