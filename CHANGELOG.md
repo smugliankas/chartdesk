@@ -18,7 +18,8 @@
 - Brush: its own button in the toolbar (no longer under the rectangle), a brush icon, and
   `Alt/⌥` + `B`. Strokes are smooth curves, catching every mouse move instead of joining
   points with straight lines, and the brush stays on after a stroke for the next one (Esc or
-  the cursor button leaves it).
+  the cursor button leaves it). While it is on, the style bar shows the brush's color, width,
+  line style and templates, for the next strokes.
 - The alert bell beside the price scale opens a small menu ("Add alert at …", "Horizontal line
   at …") instead of setting an alert at once, as TradingView's does: a stray click near the last
   bars no longer leaves alerts everywhere. `Alt/⌥` + `A` still sets one straight away.

@@ -786,6 +786,8 @@ alerts.onChange(() => {
 });
 
 drawings.onToolChange((tool) => {
+  // The brush shows the style bar for its own look; other tools hide it.
+  syncStyleBar();
   // A tool picked by shortcut becomes its group's tool, like picking it from the menu.
   showInGroup(tool);
   for (const x of toolGroups) x.button.classList.toggle('active', x.current === tool);

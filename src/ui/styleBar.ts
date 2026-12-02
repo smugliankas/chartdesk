@@ -1,4 +1,4 @@
-import type { DrawingManager } from '../drawings/DrawingManager';
+import { TOOL_STYLE_ID, type DrawingManager } from '../drawings/DrawingManager';
 import { readable, withAlpha } from '../chart/appearance';
 import { enhanceSelect } from './selectMenu';
 import {
@@ -114,7 +114,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
   let paletteTarget: ColorTarget = 'color';
 
   const setColor = (color: string, live = false) => {
-    const d = drawings.selectedDrawing;
+    const d = drawings.styleTarget;
     const patch: DrawingStyle = { [paletteTarget]: color };
     // A box whose inside still follows its border: keep the inside as it is, so the border
     // can get its own color.
@@ -144,7 +144,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
   palette.append(custom);
 
   const currentColor = (target: ColorTarget): string => {
-    const d = drawings.selectedDrawing;
+    const d = drawings.styleTarget;
     if (!d) return '#000000';
     if (target === 'color') return d.color;
     if (target === 'fillColor') return fillOf(d) ?? d.color;
@@ -208,7 +208,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.addEventListener('change', () => {
-      const d = drawings.selectedDrawing;
+      const d = drawings.styleTarget;
       if (!d || d.type !== 'fib') return;
       const set = new Set(fibLevelsOf(d));
       if (box.checked) set.add(level);
@@ -325,7 +325,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
   templateMenu.append(templateList, saveTitle, saveRow);
 
   function renderTemplates(): void {
-    const d = drawings.selectedDrawing;
+    const d = drawings.styleTarget;
     if (!d) return;
     const list = drawings.templatesFor(d.type);
     templateList.replaceChildren();
@@ -424,7 +424,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.addEventListener('change', () => {
-      const d = drawings.selectedDrawing;
+      const d = drawings.styleTarget;
       if (!d) return;
       const set = new Set(d.timeframes ?? TIMEFRAMES);
       if (box.checked) set.add(tf);
@@ -452,7 +452,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
   // --- alert (horizontal and sloped lines) --------------------------------------
   const alertGroup = group();
   const alertButton = button(alertGroup, ICONS.bell, 'Alert when price crosses this line', () => {
-    const d = drawings.selectedDrawing;
+    const d = drawings.styleTarget;
     if (d && alerts) alerts.toggle(d);
   });
 
@@ -480,7 +480,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     labelButton.classList.toggle('active', open(labelMenu));
     templateButton.classList.toggle('active', open(templateMenu));
     levelsButton.classList.toggle('active', open(levelsMenu));
-    tfButton.classList.toggle('active', !!drawings.selectedDrawing?.timeframes || open(tfMenu));
+    tfButton.classList.toggle('active', !!drawings.styleTarget?.timeframes || open(tfMenu));
   }
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closePopovers();
@@ -490,12 +490,15 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
   });
 
   return () => {
-    const d = drawings.currentTool === 'cursor' ? drawings.selectedDrawing : null;
+    const d = drawings.styleTarget;
     bar.classList.toggle('hidden', !d);
     if (!d) {
       closePopovers();
       return;
     }
+    // The brush's own look (no drawing selected): only what shapes the next strokes.
+    const toolMode = d.id === TOOL_STYLE_ID;
+    for (const g of [tfGroup, alertGroup, lockGroup, deleteGroup]) g.classList.toggle('tool-hidden', toolMode);
     const support = styleSupport(d.type);
     colorGroup.classList.toggle('hidden', !support.color);
     zoneGroup.classList.toggle('hidden', !support.zones);

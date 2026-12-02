@@ -69,6 +69,9 @@ const HISTORY_LIMIT = 200;
  *
  * There is no limit on the number of drawings.
  */
+/** Id of the stand-in drawing the style bar edits while the brush is on (see styleTarget). */
+export const TOOL_STYLE_ID = '__tool__';
+
 export class DrawingManager implements DrawingSource {
   drawings: Drawing[] = [];
   preview: Drawing | null = null;
@@ -215,14 +218,26 @@ export class DrawingManager implements DrawingSource {
   }
 
   /**
+   * What the style bar edits: the selected drawing, or, while the brush is on (it stays on from
+   * stroke to stroke, nothing selected), a stand-in for the brush's look, so its color and
+   * width can be set for the next strokes.
+   */
+  get styleTarget(): Drawing | null {
+    if (this.tool === 'cursor') return this.selectedDrawing;
+    if (this.tool === 'brush') return { id: TOOL_STYLE_ID, type: 'brush', ...this.styleFor('brush'), points: [] } as Drawing;
+    return null;
+  }
+
+  /**
    * Changes the style of the selected drawing and remembers it for that tool.
    * With `live`, the change is shown but not yet recorded as an undo step
    * (for color picker dragging); the next non-live call records it.
    */
   setStyle(patch: DrawingStyle, live = false): void {
-    const d = this.selectedDrawing;
+    const d = this.styleTarget;
     if (!d) return;
-    const before = this.styleBefore ?? this.snapshot();
+    const tool = d.id === TOOL_STYLE_ID;
+    const before = tool ? null : (this.styleBefore ?? this.snapshot());
     this.styleBefore = live ? before : null;
 
     const support = styleSupport(d.type);
@@ -240,9 +255,17 @@ export class DrawingManager implements DrawingSource {
     if (support.label && patch.labelPos) clean.labelPos = patch.labelPos;
     if (support.label && patch.labelSize) clean.labelSize = patch.labelSize;
 
+    if (tool) {
+      // The brush's look for the next strokes; nothing drawn changes.
+      const { label: _text, ...look } = clean;
+      this.styleDefaults = { ...this.styleDefaults, [d.type]: { ...this.styleDefaults[d.type], ...look } };
+      if (!live) saveStyleDefaults(this.styleDefaults);
+      this.changed();
+      return;
+    }
     this.drawings = this.drawings.map((x) => (x.id === d.id ? ({ ...x, ...clean } as Drawing) : x));
     if (!live) {
-      this.pushHistory(before);
+      this.pushHistory(before!);
       this.save();
       // New drawings take the look, not the words: the text stays with this drawing (or a template).
       const { label: _text, ...look } = clean;
@@ -261,7 +284,7 @@ export class DrawingManager implements DrawingSource {
 
   /** Saves the selected drawing's style (and text) as a template; a same-named one is replaced. */
   saveTemplate(name: string): void {
-    const d = this.selectedDrawing;
+    const d = this.styleTarget;
     const n = name.trim();
     if (!d || !n) return;
     const list = this.templatesFor(d.type).filter((t) => t.name !== n);
@@ -273,7 +296,7 @@ export class DrawingManager implements DrawingSource {
 
   /** Gives the selected drawing a template's style; new drawings of that kind follow it too. */
   applyTemplate(name: string): void {
-    const d = this.selectedDrawing;
+    const d = this.styleTarget;
     const t = d && this.templatesFor(d.type).find((x) => x.name === name);
     if (!t) return;
     // Whatever the template doesn't say (older templates kept only what was changed) goes back
