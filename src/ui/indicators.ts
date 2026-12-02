@@ -27,8 +27,7 @@ export function setupIndicatorsUi(opts: {
   const menu = document.createElement('div');
   menu.className = 'indicator-menu hidden';
   menu.innerHTML = `<div class="indicator-menu-title">Add an indicator</div>`;
-  // The list stays open, so several can be added in a row (EMA 20, then MA 20, MA 50…); each
-  // item says how many of its kind are on the chart.
+  // The list stays open, so several can be added in a row; an item already on the chart says so.
   const counts = new Map<string, HTMLElement>();
   for (const kind of INDICATOR_KINDS) {
     const info = INDICATORS[kind];
@@ -39,8 +38,9 @@ export function setupIndicatorsUi(opts: {
     item.querySelector('.indicator-item-name')!.textContent = info.name;
     item.querySelector('.indicator-item-text')!.textContent = info.description;
     item.addEventListener('click', () => {
-      // One Moving Averages is enough (its lines are turned on in it): picking it again opens it.
-      const existing = kind === 'ma' ? manager.list.find((c) => c.kind === 'ma') : undefined;
+      // One of each: picking one that is already on the chart opens its settings instead
+      // (Moving Averages has its lines to turn on, the others their length and source).
+      const existing = manager.list.find((c) => c.kind === kind);
       if (existing) {
         closeMenu();
         openSettings(existing.id);
@@ -52,7 +52,7 @@ export function setupIndicatorsUi(opts: {
   const syncCounts = () => {
     for (const [kind, el] of counts) {
       const n = manager.list.filter((c) => c.kind === kind).length;
-      el.textContent = n ? `${n} on chart` : '';
+      el.textContent = n ? 'On chart' : '';
     }
   };
   document.body.append(menu);
@@ -126,29 +126,18 @@ export function setupIndicatorsUi(opts: {
   }
 
   /**
-   * Puts the rows in place: under the main legend, and at the top of each indicator pane. A
-   * pane the chart hasn't laid out yet (no element, or no height) is tried again next frame.
+   * Puts the rows in place: under the main legend, and at the top of each indicator pane, from
+   * the pane heights the chart keeps (not from measuring the page, which can lag a frame behind
+   * while the chart lays its panes out).
    */
-  let retry = 0;
   function layout(): void {
-    const hostTop = host.getBoundingClientRect().top;
     mainRows.style.top = `${legend.offsetTop + legend.offsetHeight + 4}px`;
-    let pending = false;
+    const chartTop = chart.getBoundingClientRect().top - host.getBoundingClientRect().top;
     for (const config of manager.list) {
       const box = paneRows.get(config.id);
-      if (!box) continue;
-      const el = manager.paneElement(config.id);
-      const rect = el?.getBoundingClientRect();
-      if (!rect || rect.height === 0) {
-        pending = true;
-        box.style.visibility = 'hidden';
-        continue;
-      }
-      box.style.top = `${rect.top - hostTop + 4}px`;
-      box.style.visibility = '';
+      const top = manager.paneTop(config.id);
+      if (box && top !== null) box.style.top = `${chartTop + top + 4}px`;
     }
-    cancelAnimationFrame(retry);
-    if (pending) retry = requestAnimationFrame(layout);
   }
 
   function showValues(time?: number): void {

@@ -12,7 +12,9 @@
   top left, and the pane can be resized by dragging its border. The math is TradingView's
   (Pine's ta.sma, ta.ema, ta.rsi…), so the values match. The same indicators stay on every
   symbol and timeframe, and are kept in backups. The list stays open after adding one and shows
-  what is on the chart.
+  what is on the chart; each indicator is there once, and picking one already on the chart
+  opens its settings. Changing or adding an indicator only touches its own lines, so the RSI
+  pane keeps the height it has.
 - Brush: its own button in the toolbar (no longer under the rectangle), a brush icon, and
   `Alt/⌥` + `B`. Strokes are smooth curves, catching every mouse move instead of joining
   points with straight lines, and the brush stays on after a stroke for the next one (Esc or

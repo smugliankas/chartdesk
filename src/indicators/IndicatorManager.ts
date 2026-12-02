@@ -1,4 +1,4 @@
-import { LineSeries, LineStyle, type ISeriesApi, type LineData, type Time, type UTCTimestamp, type WhitespaceData } from 'lightweight-charts';
+import { LineSeries, LineStyle, type IPriceLine, type ISeriesApi, type LineData, type Time, type UTCTimestamp, type WhitespaceData } from 'lightweight-charts';
 import type { ChartController } from '../chart/ChartController';
 import { withAlpha } from '../chart/appearance';
 import type { Candle } from '../types';
@@ -11,6 +11,8 @@ const PANE_HEIGHT = 130;
 interface Drawn {
   config: IndicatorConfig;
   series: ISeriesApi<'Line'>[];
+  /** RSI's 70, 50 and 30 levels. */
+  priceLines: IPriceLine[];
   /** One list of values per line (Bollinger Bands has three), one value per bar. */
   lines: (number | null)[][];
 }
@@ -68,9 +70,18 @@ export class IndicatorManager {
     return out;
   }
 
-  /** The element of the pane an indicator is drawn in (for placing its legend row). */
-  paneElement(id: string): HTMLElement | null {
-    return this.drawn.find((d) => d.config.id === id)?.series[0]?.getPane().getHTMLElement() ?? null;
+  /**
+   * Where the pane an indicator is drawn in starts, in pixels from the top of the chart (for its
+   * legend row): the heights of the panes above it and the 1px borders between them, as the
+   * chart itself counts them. Null when it is not in a pane of its own.
+   */
+  paneTop(id: string): number | null {
+    const index = this.drawn.find((d) => d.config.id === id)?.series[0]?.getPane().paneIndex() ?? 0;
+    if (index <= 0) return null;
+    const panes = this.cc.chart.panes();
+    let top = 0;
+    for (let i = 0; i < index; i++) top += panes[i].getHeight() + 1;
+    return top;
   }
 
   /** Number format for an indicator's values: like the prices, or two decimals for RSI. */
@@ -86,71 +97,100 @@ export class IndicatorManager {
     for (const fn of this.listeners) fn();
   }
 
-  /** Takes all the lines off the chart and draws them again from the settings. */
+  /**
+   * Brings the lines on the chart in line with the settings. Only what changed is touched: an
+   * indicator added or taken out gets or loses its lines, a changed one gets new colors or
+   * widths in place, and the others (and their panes, with the height the user gave them) stay
+   * as they are.
+   */
   private build(): void {
     const chart = this.cc.chart;
-    // Pane heights the user dragged to, kept across the rebuild.
-    const heights = new Map<string, number>();
-    for (const d of this.drawn) {
-      const pane = d.series[0]?.getPane();
-      if (pane && pane.paneIndex() > 0) heights.set(d.config.id, pane.getHeight());
+    const before = new Map(this.drawn.map((d) => [d.config.id, d]));
+    const next: Drawn[] = [];
+    for (const config of this.configs) {
+      const old = before.get(config.id);
+      if (old && old.series.length === lineCount(config) && old.config.kind === config.kind) {
+        before.delete(config.id);
+        this.style(old.series, old.priceLines, config);
+        next.push({ ...old, config });
+      } else next.push(this.create(config));
     }
-    for (const d of this.drawn) for (const s of d.series) chart.removeSeries(s);
-    // Panes left empty by removed indicators go too (from the bottom, so the numbers hold).
-    for (let i = chart.panes().length - 1; i > 0; i--) if (chart.panes()[i].getSeries().length === 0) chart.removePane(i);
-
-    let nextPane = 1;
-    this.drawn = this.configs.map((config) => {
-      const own = INDICATORS[config.kind].pane === 'own';
-      const pane = own ? nextPane++ : 0;
-      const lineCount = config.kind === 'bb' ? 3 : config.kind === 'ma' ? (config.lines ?? []).length : 1;
-      const series: ISeriesApi<'Line'>[] = [];
-      for (let k = 0; k < lineCount; k++) {
-        const band = config.kind === 'bb' && k > 0;
-        const maLine = config.kind === 'ma' ? config.lines![k] : null;
-        series.push(
-          chart.addSeries(
-            LineSeries,
-            {
-              color: maLine ? maLine.color : band ? withAlpha(config.color, 0.75) : config.color,
-              lineWidth: config.width as 1 | 2 | 3 | 4,
-              // A Moving Averages line turned off in the settings is not drawn.
-              visible: !config.hidden && (!maLine || maLine.on),
-              priceLineVisible: false,
-              lastValueVisible: !band,
-              crosshairMarkerVisible: false,
-              ...(own
-                ? {
-                    priceFormat: { type: 'price', precision: 2, minMove: 0.01 },
-                    // RSI always shows 0 to 100, whatever the line does.
-                    autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }),
-                  }
-                : { priceFormat: { type: 'price', precision: this.cc.pricePrecision, minMove: 10 ** -this.cc.pricePrecision } }),
-            },
-            pane,
-          ),
-        );
+    // Indicators taken out (or rebuilt above): their lines go, and a pane left empty with them.
+    for (const d of before.values()) {
+      if (this.drawn.includes(d) && !next.some((n) => n.series === d.series)) {
+        const pane = d.series[0]?.getPane();
+        for (const s of d.series) chart.removeSeries(s);
+        if (pane && pane.paneIndex() > 0 && pane.getSeries().length === 0) chart.removePane(pane.paneIndex());
       }
-      if (own) series[0].priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.08 } });
-      if (config.kind === 'rsi') {
-        for (const level of [70, 50, 30]) {
+    }
+    this.drawn = next;
+    this.recompute(true);
+  }
+
+  /** The lines of a new indicator, over the candles or in a new pane at the bottom. */
+  private create(config: IndicatorConfig): Drawn {
+    const chart = this.cc.chart;
+    const own = INDICATORS[config.kind].pane === 'own';
+    const paneIndex = own ? chart.panes().length : 0;
+    const series: ISeriesApi<'Line'>[] = [];
+    for (let k = 0; k < lineCount(config); k++) {
+      series.push(
+        chart.addSeries(
+          LineSeries,
+          {
+            priceLineVisible: false,
+            crosshairMarkerVisible: false,
+            ...(own
+              ? {
+                  priceFormat: { type: 'price', precision: 2, minMove: 0.01 },
+                  // RSI always shows 0 to 100, whatever the line does.
+                  autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }),
+                }
+              : { priceFormat: { type: 'price', precision: this.cc.pricePrecision, minMove: 10 ** -this.cc.pricePrecision } }),
+          },
+          paneIndex,
+        ),
+      );
+    }
+    const priceLines: IPriceLine[] = [];
+    if (own) {
+      series[0].priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.08 } });
+      series[0].getPane().setHeight(PANE_HEIGHT);
+    }
+    if (config.kind === 'rsi') {
+      for (const level of [70, 50, 30]) {
+        priceLines.push(
           series[0].createPriceLine({
             price: level,
-            color: withAlpha(config.color, level === 50 ? 0.25 : 0.45),
+            color: '',
             lineWidth: 1,
             lineStyle: level === 50 ? LineStyle.Dotted : LineStyle.Dashed,
             axisLabelVisible: false,
-          });
-        }
+          }),
+        );
       }
-      return { config, series, lines: [] };
-    });
-    // Indicator panes keep their height; a new one gets a sensible one, the chart the rest.
-    for (const d of this.drawn) {
-      const pane = d.series[0].getPane();
-      if (pane.paneIndex() > 0) pane.setHeight(heights.get(d.config.id) ?? PANE_HEIGHT);
     }
-    this.recompute(true);
+    this.style(series, priceLines, config);
+    return { config, series, priceLines, lines: [] };
+  }
+
+  /** Colors, widths and visibility from the settings. */
+  private style(series: ISeriesApi<'Line'>[], priceLines: IPriceLine[], config: IndicatorConfig): void {
+    series.forEach((s, k) => {
+      const band = config.kind === 'bb' && k > 0;
+      const maLine = config.kind === 'ma' ? config.lines![k] : null;
+      s.applyOptions({
+        color: maLine ? maLine.color : band ? withAlpha(config.color, 0.75) : config.color,
+        lineWidth: config.width as 1 | 2 | 3 | 4,
+        // A Moving Averages line turned off in the settings is not drawn.
+        visible: !config.hidden && (!maLine || maLine.on),
+        lastValueVisible: !band,
+      });
+    });
+    priceLines.forEach((line) => {
+      const level = line.options().price;
+      line.applyOptions({ color: withAlpha(config.color, level === 50 ? 0.25 : 0.45) });
+    });
   }
 
   /** Works the values out again; `all`: give the lines all of them, else only the last bar. */
@@ -181,6 +221,11 @@ export class IndicatorManager {
       });
     }
   }
+}
+
+/** How many lines an indicator draws. */
+function lineCount(c: IndicatorConfig): number {
+  return c.kind === 'bb' ? 3 : c.kind === 'ma' ? (c.lines ?? []).length : 1;
 }
 
 function compute(c: IndicatorConfig, candles: readonly Candle[]): (number | null)[][] {
