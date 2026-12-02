@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Indicators (the new Indicators button): moving average, EMA, Bollinger Bands, VWAP and RSI.
+  Add as many as you like; each has its length, price source, color and line width (double-click
+  its name or use the gear). Their values show under the symbol's legend and follow the
+  crosshair; RSI gets its own pane below the chart, which can be resized by dragging its border.
+  The math is TradingView's (Pine's ta.sma, ta.ema, ta.rsi…), so the values match. The same
+  indicators stay on every symbol and timeframe, and are kept in backups. The list stays open
+  after adding one, so several go on in a row, and shows how many of each are on the chart.
+- Brush: its own button in the toolbar (no longer under the rectangle), a brush icon, and
+  `Alt/⌥` + `B`. Strokes are smooth curves, catching every mouse move instead of joining
+  points with straight lines, and the brush stays on after a stroke for the next one (Esc or
+  the cursor button leaves it).
+
 ## v0.3.4
 
 - Templates bring back the whole look: a template saved with a thin solid line puts the line

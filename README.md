@@ -15,6 +15,9 @@ your machine.
 
 - Candlestick chart with volume; timeframes 1m, 5m, 15m, 30m, 1H, 4H, 1D, 1W and 1M
 - Older history loads automatically as you scroll left
+- Indicators: moving average, EMA, Bollinger Bands, VWAP and RSI (in its own pane), as many as
+  you like, each with its own length, price source, color and line width. Values show next to
+  the chart and follow the crosshair; worked out like TradingView's, so they match side by side
 - Crypto, forex, gold, oil and stocks with no account: Binance, plus Bybit and Binance
   perpetual futures on traditional markets; one symbol search across all sources (picking
   a result switches the source), plain names, live updates
@@ -50,7 +53,7 @@ your machine.
 | Keys | Action |
 | --- | --- |
 | `Alt/⌥` + `T` `H` `J` `V` `C` | Trend line, horizontal line, horizontal ray, vertical line, cross line |
-| `Alt/⌥` + `R` `F` `L` `S` `N` `M` | Rectangle, Fibonacci, long, short, text, measure |
+| `Alt/⌥` + `R` `F` `L` `S` `N` `M` `B` | Rectangle, Fibonacci, long, short, text, measure, brush |
 | `Alt/⌥` + `A` | Alert at the cursor price |
 | Hold `⌘` (Mac) / `Ctrl` | Magnet while drawing: drawing points snap to open/high/low/close |
 | `⌘/Ctrl` + click | Add a drawing to the selection, or take it out |

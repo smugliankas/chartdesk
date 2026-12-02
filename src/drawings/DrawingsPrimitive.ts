@@ -348,9 +348,14 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
         if (pts.length < 2) break;
         ctx.lineJoin = 'round';
         ctx.lineCap = 'round';
+        // A smooth curve through the points: each one bends the line toward it, and the curve
+        // passes through the midpoints between them (no corners).
         ctx.beginPath();
         ctx.moveTo(pts[0].x, pts[0].y);
-        for (const p of pts.slice(1)) ctx.lineTo(p.x, p.y);
+        for (let i = 1; i < pts.length - 1; i++) {
+          ctx.quadraticCurveTo(pts[i].x, pts[i].y, (pts[i].x + pts[i + 1].x) / 2, (pts[i].y + pts[i + 1].y) / 2);
+        }
+        ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
         ctx.stroke();
         break;
       }

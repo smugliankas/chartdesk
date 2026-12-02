@@ -28,6 +28,8 @@ import { createAlertsPanel } from './ui/alertsPanel';
 import { showContextMenu, type MenuEntry } from './ui/contextMenu';
 import { createSettingsDialog } from './ui/settingsDialog';
 import { setupUpdates } from './ui/updates';
+import { IndicatorManager } from './indicators/IndicatorManager';
+import { setupIndicatorsUi } from './ui/indicators';
 import { createStyleBar } from './ui/styleBar';
 import { attachSymbolSearch } from './ui/symbolSearch';
 import { searchAll } from './providers/search';
@@ -113,6 +115,8 @@ let historyDone = false;
 
 const cc = new ChartController(chartEl);
 const drawings = new DrawingManager(cc, chartEl);
+const indicators = new IndicatorManager(cc);
+const indicatorsUi = setupIndicatorsUi({ button: $<HTMLButtonElement>('indicatorsButton'), host: chartWrap, legend: legendEl, chart: chartEl, manager: indicators });
 const countdown = new BarCountdown(cc);
 cc.candles.attachPrimitive(countdown);
 /** Timeframe of the live (still forming) bars on screen, or null for static data like a CSV file. */
@@ -653,7 +657,8 @@ function hidePriceAlertButtonNow(): void {
 }
 
 function placePriceAlertButton(y: number | null): void {
-  const price = y === null ? null : cc.yToPrice(y);
+  // Only over the chart itself, not over an indicator pane below it.
+  const price = y === null || y >= cc.paneSize().height ? null : cc.yToPrice(y);
   if (y === null || price === null || !provider.subscribe || drawings.currentTool !== 'cursor' || hoveringAlertLine) {
     hidePriceAlertButtonSoon();
     return;
@@ -889,11 +894,14 @@ autoButton.title = `Auto-fit the price scale (${AUTO_SCALE_KEYS})`;
 
 function syncControls(): void {
   controlsEl.style.right = `${cc.priceScaleWidth() + 8}px`;
-  controlsEl.style.bottom = `${cc.timeScaleHeight() + 8}px`;
+  // At the bottom of the chart itself, above any indicator panes.
+  controlsEl.style.bottom = `${cc.timeScaleHeight() + cc.panesHeight() - cc.paneSize().height + 8}px`;
   toLatestButton.classList.toggle('hidden', cc.barCount === 0 || cc.isLastBarVisible());
   logButton.classList.toggle('active', cc.isLogScale());
   autoButton.classList.toggle('active', cc.isAutoScale());
 }
+
+indicators.onChange(() => requestAnimationFrame(syncControls));
 
 // Dragging or wheeling the price scale turns auto-scale off; refresh the button afterwards.
 chartWrap.addEventListener('mouseup', () => requestAnimationFrame(syncControls));
@@ -1020,10 +1028,18 @@ let crosshairActive = false;
 cc.chart.subscribeCrosshairMove((param) => {
   const bar = param.seriesData.get(cc.candles) as CandlestickData<Time> | undefined;
   crosshairActive = !!bar;
-  crosshairY = param.point ? param.point.y : null;
+  // Over an indicator pane there is no chart price (and no alert bell).
+  crosshairY = param.point && !param.paneIndex ? param.point.y : null;
   crosshairPrice = crosshairY === null ? null : cc.yToPrice(crosshairY);
   placePriceAlertButton(crosshairY);
   showLegend(bar ? { time: bar.time as number, open: bar.open, high: bar.high, low: bar.low, close: bar.close } : cc.lastCandle);
+  indicatorsUi.showValues(bar ? (bar.time as number) : undefined);
+});
+
+// New bars and live prices move the indicators' values in the legend (unless the crosshair is
+// on a bar: then that bar's values stay).
+cc.onData(() => {
+  if (!crosshairActive) indicatorsUi.showValues();
 });
 
 // The crosshair and the cursor, drawn by us rather than by the chart library: the library moves
@@ -1054,17 +1070,19 @@ function placeCrosshair(e: PointerEvent): void {
   const x = e.clientX - r.left;
   const y = e.clientY - r.top;
   const pane = cc.paneSize();
-  if (x < 0 || y < 0 || x >= pane.width || y >= pane.height || cc.barCount === 0) return hideCrosshair();
+  // The lines run over the indicator panes below the chart too.
+  const height = cc.panesHeight();
+  if (x < 0 || y < 0 || x >= pane.width || y >= height || cc.barCount === 0) return hideCrosshair();
   let lx = x;
   let ly = y;
-  if (cc.magnetOn) {
+  if (cc.magnetOn && y < pane.height) {
     const logical = cc.xToLogical(x);
     const snapped = logical === null ? null : cc.crosshairCenter({ x, y }, Math.round(logical));
     if (snapped) ({ x: lx, y: ly } = snapped);
   }
   // The 1px lines are centered on the 2px cross; on a 1x screen half a pixel would blur them.
   const half = window.devicePixelRatio >= 2 ? 0.5 : 0;
-  crosshairV.style.height = `${pane.height}px`;
+  crosshairV.style.height = `${height}px`;
   crosshairV.style.transform = `translateX(${Math.round(lx) - half}px)`;
   crosshairH.style.width = `${pane.width}px`;
   crosshairH.style.transform = `translateY(${Math.round(ly) - half}px)`;

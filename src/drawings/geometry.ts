@@ -207,3 +207,36 @@ export function segmentCrossesRect(x1: number, y1: number, x2: number, y2: numbe
   }
   return true;
 }
+
+/**
+ * Indexes of the points to keep so the line stays within `tolerance` pixels of the original
+ * (Ramer–Douglas–Peucker). Keeps brush strokes small without changing how they look.
+ */
+export function simplify(pts: readonly { x: number; y: number }[], tolerance: number): number[] {
+  if (pts.length <= 2) return pts.map((_, i) => i);
+  const keep = new Uint8Array(pts.length);
+  keep[0] = keep[pts.length - 1] = 1;
+  const stack: [number, number][] = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop()!;
+    const ax = pts[a].x, ay = pts[a].y;
+    const dx = pts[b].x - ax, dy = pts[b].y - ay;
+    const len = Math.hypot(dx, dy);
+    let far = -1;
+    let dist = tolerance;
+    for (let i = a + 1; i < b; i++) {
+      const d = len === 0 ? Math.hypot(pts[i].x - ax, pts[i].y - ay) : Math.abs(dy * (pts[i].x - ax) - dx * (pts[i].y - ay)) / len;
+      if (d > dist) {
+        dist = d;
+        far = i;
+      }
+    }
+    if (far >= 0) {
+      keep[far] = 1;
+      stack.push([a, far], [far, b]);
+    }
+  }
+  const out: number[] = [];
+  keep.forEach((k, i) => k && out.push(i));
+  return out;
+}

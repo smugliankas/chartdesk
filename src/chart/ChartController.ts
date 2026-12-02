@@ -34,6 +34,7 @@ export class ChartController {
   private interval = 3600;
   private precision = 2;
   private look: Appearance = defaultAppearance();
+  private dataListeners: ((change: 'all' | 'last') => void)[] = [];
 
   constructor(container: HTMLElement) {
     this.chart = createChart(container, {
@@ -81,7 +82,13 @@ export class ChartController {
     const volumeColorsChanged = a.upColor !== this.look.upColor || a.downColor !== this.look.downColor;
     this.look = a;
     this.chart.applyOptions({
-      layout: { background: { color: a.background }, textColor: effectiveTextColor(a), fontSize: a.fontSize },
+      layout: {
+        background: { color: a.background },
+        textColor: effectiveTextColor(a),
+        fontSize: a.fontSize,
+        // The border between the chart and an indicator pane: quiet, a bit clearer on hover (it can be dragged).
+        panes: { separatorColor: withAlpha(contrastText(a.background), 0.12), separatorHoverColor: withAlpha(contrastText(a.background), 0.08) },
+      },
       grid: {
         vertLines: { visible: a.gridVert, color: a.gridColor },
         horzLines: { visible: a.gridHorz, color: a.gridColor },
@@ -108,6 +115,24 @@ export class ChartController {
     });
     this.volume.applyOptions({ visible: a.showVolume });
     if (volumeColorsChanged && this.data.length) this.volume.setData(this.data.map((c) => this.toVolumeData(c)));
+  }
+
+  /**
+   * Called after the bars change: 'all' when they were replaced or older ones added, 'last' when
+   * a live update changed the last bar or added a new one.
+   */
+  onData(fn: (change: 'all' | 'last') => void): void {
+    this.dataListeners.push(fn);
+  }
+
+  /** Decimals the prices are shown with. */
+  get pricePrecision(): number {
+    return this.precision;
+  }
+
+  /** Height of all panes together (the chart and any indicator panes below it). */
+  panesHeight(): number {
+    return this.chart.panes().reduce((h, p) => h + p.getHeight(), 0) + Math.max(0, this.chart.panes().length - 1);
   }
 
   get barCount(): number {
@@ -196,6 +221,7 @@ export class ChartController {
     this.times = this.data.map((c) => c.time);
     this.candles.setData(this.data.map(toCandleData));
     this.volume.setData(this.data.map((c) => this.toVolumeData(c)));
+    for (const fn of this.dataListeners) fn('all');
   }
 
   get firstTime(): number | undefined {
@@ -288,6 +314,7 @@ export class ChartController {
     }
     this.candles.update(toCandleData(candle));
     this.volume.update(this.toVolumeData(candle));
+    for (const fn of this.dataListeners) fn('last');
   }
 
   private toVolumeData(c: Candle) {

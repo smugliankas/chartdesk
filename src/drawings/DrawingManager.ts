@@ -2,7 +2,7 @@ import { readable } from '../chart/appearance';
 import type { ChartController } from '../chart/ChartController';
 import { modifierHeld } from '../platform';
 import { DrawingsPrimitive, type DrawingSource } from './DrawingsPrimitive';
-import { distToPolyline, distToSegment, extendSegment, handlesOf, insideChannel, moveHandle, moveWhole, segmentCrossesRect, type Part } from './geometry';
+import { distToPolyline, distToSegment, extendSegment, handlesOf, insideChannel, moveHandle, moveWhole, segmentCrossesRect, simplify, type Part } from './geometry';
 import {
   DEFAULT_COLORS,
   DEFAULT_FONT_SIZE,
@@ -588,11 +588,18 @@ export class DrawingManager implements DrawingSource {
     this.listeners.change.forEach((fn) => fn());
   }
 
-  private add(d: Drawing): void {
+  /**
+   * Adds a finished drawing, selected, and goes back to the cursor. `keepTool`: stay in the tool
+   * instead, nothing selected (the brush, to go on drawing stroke after stroke).
+   */
+  private add(d: Drawing, keepTool = false): void {
     if (this.hidden) this.hidden = false;
     this.mutate(() => (this.drawings = [...this.drawings, d]));
-    this.setTool('cursor');
-    this.selectedId = d.id;
+    if (keepTool) this.selectedId = null;
+    else {
+      this.setTool('cursor');
+      this.selectedId = d.id;
+    }
     this.changed();
   }
 
@@ -779,33 +786,53 @@ export class DrawingManager implements DrawingSource {
 
   // --- brush ------------------------------------------------------------------------
 
+  /**
+   * A freehand stroke. Every mouse position is caught (including the ones the browser groups
+   * between frames), so quick strokes stay round; when the stroke ends, points that add
+   * nothing to its shape are dropped. The brush stays on for the next stroke (Esc leaves it).
+   */
   private startStroke(x: number, y: number): void {
     const pt = this.toExactPoint(x, y);
     if (!pt) return;
     this.stroke = [pt];
+    const screen: { x: number; y: number }[] = [{ x, y }];
     this.preview = { id: 'preview', type: 'brush', ...this.styleFor('brush'), points: this.stroke };
-    let last = { x, y };
-    const move = (e: MouseEvent) => {
-      const p = this.local(e);
-      if (Math.hypot(p.x - last.x, p.y - last.y) < 3) return; // skip tiny steps; keeps strokes small
-      const next = this.toExactPoint(p.x, p.y);
-      if (!next || !this.stroke) return;
-      last = { x: p.x, y: p.y };
-      this.stroke.push(next);
-      this.preview = { id: 'preview', type: 'brush', ...this.styleFor('brush'), points: [...this.stroke] };
-      this.redraw();
+    let frame = 0;
+    const take = (e: PointerEvent) => {
+      const events = e.getCoalescedEvents?.() ?? [];
+      for (const ev of events.length ? events : [e]) {
+        const p = this.local(ev);
+        const last = screen[screen.length - 1];
+        if (Math.hypot(p.x - last.x, p.y - last.y) < 1.5) continue;
+        const next = this.toExactPoint(p.x, p.y);
+        if (!next || !this.stroke) continue;
+        screen.push({ x: p.x, y: p.y });
+        this.stroke.push(next);
+      }
+      // One redraw a frame, however many moves came in.
+      if (!frame) {
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          if (!this.stroke) return;
+          this.preview = { id: 'preview', type: 'brush', ...this.styleFor('brush'), points: [...this.stroke] };
+          this.redraw();
+        });
+      }
     };
     const up = () => {
-      window.removeEventListener('mousemove', move);
-      window.removeEventListener('mouseup', up);
+      window.removeEventListener('pointermove', take);
+      window.removeEventListener('pointerup', up);
+      cancelAnimationFrame(frame);
       const points = this.stroke ?? [];
       this.stroke = null;
       this.preview = null;
-      if (points.length >= 2) this.add({ id: newId(), type: 'brush', ...this.styleFor('brush'), points });
-      else this.redraw();
+      if (points.length >= 2) {
+        const keep = simplify(screen, 0.6);
+        this.add({ id: newId(), type: 'brush', ...this.styleFor('brush'), points: keep.map((i) => points[i]) }, true);
+      } else this.redraw();
     };
-    window.addEventListener('mousemove', move);
-    window.addEventListener('mouseup', up);
+    window.addEventListener('pointermove', take);
+    window.addEventListener('pointerup', up);
     this.redraw();
   }
 
@@ -1325,3 +1352,4 @@ function styleOf(d: Drawing): DrawingStyle {
   }
   return out as DrawingStyle;
 }
+

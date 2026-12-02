@@ -76,3 +76,18 @@ describe('segment helpers', () => {
     expect(distToSegment(3, 4, 0, 0, 0, 0)).toBe(5);
   });
 });
+
+describe('simplify (brush strokes)', () => {
+  it('drops points on a straight stretch and keeps the corners', async () => {
+    const { simplify } = await import('../src/drawings/geometry');
+    const pts = [
+      { x: 0, y: 0 },
+      { x: 5, y: 0.1 },
+      { x: 10, y: 0 },
+      { x: 10, y: 5 },
+      { x: 10, y: 10 },
+    ];
+    expect(simplify(pts, 0.6)).toEqual([0, 2, 4]);
+    expect(simplify(pts.slice(0, 2), 0.6)).toEqual([0, 1]);
+  });
+});
