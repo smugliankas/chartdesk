@@ -34,6 +34,8 @@
   "+" at the end that adds the symbol to the watchlist, asking for the section when there are
   sections; symbols already in the watchlist show a check instead (its tooltip names the
   section). The list stays open, so several can be added in a row.
+- Menus (and the symbol search's list) close with a click anywhere else, the chart included;
+  in the desktop app on a Mac a click on the chart left them open.
 - The indicator list's hover highlight follows the item's shape instead of a stretched oval.
 
 ## v0.4.0

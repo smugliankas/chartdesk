@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CTraderProvider, maxRangeMs, normalizeSymbol, PERIODS, PT, toCandle } from '../src/providers/ctrader';
 
 /** A stand-in for cTrader's JSON WebSocket server: answers the messages the provider sends. */
@@ -151,6 +151,16 @@ describe('cTrader helpers', () => {
 });
 
 describe('cTrader provider', () => {
+  // A fixed clock in the middle of an hour: the tests build "this hour's" bar from minutes that
+  // must already have passed, which fails in the first minute of every real hour.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-03T10:30:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('needs signing in first', async () => {
     const { provider } = setup();
     expect(provider.account.isConnected()).toBe(false);

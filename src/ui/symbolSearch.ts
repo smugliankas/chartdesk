@@ -159,6 +159,16 @@ export function attachSymbolSearch(input: HTMLInputElement, { search, onPick, hi
     timer = setTimeout(update, 80);
   });
   input.addEventListener('blur', () => setTimeout(close, 0));
+  // A press anywhere else leaves the box, even on the chart, which cancels its presses (in
+  // Safari/WebKit the box would otherwise keep the focus and its list stay open).
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      const t = e.target as Node;
+      if (document.activeElement === input && t !== input && !list.contains(t) && !(t as Element).closest?.('.context-menu')) input.blur();
+    },
+    true,
+  );
   input.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();

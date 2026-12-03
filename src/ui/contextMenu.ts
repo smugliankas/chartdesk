@@ -35,9 +35,15 @@ let listening = false;
 function listen(): void {
   if (listening) return;
   listening = true;
-  document.addEventListener('mousedown', (e) => {
-    if (menu && !menu.contains(e.target as Node)) close();
-  });
+  // pointerdown, caught on the way down: a click anywhere else closes the menu even where the
+  // page cancels the press (the chart does, and Safari/WebKit then sends no mousedown at all).
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (menu && !menu.contains(e.target as Node)) close();
+    },
+    true,
+  );
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') close();
   });
