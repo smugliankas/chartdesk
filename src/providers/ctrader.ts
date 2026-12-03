@@ -81,6 +81,34 @@ export function maxRangeMs(period: number): number {
   return 158_112_000_000; // W1, MN1: about 5 years
 }
 
+/**
+ * Where the bar after the broker's last finished one starts (seconds), now that it is `now`:
+ * whole bar lengths on from it (a weekend or holiday skips some), or the next calendar month at
+ * the same day and hour. The last bar itself when it is still running (some servers send it
+ * with the history); null when the clock is behind it.
+ */
+export function nextBarStart(tf: Timeframe, lastTime: number, now: number): number | null {
+  if (tf === '1M') {
+    const d = new Date(lastTime * 1000);
+    // A broker whose day changes before midnight UTC starts its months on the last evening of the
+    // month before (e.g. 31 Oct 21:00 for November): those stay on the last day of a month.
+    const lastDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+    const onLastDay = d.getUTCDate() === lastDay;
+    let start = lastTime;
+    for (let k = 1; k <= 24; k++) {
+      const day = onLastDay ? new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + k + 1, 0)).getUTCDate() : d.getUTCDate();
+      const next = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + k, day, d.getUTCHours(), d.getUTCMinutes()) / 1000;
+      if (next > now) break;
+      start = next;
+    }
+    return start;
+  }
+  const len = PERIOD_SECONDS[PERIODS[tf]];
+  // k = 0: the last bar is still running (a server that sends it with the history).
+  const k = Math.floor((now - lastTime) / len);
+  return k >= 0 ? lastTime + k * len : null;
+}
+
 /** A bar as the API sends it: prices in 1/100000, as a low plus deltas. */
 export interface RawTrendbar {
   volume?: number;
@@ -220,63 +248,49 @@ export class CTraderProvider implements DataProvider {
   async getCandles(symbol: string, tf: Timeframe): Promise<Candle[]> {
     // A new chart: history requests still waiting for an older one are dropped.
     const seq = ++this.chartSeq;
-    // cTrader's history ends with the last finished bar; the one being made comes with the first
-    // live message, a moment later. So it is built here at once from the smaller bars under it.
-    const [bars, forming] = await Promise.all([this.bars(symbol, tf, Date.now(), seq), this.formingBar(symbol, tf, seq).catch(() => null)]);
+    // cTrader's history ends with the last finished bar; the one being made only comes with the
+    // live messages. So it is built here at once from the smaller finished bars under it, down to
+    // the last full minute: the chart opens with it, and the live prices only move it on from there.
+    const now = Date.now() / 1000;
+    const len = PERIOD_SECONDS[PERIODS[tf]];
+    // Bars of up to four hours start on the clock: ask for both at once.
+    const guess = tf !== '1m' && len <= 14_400 ? Math.floor(now / len) * len : null;
+    const [bars, guessed] = await Promise.all([
+      this.bars(symbol, tf, Date.now(), seq),
+      guess === null ? Promise.resolve(null) : this.formingBar(symbol, tf, guess, seq).catch(() => null),
+    ]);
     const last = bars.at(-1);
-    let bar = forming;
-    if (bar && last && last.time % PERIOD_SECONDS[PERIODS[tf]] !== 0) bar = null; // the broker's bars sit elsewhere on the clock
-    // Weeks and months start where the broker says: the bar after its last one.
-    if (!bar && last && (tf === '1w' || tf === '1M')) bar = await this.barAfter(symbol, tf, last, seq).catch(() => null);
+    let bar: Candle | null = null;
+    if (last && tf !== '1m') {
+      // Where the broker's next bar starts, counted from its last one: days (and weeks, months)
+      // often start at the broker's day change (e.g. 21:00 or 22:00 UTC), not at midnight.
+      const start = nextBarStart(tf, last.time, now);
+      if (start !== null) bar = guessed && guessed.time === start ? guessed : await this.formingBar(symbol, tf, start, seq).catch(() => null);
+    }
     if (bar && (!last || bar.time > last.time)) bars.push(bar);
-    else if (bar && last && bar.time === last.time) bars[bars.length - 1] = bar;
+    else if (bar && last && bar.time === last.time) bars[bars.length - 1] = bar; // fresher than the server's copy
     if (bar) this.formingCache.set(`${symbol}:${tf}`, bar);
     return bars;
   }
 
   /**
-   * The bar still being made, from the 1-minute bars since it started (5-minute bars for a day).
-   * Not for 1-minute charts (nothing smaller); weeks and months: see barAfter.
+   * The bar that started at `start` (seconds) and is still being made, joined from finished
+   * smaller bars: whole days, then whole hours, then whole minutes, each picking up where the
+   * one before ended. Only the current minute is missing (the first live price fills it in).
    */
-  private formingBar(symbol: string, tf: Timeframe, seq: number): Promise<Candle | null> {
-    const lower: Partial<Record<Timeframe, number>> = { '5m': 1, '15m': 1, '30m': 1, '1h': 1, '4h': 1, '1d': 5 };
-    const sub = lower[tf];
-    if (!sub) return Promise.resolve(null);
+  private async formingBar(symbol: string, tf: Timeframe, start: number, seq: number): Promise<Candle | null> {
     const len = PERIOD_SECONDS[PERIODS[tf]];
-    return this.joinBars(symbol, sub, Math.floor(Date.now() / 1000 / len) * len, seq);
-  }
-
-  /** The week or month after `last` (the broker's last finished one), from its daily bars. */
-  private barAfter(symbol: string, tf: '1w' | '1M', last: Candle, seq: number): Promise<Candle | null> {
-    let start: number;
-    if (tf === '1w') start = last.time + 7 * 86_400;
-    else {
-      const d = new Date(last.time * 1000);
-      start = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes()) / 1000;
+    // Up to four hours, the minutes alone (240 at most); a day: hours, then minutes; weeks and
+    // months: days, then hours, then minutes.
+    const levels = len <= 14_400 ? [1] : len <= 86_400 ? [9, 1] : [12, 9, 1];
+    const parts: Candle[] = [];
+    let from = start;
+    for (const period of levels) {
+      const got = await this.finishedBars(symbol, period, from, seq);
+      if (got.length === 0) continue;
+      parts.push(...got);
+      from = got[got.length - 1].time + PERIOD_SECONDS[period];
     }
-    if (start * 1000 > Date.now()) return Promise.resolve(null);
-    return this.joinBars(symbol, 12, start, seq);
-  }
-
-  /** One bar starting at `start` (seconds), made of the `sub`-period bars since then. */
-  private async joinBars(symbol: string, sub: number, start: number, seq: number): Promise<Candle | null> {
-    const s = await this.find(symbol);
-    const digits = await this.digitsOf(s.symbolId);
-    const res = await this.history(
-      {
-        ctidTraderAccountId: this.accountId(),
-        symbolId: s.symbolId,
-        period: sub,
-        fromTimestamp: start * 1000,
-        toTimestamp: Date.now(),
-        count: PAGE_SIZE,
-      },
-      seq,
-    );
-    const parts = ((res.trendbar as RawTrendbar[] | undefined) ?? [])
-      .map((tb) => toCandle(tb, digits))
-      .filter((c) => c.time >= start)
-      .sort((a, b) => a.time - b.time);
     if (parts.length === 0) return null;
     return {
       time: start,
@@ -286,6 +300,30 @@ export class CTraderProvider implements DataProvider {
       close: parts[parts.length - 1].close,
       volume: parts.reduce((sum, c) => sum + (c.volume ?? 0), 0),
     };
+  }
+
+  /** The finished bars of one period from `start` (seconds) up to now, oldest first. */
+  private async finishedBars(symbol: string, period: number, start: number, seq: number): Promise<Candle[]> {
+    if (start * 1000 >= Date.now()) return [];
+    const s = await this.find(symbol);
+    const digits = await this.digitsOf(s.symbolId);
+    const res = await this.history(
+      {
+        ctidTraderAccountId: this.accountId(),
+        symbolId: s.symbolId,
+        period,
+        fromTimestamp: start * 1000,
+        toTimestamp: Date.now(),
+        count: PAGE_SIZE,
+      },
+      seq,
+    );
+    const now = Date.now() / 1000;
+    return ((res.trendbar as RawTrendbar[] | undefined) ?? [])
+      .map((tb) => toCandle(tb, digits))
+      // Only whole bars: one still being made (should the server send it) is left to the smaller ones.
+      .filter((c) => c.time >= start && c.time + PERIOD_SECONDS[period] <= now)
+      .sort((a, b) => a.time - b.time);
   }
 
   getCandlesBefore(symbol: string, tf: Timeframe, beforeTime: number): Promise<Candle[]> {
@@ -337,10 +375,11 @@ export class CTraderProvider implements DataProvider {
           emit();
         } else if (e.bid !== undefined) {
           const now = Date.now() / 1000;
-          // Up to an hour, bars start on the clock: a bid after the bar's end opens the next one,
-          // should the new bar itself be late.
-          if (bar && period <= 9 && now >= bar.time + len && bid !== undefined) {
-            const time = Math.floor(now / len) * len;
+          // A bid after the bar's end opens the next one (whole bar lengths on, so a broker's own
+          // day start stays), should the new bar itself be late. Months vary in length: they
+          // wait for the broker's bar.
+          if (bar && period <= 13 && now >= bar.time + len && bid !== undefined) {
+            const time = bar.time + Math.floor((now - bar.time) / len) * len;
             bar = { time, open: bid, high: bid, low: bid, close: bid, volume: 0 };
           }
           if (bar) emit();

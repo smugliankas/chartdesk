@@ -61,6 +61,12 @@
   drawn to match.
 - The indicator rows under the legend move with it when it changes height (they could sit on
   top of it right after the chart loaded).
+- cTrader, longer timeframes: the bar being made shows at once and doesn't jump when the live
+  prices start. It is now built from finished days, hours and minutes (only the current minute
+  is missing), where before a week or month left out today and a day left out the last few
+  minutes. Days, weeks and months start where the broker's do (e.g. 21:00 UTC, not midnight);
+  before, a broker whose days start in the evening got no bar until the first live price. A
+  live price after a bar's end opens the next one on 4-hour, daily and weekly charts too.
 - The indicator list's hover highlight follows the item's shape instead of a stretched oval.
 
 ## v0.4.0

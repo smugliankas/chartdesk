@@ -343,19 +343,50 @@ describe('cTrader provider', () => {
     expect(periods).not.toContain(9);
   });
 
-  it('builds the current week from the daily bars after the last finished week', async () => {
+  it('builds the current week from finished days, hours and minutes after the last finished week', async () => {
     const { provider, server } = setup({ accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 30 * 86400_000, accountId: 77 });
-    const day = Math.floor(Date.now() / 86_400_000) * 1440; // today, in minutes
+    const now = Date.now() / 60_000; // 10:30 UTC, in minutes
+    const day = Math.floor(now / 1440) * 1440; // today, in minutes
+    const hour = Math.floor(now / 60) * 60;
     const weekStart = day - 2 * 1440;
     server.barsOf.set('1:13', [{ utcTimestampInMinutes: weekStart - 7 * 1440, low: 108_000, deltaOpen: 10, deltaHigh: 500, deltaClose: 300, volume: 50 }]);
     server.barsOf.set('1:12', [
       { utcTimestampInMinutes: weekStart - 1440, low: 107_000, deltaOpen: 0, deltaHigh: 0, deltaClose: 0, volume: 1 }, // last week: left out
       { utcTimestampInMinutes: weekStart, low: 108_200, deltaOpen: 100, deltaHigh: 300, deltaClose: 200, volume: 10 },
-      { utcTimestampInMinutes: day, low: 108_100, deltaOpen: 200, deltaHigh: 500, deltaClose: 400, volume: 5 },
+      { utcTimestampInMinutes: weekStart + 1440, low: 108_300, deltaOpen: 100, deltaHigh: 200, deltaClose: 100, volume: 10 },
+      { utcTimestampInMinutes: day, low: 100_000, deltaOpen: 0, deltaHigh: 0, deltaClose: 0, volume: 99 }, // today, still being made: not used
+    ]);
+    server.barsOf.set('1:9', [
+      { utcTimestampInMinutes: day, low: 108_350, deltaOpen: 10, deltaHigh: 50, deltaClose: 20, volume: 3 },
+      { utcTimestampInMinutes: hour - 60, low: 108_000, deltaOpen: 200, deltaHigh: 900, deltaClose: 600, volume: 4 }, // the day's high: 1.089
+    ]);
+    server.barsOf.set('1:1', [
+      { utcTimestampInMinutes: hour, low: 108_500, deltaOpen: 0, deltaHigh: 20, deltaClose: 10, volume: 1 },
+      { utcTimestampInMinutes: hour + 29, low: 107_900, deltaOpen: 50, deltaHigh: 60, deltaClose: 40, volume: 2 }, // the week's low and the close
     ]);
     const candles = await provider.getCandles('EURUSD', '1w');
     expect(candles).toHaveLength(2);
-    expect(candles[1]).toEqual({ time: weekStart * 60, open: 1.083, high: 1.086, low: 1.081, close: 1.085, volume: 15 });
+    expect(candles[1]).toEqual({ time: weekStart * 60, open: 1.083, high: 1.089, low: 1.079, close: 1.0794, volume: 30 });
+  });
+
+  it("starts the day's bar where the broker's days start (here 21:00 UTC), not at midnight", async () => {
+    const { provider, server } = setup({ accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 30 * 86400_000, accountId: 77 });
+    const now = Date.now() / 60_000; // 10:30 UTC, in minutes
+    const evening = Math.floor(now / 1440) * 1440 - 180; // yesterday 21:00
+    const hour = Math.floor(now / 60) * 60;
+    server.barsOf.set('1:12', [
+      { utcTimestampInMinutes: evening - 2 * 1440, low: 108_000, deltaOpen: 10, deltaHigh: 50, deltaClose: 20, volume: 9 },
+      { utcTimestampInMinutes: evening - 1440, low: 108_000, deltaOpen: 10, deltaHigh: 50, deltaClose: 20, volume: 9 },
+    ]);
+    server.barsOf.set('1:9', [
+      { utcTimestampInMinutes: evening - 60, low: 100_000, deltaOpen: 0, deltaHigh: 0, deltaClose: 0, volume: 1 }, // the day before: left out
+      { utcTimestampInMinutes: evening, low: 108_100, deltaOpen: 10, deltaHigh: 40, deltaClose: 30, volume: 2 },
+      { utcTimestampInMinutes: hour - 60, low: 108_050, deltaOpen: 20, deltaHigh: 90, deltaClose: 60, volume: 3 },
+    ]);
+    server.barsOf.set('1:1', [{ utcTimestampInMinutes: hour + 5, low: 108_120, deltaOpen: 0, deltaHigh: 10, deltaClose: 5, volume: 1 }]);
+    const candles = await provider.getCandles('EURUSD', '1d');
+    expect(candles).toHaveLength(3);
+    expect(candles[2]).toEqual({ time: evening * 60, open: 1.0811, high: 1.0814, low: 1.0805, close: 1.08125, volume: 6 });
   });
 
   it('gives watchlist quotes with the change since the last session close', async () => {
