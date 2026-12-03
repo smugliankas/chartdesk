@@ -149,7 +149,9 @@ export function createWatchlist({ providerId, addProvider, search, current, onSe
         { label: 'Default', action: () => add(null) },
         ...sections.map((sec) => ({ label: sec.section, action: () => add(sec.id) })),
       ];
-      showContextMenu(r.left, r.bottom + 4, entries);
+      // After this event: a pick made with the mouse happens on mousedown, and that same
+      // mousedown reaching the page would close the menu the moment it opens.
+      setTimeout(() => showContextMenu(r.left, r.bottom + 4, entries), 0);
     },
   });
 
