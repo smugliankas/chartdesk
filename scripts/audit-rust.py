@@ -6,12 +6,15 @@ Usage: python3 scripts/audit-rust.py [path to a copy of https://github.com/rusts
 Without a path, it clones the database (depth 1) into .cache/advisory-db, or updates that copy.
 Needs Python 3.11 or newer (tomllib). Exits 1 when a crate has a known vulnerability.
 """
+import concurrent.futures
 import glob
+import json
 import os
 import re
 import subprocess
 import sys
 import tomllib
+import urllib.request
 
 
 def parse_version(v):
@@ -105,7 +108,38 @@ def main(lock_path, db):
     print(f'\nWARNINGS (unmaintained / unsound / notice): {len(warnings)}')
     for e in warnings:
         print(' ', e)
-    return 1 if vulns else 0
+    yanked = yanked_versions(pkgs)
+    print(f'\nYANKED (pulled from crates.io; run `cargo update -p <name>`): {len(yanked)}')
+    for e in yanked:
+        print(' ', e)
+    return 1 if vulns or yanked else 0
+
+
+def index_path(name):
+    n = name.lower()
+    if len(n) <= 2:
+        return f'{len(n)}/{n}'
+    if len(n) == 3:
+        return f'3/{n[0]}/{n}'
+    return f'{n[:2]}/{n[2:4]}/{n}'
+
+
+def yanked_versions(pkgs):
+    """Locked versions that crates.io has yanked (its sparse index says so per version)."""
+    def check(item):
+        name, versions = item
+        try:
+            data = urllib.request.urlopen(f'https://index.crates.io/{index_path(name)}', timeout=30).read().decode()
+        except Exception as e:  # noqa: BLE001 - a lookup that fails is reported, not fatal
+            return [(name, '?', f'lookup failed: {e}')]
+        found = {}
+        for line in data.splitlines():
+            entry = json.loads(line)
+            found[entry['vers']] = entry['yanked']
+        return [(name, v, 'yanked') for v in versions if found.get(v)]
+
+    with concurrent.futures.ThreadPoolExecutor(16) as pool:
+        return [e for result in pool.map(check, sorted(pkgs.items())) for e in result]
 
 
 if __name__ == '__main__':

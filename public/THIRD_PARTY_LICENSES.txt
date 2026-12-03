@@ -9529,7 +9529,7 @@ https://github.com/rust-phf/rust-phf
 Same license text as phf 0.13.1, above.
 
 ------------------------------------------------------------------------
-pin-project-lite 0.2.18
+pin-project-lite 0.2.19
 License: Apache-2.0 OR MIT
 https://github.com/taiki-e/pin-project-lite
 
@@ -12046,7 +12046,7 @@ Same license text as atomic-waker 1.1.2, above.
 Same license text as adler2 2.0.1, above.
 
 ------------------------------------------------------------------------
-sha2 0.11.2
+sha2 0.11.3
 License: MIT OR Apache-2.0
 https://github.com/RustCrypto/hashes
 

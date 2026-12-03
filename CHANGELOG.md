@@ -73,6 +73,8 @@
 - Security and license checks on GitHub (security.yml): npm audit, cargo-deny (RustSec
   advisories, licenses, sources) and the licenses file, on every push, every Monday and before
   each release build; a release isn't built while one fails.
+- Rust crates sha2 and pin-project-lite moved off versions crates.io has withdrawn ("yanked"),
+  found by the new checks.
 - The indicator list's hover highlight follows the item's shape instead of a stretched oval.
 
 ## v0.4.0
