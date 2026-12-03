@@ -93,7 +93,8 @@ body {
 button,
 .button,
 select,
-input[type='text'] {
+input[type='text'],
+input[type='password'] {
   height: 28px;
   padding: 0 10px;
   border: 1px solid transparent;
@@ -1066,6 +1067,7 @@ button:active:not(:disabled),
 }
 
 input[type='text']:focus,
+input[type='password']:focus,
 input[type='number']:focus,
 select:focus {
   outline: none;
@@ -3133,4 +3135,47 @@ dialog.licenses-dialog {
   font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+/* --- Settings → Telegram --------------------------------------------------------------- */
+
+.tg-steps {
+  margin: 0 0 12px;
+  padding-left: 18px;
+}
+
+.tg-steps li {
+  margin-bottom: 4px;
+}
+
+.tg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.tg-field input {
+  width: 100%;
+  color: var(--text);
+}
+
+.tg-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.tg-row .tg-field {
+  flex: 1;
+}
+
+.tg-row button {
+  margin-bottom: 10px;
+}
+
+.tg-status.bad {
+  color: var(--danger);
 }

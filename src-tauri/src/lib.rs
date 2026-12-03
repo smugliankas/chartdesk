@@ -1,9 +1,10 @@
 //! ChartDesk desktop app: the same web app in a native window, plus what a browser page
 //! can't do on its own: saving files through a real "Save as" dialog, opening links in the
-//! person's own browser, signing in to cTrader (see ctrader.rs) and updating itself
-//! (see updater.rs).
+//! person's own browser, signing in to cTrader (see ctrader.rs), updating itself
+//! (see updater.rs) and sending alerts to Telegram (see telegram.rs).
 
 mod ctrader;
+mod telegram;
 mod updater;
 
 use tauri::ipc::{InvokeBody, Request};
@@ -51,6 +52,8 @@ pub fn run() {
             save_file,
             ctrader::ctrader_app,
             ctrader::ctrader_login,
+            telegram::telegram_send,
+            telegram::telegram_chats,
             updater::update_check,
             updater::update_install
         ])

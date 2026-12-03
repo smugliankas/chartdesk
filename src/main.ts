@@ -32,6 +32,8 @@ import { TF_LABELS, TF_SECONDS, TIMEFRAMES, type Candle, type Timeframe } from '
 import { createAlertsPanel } from './ui/alertsPanel';
 import { showContextMenu, type MenuEntry } from './ui/contextMenu';
 import { createSettingsDialog } from './ui/settingsDialog';
+import { setupTelegramSettings } from './ui/telegramSettings';
+import { notifyTelegram } from './alerts/telegram';
 import { setupUpdates } from './ui/updates';
 import { IndicatorManager } from './indicators/IndicatorManager';
 import { setupIndicatorsUi } from './ui/indicators';
@@ -218,7 +220,7 @@ const settingsDialog = createSettingsDialog(() => cc.appearance, applyAppearance
     setStatus(`Backup saved: ${n(s.drawings, 'drawing')} on ${n(s.drawingSymbols.length, 'symbol')}, ${n(s.alerts, 'alert')}.`);
   },
   onImport: () => chooseAndRestoreBackup((message) => setStatus(message, true)),
-}, [setupUpdates()]);
+}, [setupTelegramSettings(), setupUpdates()]);
 applyAppearance(loadAppearance());
 // Canvas text (scales, drawings) is measured with the font loaded at that moment: draw again once Roboto is in.
 void document.fonts?.ready.then(() => applyAppearance({ ...cc.appearance, fontSize: cc.appearance.fontSize }));
@@ -650,6 +652,11 @@ alerts.onTrigger((a, price) => {
   showToast(title, body);
   showBrowserNotification(title, body);
   flashTitle(title);
+  const source = getProvider(a.providerId).name.replace(/\s*\(.*\)$/, '');
+  const when = new Date().toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  notifyTelegram(`ChartDesk alert\n${title}\n${body} · ${source}\n${when}`, (message) =>
+    showToast('Telegram message not sent', message),
+  );
 });
 
 /** Keeps alerts that sit on a drawing in step with it (moved or deleted). */

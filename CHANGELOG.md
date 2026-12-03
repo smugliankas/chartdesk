@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Alerts to Telegram (Settings → Telegram): fired alerts also arrive as a Telegram message,
+  through a bot of your own made with @BotFather. "Find my chat" fills in the chat id once you
+  have messaged the bot, "Send a test" checks it all. The desktop app sends the messages itself;
+  in a browser the page does, if Telegram lets it. The bot's token stays on your computer: it
+  is checked before use, goes only to api.telegram.org, never shows in an error, and is not in
+  backups. Alerts that fire together are sent one by one, about a second apart.
+- Restoring a backup no longer writes sign-ins or secrets (cTrader, Telegram) even if the file
+  has them, so a file made to look like a backup can't swap in someone else's account or bot.
+- The roadmap in the README lists the plan for v0.6 to v0.9.
 - Credits (README and About): built with the help of Claude (Anthropic).
 
 ## v0.5.0

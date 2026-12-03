@@ -27,6 +27,7 @@ your machine.
 - Price alerts with sound, desktop notification and on-screen message; set from the bell menu,
   the bell next to the price scale (it opens a small menu, so a stray click sets nothing),
   `Alt/⌥` + `A`, or on a horizontal or sloped line. Watched for all symbols while ChartDesk is open
+- Alerts to Telegram too, through a bot of your own (Settings → Telegram)
 - Countdown to bar close in the last-price label (can be turned off in the settings)
 - Drawing tools: trend line, ray, extended line, arrow, horizontal line and ray, vertical line,
   cross line, Fibonacci retracement, parallel channel, rectangle, brush, long/short position,
@@ -218,13 +219,25 @@ src-tauri/                   desktop app (Tauri): window, installers, save dialo
 
 ## Roadmap
 
+Done:
+
 - [x] Forex, gold and stocks without an account (Bybit and Binance perpetual futures)
 - [x] Export/import drawings (Settings → Backup)
 - [x] cTrader: your own broker's prices (desktop app)
-- [ ] FOREX.com data with your own account
-- [ ] More timeframes and chart types
-- [x] Desktop app (Tauri) for Windows and macOS
-- [ ] Desktop: forex history from Dukascopy, notifications from the system
+- [x] Desktop app (Tauri) for Windows and macOS, with automatic updates
+- [x] Alerts to Telegram, through your own bot
+
+Next, release by release (each one passes the security and license checks first):
+
+- **v0.6**: `main.ts` split into smaller parts · end-to-end tests that click through the app,
+  on every push · one scale of text sizes · **trading in replay**: buy and sell while replaying
+  the past, with profit/loss and statistics
+- **v0.7**: **tabs**, one symbol each (they come back when the app reopens) · **symbol
+  comparison** on the same chart, for SMT divergence (e.g. EURUSD with DXY, optionally
+  inverted) · **previous day/week/month high and low** (PDH/PDL) · **Fibonacci extension**
+- **v0.8**: MACD · Stochastic · ATR · Supertrend · Volume Profile · **indicator alerts**
+- **v0.9**: more free data sources (only ones whose terms allow it) · a README showcase · launch
+- Later: Turkish · signed installers
 
 ## Code signing policy
 

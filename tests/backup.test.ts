@@ -30,6 +30,34 @@ describe('backup', () => {
     expect(JSON.stringify(backup)).not.toContain('secret-token');
   });
 
+  it('never carries the Telegram bot token either', () => {
+    const storage = memoryStorage({
+      'chartdesk:settings': '{}',
+      'chartdesk:telegram': JSON.stringify({ token: '123:secret-bot-token', chatId: '42', enabled: true }),
+    });
+    const backup = collectBackup(storage);
+    expect(Object.keys(backup.data)).toEqual(['chartdesk:settings']);
+    expect(JSON.stringify(backup)).not.toContain('secret-bot-token');
+  });
+
+  it("won't restore sign-ins or a bot from a file (one made to look like a backup)", () => {
+    const file = JSON.stringify({
+      format: 'chartdesk-backup',
+      version: 1,
+      exportedAt: '',
+      data: {
+        'chartdesk:settings': '{}',
+        'chartdesk:telegram': JSON.stringify({ token: '999:someone-elses-bot', chatId: '7', enabled: true }),
+        'chartdesk:ctrader': JSON.stringify({ accessToken: 'someone-elses-account' }),
+      },
+    });
+    const target = memoryStorage();
+    restoreBackup(parseBackup(file), target);
+    expect(target.getItem('chartdesk:telegram')).toBeNull();
+    expect(target.getItem('chartdesk:ctrader')).toBeNull();
+    expect(target.getItem('chartdesk:settings')).toBe('{}');
+  });
+
   it('exports only ChartDesk data, and renames keys from the old project name', () => {
     const storage = memoryStorage({
       'chartdesk:drawings:binance:BTCUSDT': JSON.stringify([line('a'), line('b')]),

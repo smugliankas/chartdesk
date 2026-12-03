@@ -99,3 +99,15 @@ export const desktopUpdater = {
     return getVersion();
   },
 };
+
+/** Telegram from the desktop app: sent by the app itself (see src-tauri/src/telegram.rs). */
+export const desktopTelegram = {
+  async send(token: string, chatId: string, text: string): Promise<void> {
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('telegram_send', { token, chatId, text });
+  },
+  async chats(token: string): Promise<{ id: string; name: string }[]> {
+    const { invoke } = await import('@tauri-apps/api/core');
+    return invoke('telegram_chats', { token });
+  },
+};

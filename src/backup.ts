@@ -13,8 +13,12 @@ const PREFIX = 'chartdesk:';
 /** Keys from before the project was named ChartDesk. */
 const OLD_PREFIX = 'chart-app:';
 const FORMAT = 'chartdesk-backup';
-/** Sign-ins stay on this computer: a backup file should never carry them. */
-const NOT_BACKED_UP = new Set(['chartdesk:ctrader']);
+/**
+ * Sign-ins and secrets stay on this computer: a backup never carries them, and restoring one
+ * never writes them (a file made to look like a backup can't swap in someone else's account
+ * or Telegram bot).
+ */
+const NOT_BACKED_UP = new Set(['chartdesk:ctrader', 'chartdesk:telegram']);
 
 export interface Backup {
   format: typeof FORMAT;
@@ -77,7 +81,7 @@ export function parseBackup(text: string): Backup {
   const data: Record<string, string> = {};
   for (const [key, value] of Object.entries(b.data)) {
     // Only our own keys, and only text: a backup can't write anything else.
-    if (key.startsWith(PREFIX) && typeof value === 'string') data[key] = value;
+    if (key.startsWith(PREFIX) && typeof value === 'string' && !NOT_BACKED_UP.has(key)) data[key] = value;
   }
   return { format: FORMAT, version: 1, exportedAt: String(b.exportedAt ?? ''), data };
 }
