@@ -45,6 +45,7 @@ import { makeDraggable } from './ui/draggable';
 import { AUTO_SCALE_KEYS, FULLSCREEN_KEYS, setupFullscreen } from './ui/fullscreen';
 import { createRightPanel } from './ui/rightPanel';
 import { createWatchlist } from './ui/watchlist';
+import { setupQuickSearch } from './ui/quickSearch';
 import { enhanceSelect } from './ui/selectMenu';
 import { confirmDialog } from './ui/confirmDialog';
 import { installTooltips } from './ui/tooltips';
@@ -256,6 +257,16 @@ attachSymbolSearch(symbolInput, {
 });
 // Leaving the box without picking puts the chart's symbol back.
 symbolInput.addEventListener('blur', () => setTimeout(() => (symbolInput.value = symbol), 0));
+
+// Typing a letter on the chart opens a symbol search with it, like TradingView.
+setupQuickSearch({
+  search: (q, partial) => (provider.searchSymbols ? searchAll(q, provider.id, partial) : null),
+  onPick: (s, item) => selectSymbol(item?.providerId ?? provider.id, s.toUpperCase()),
+  canOpen: () =>
+    !!provider.searchSymbols &&
+    !replay.isSelecting &&
+    !document.querySelector('dialog[open], .context-menu, .select-menu:not(.hidden), .palette:not(.hidden), .levels-menu:not(.hidden), .indicator-menu:not(.hidden), .indicator-settings:not(.hidden)'),
+});
 
 csvFile.addEventListener('change', async () => {
   const file = csvFile.files?.[0];

@@ -126,6 +126,10 @@ function setup(stored?: object) {
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 5));
+/** Waits (up to a second) until `ok()` holds: steadier than a fixed number of ticks on a busy machine. */
+const until = async (ok: () => boolean) => {
+  for (let i = 0; i < 200 && !ok(); i++) await tick();
+};
 
 describe('cTrader helpers', () => {
   it('turns a trendbar (low + deltas in 1/100000) into a candle', () => {
@@ -224,8 +228,7 @@ describe('cTrader provider', () => {
     const { provider, server } = setup({ accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 30 * 86400_000, accountId: 77 });
     const got: number[] = [];
     const stop = provider.subscribe('EURUSD', '1h', (c) => got.push(c.close));
-    await tick();
-    await tick();
+    await until(() => server.types().includes(PT.SUBSCRIBE_LIVE_TRENDBAR_REQ));
     expect(server.types()).toContain(PT.SUBSCRIBE_SPOTS_REQ);
     expect(server.sent.find((m) => m.payloadType === PT.SUBSCRIBE_LIVE_TRENDBAR_REQ)?.payload).toMatchObject({ symbolId: 1, period: 9 });
     server.spot({
@@ -239,8 +242,7 @@ describe('cTrader provider', () => {
     server.spot({ symbolId: 41, trendbar: [{ period: 9, utcTimestampInMinutes: 60, low: 1, volume: 1 }] });
     expect(got).toEqual([1.095]);
     stop();
-    await tick();
-    await tick();
+    await until(() => server.types().includes(PT.UNSUBSCRIBE_SPOTS_REQ));
     expect(server.types().slice(-2)).toEqual([PT.UNSUBSCRIBE_LIVE_TRENDBAR_REQ, PT.UNSUBSCRIBE_SPOTS_REQ]);
   });
 

@@ -223,9 +223,22 @@ export class DrawingManager implements DrawingSource {
    * width can be set for the next strokes.
    */
   get styleTarget(): Drawing | null {
-    if (this.tool === 'cursor') return this.selectedDrawing;
-    if (this.tool === 'brush') return { id: TOOL_STYLE_ID, type: 'brush', ...this.styleFor('brush'), points: [] } as Drawing;
-    return null;
+    return this.styleTargets[0] ?? null;
+  }
+
+  /** The selected drawings, in the order they were selected. */
+  get selectedDrawings(): Drawing[] {
+    return this.sel.map((id) => this.drawings.find((d) => d.id === id)).filter((d): d is Drawing => !!d);
+  }
+
+  /**
+   * Everything the style bar changes at once: all selected drawings (one or more), or the
+   * brush's stand-in while the brush is on.
+   */
+  get styleTargets(): Drawing[] {
+    if (this.tool === 'cursor') return this.selectedDrawings;
+    if (this.tool === 'brush') return [{ id: TOOL_STYLE_ID, type: 'brush', ...this.styleFor('brush'), points: [] } as Drawing];
+    return [];
   }
 
   /**
@@ -234,42 +247,40 @@ export class DrawingManager implements DrawingSource {
    * (for color picker dragging); the next non-live call records it.
    */
   setStyle(patch: DrawingStyle, live = false): void {
-    const d = this.styleTarget;
-    if (!d) return;
-    const tool = d.id === TOOL_STYLE_ID;
-    const before = tool ? null : (this.styleBefore ?? this.snapshot());
-    this.styleBefore = live ? before : null;
+    const targets = this.styleTargets;
+    if (targets.length === 0) return;
+    const first = targets[0];
 
-    const support = styleSupport(d.type);
-    const clean: DrawingStyle = {};
-    if (support.color && patch.color) clean.color = patch.color;
-    if (support.line && patch.width) clean.width = patch.width;
-    if (support.line && patch.lineStyle) clean.lineStyle = patch.lineStyle;
-    if (support.font && patch.fontSize) clean.fontSize = patch.fontSize;
-    if (support.zones && patch.profitColor) clean.profitColor = patch.profitColor;
-    if (support.zones && patch.lossColor) clean.lossColor = patch.lossColor;
-    if (support.fill && patch.fillColor) clean.fillColor = patch.fillColor;
-    if (support.fib && patch.levels) clean.levels = [...patch.levels].sort((x, y) => x - y);
-    if (support.fib && patch.trendLine !== undefined) clean.trendLine = patch.trendLine;
-    if (support.label && patch.label !== undefined) clean.label = patch.label;
-    if (support.label && patch.labelPos) clean.labelPos = patch.labelPos;
-    if (support.label && patch.labelSize) clean.labelSize = patch.labelSize;
-
-    if (tool) {
+    if (first.id === TOOL_STYLE_ID) {
       // The brush's look for the next strokes; nothing drawn changes.
-      const { label: _text, ...look } = clean;
-      this.styleDefaults = { ...this.styleDefaults, [d.type]: { ...this.styleDefaults[d.type], ...look } };
+      const { label: _text, ...look } = drawingStyleFor(first, patch);
+      this.styleDefaults = { ...this.styleDefaults, [first.type]: { ...this.styleDefaults[first.type], ...look } };
       if (!live) saveStyleDefaults(this.styleDefaults);
       this.changed();
       return;
     }
-    this.drawings = this.drawings.map((x) => (x.id === d.id ? ({ ...x, ...clean } as Drawing) : x));
+
+    const before = this.styleBefore ?? this.snapshot();
+    this.styleBefore = live ? before : null;
+    // With several drawings selected, each takes what applies to its kind; locked ones stay as
+    // they are (a single locked drawing can still be restyled from its own bar).
+    const many = targets.length > 1;
+    const changes = new Map<string, DrawingStyle>();
+    for (const d of targets) if (!(many && d.locked)) changes.set(d.id, drawingStyleFor(d, patch));
+    this.drawings = this.drawings.map((x) => {
+      const c = changes.get(x.id);
+      return c ? ({ ...x, ...c } as Drawing) : x;
+    });
     if (!live) {
-      this.pushHistory(before!);
+      this.pushHistory(before);
       this.save();
       // New drawings take the look, not the words: the text stays with this drawing (or a template).
-      const { label: _text, ...look } = clean;
-      this.styleDefaults = { ...this.styleDefaults, [d.type]: { ...this.styleDefaults[d.type], ...look } };
+      for (const d of targets) {
+        const c = changes.get(d.id);
+        if (!c) continue;
+        const { label: _text, ...look } = c;
+        this.styleDefaults = { ...this.styleDefaults, [d.type]: { ...this.styleDefaults[d.type], ...look } };
+      }
       saveStyleDefaults(this.styleDefaults);
     }
     this.changed();
@@ -432,10 +443,13 @@ export class DrawingManager implements DrawingSource {
     this.changed();
   }
 
-  toggleLock(id = this.selectedId): void {
-    if (!id) return;
+  /** Locks or unlocks one drawing, or (no id) the selected ones: all locked if any is unlocked. */
+  toggleLock(id?: string): void {
+    const ids = new Set(id ? [id] : this.sel);
+    if (ids.size === 0) return;
+    const lock = this.drawings.some((d) => ids.has(d.id) && !d.locked);
     this.mutate(() => {
-      this.drawings = this.drawings.map((d) => (d.id === id ? { ...d, locked: !d.locked } : d));
+      this.drawings = this.drawings.map((d) => (ids.has(d.id) ? { ...d, locked: lock } : d));
     });
   }
 
@@ -448,18 +462,20 @@ export class DrawingManager implements DrawingSource {
   }
 
   /** Limits a drawing to some timeframes (`undefined`: all). An empty list is ignored. */
-  setTimeframes(timeframes: Timeframe[] | undefined, id = this.selectedId): void {
-    if (!id || (timeframes && timeframes.length === 0)) return;
+  /** Limits one drawing, or (no id) the selected ones, to some timeframes (`undefined`: all). An empty list is ignored. */
+  setTimeframes(timeframes: Timeframe[] | undefined, id?: string): void {
+    const ids = new Set(id ? [id] : this.sel);
+    if (ids.size === 0 || (timeframes && timeframes.length === 0)) return;
     this.mutate(() => {
       this.drawings = this.drawings.map((d) => {
-        if (d.id !== id) return d;
+        if (!ids.has(d.id)) return d;
         const next = { ...d };
         if (timeframes) next.timeframes = [...timeframes];
         else delete next.timeframes;
         return next;
       });
-      const d = this.drawings.find((x) => x.id === id);
-      if (d && this.selectedId === id && !shownOn(d, this.timeframe)) this.selectedId = null;
+      // Selected drawings that no longer show here drop out of the selection.
+      this.pruneSelection();
     });
   }
 
@@ -1381,3 +1397,26 @@ function styleOf(d: Drawing): DrawingStyle {
   return out as DrawingStyle;
 }
 
+
+/**
+ * The part of a style change that applies to this kind of drawing. A box whose inside still
+ * follows its border keeps the inside it has when only the border color changes.
+ */
+function drawingStyleFor(d: Drawing, patch: DrawingStyle): DrawingStyle {
+  const support = styleSupport(d.type);
+  const clean: DrawingStyle = {};
+  if (support.color && patch.color) clean.color = patch.color;
+  if (support.line && patch.width) clean.width = patch.width;
+  if (support.line && patch.lineStyle) clean.lineStyle = patch.lineStyle;
+  if (support.font && patch.fontSize) clean.fontSize = patch.fontSize;
+  if (support.zones && patch.profitColor) clean.profitColor = patch.profitColor;
+  if (support.zones && patch.lossColor) clean.lossColor = patch.lossColor;
+  if (support.fill && patch.fillColor) clean.fillColor = patch.fillColor;
+  if (support.fill && clean.color && !patch.fillColor && !(d as { fillColor?: string }).fillColor) clean.fillColor = d.color;
+  if (support.fib && patch.levels) clean.levels = [...patch.levels].sort((x, y) => x - y);
+  if (support.fib && patch.trendLine !== undefined) clean.trendLine = patch.trendLine;
+  if (support.label && patch.label !== undefined) clean.label = patch.label;
+  if (support.label && patch.labelPos) clean.labelPos = patch.labelPos;
+  if (support.label && patch.labelSize) clean.labelSize = patch.labelSize;
+  return clean;
+}

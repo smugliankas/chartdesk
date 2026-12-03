@@ -8,10 +8,13 @@ interface Options {
   search: (query: string, partial: (items: SymbolInfo[]) => void) => Promise<SymbolInfo[]> | null;
   /** Called with the chosen symbol (from the list, or typed and confirmed with Enter) and its entry, if any. */
   onPick: (symbol: string, item?: SymbolInfo) => void;
+  /** The first result is highlighted, so Enter opens it (TradingView's search does this). */
+  highlightFirst?: boolean;
 }
 
 /** Turns a text input into a symbol box with a searchable dropdown. */
-export function attachSymbolSearch(input: HTMLInputElement, { search, onPick }: Options): void {
+export function attachSymbolSearch(input: HTMLInputElement, { search, onPick, highlightFirst = false }: Options): void {
+  const first = () => (highlightFirst && items.length > 0 ? 0 : -1);
   const list = document.createElement('div');
   list.className = 'symbol-list hidden';
   input.insertAdjacentElement('afterend', list);
@@ -80,6 +83,7 @@ export function attachSymbolSearch(input: HTMLInputElement, { search, onPick }: 
       const keep = items[active];
       items = res;
       active = keep ? res.findIndex((i) => i.symbol === keep.symbol && i.providerId === keep.providerId) : -1;
+      if (active === -1) active = first();
       render();
     };
     const pending = search(input.value, partial);
@@ -89,7 +93,7 @@ export function attachSymbolSearch(input: HTMLInputElement, { search, onPick }: 
       .then((res) => {
         if (mine !== seq || document.activeElement !== input) return;
         items = res;
-        active = -1;
+        active = first();
         if (res.length === 0) showMessage('No matches');
         else render();
       })

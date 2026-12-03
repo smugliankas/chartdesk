@@ -113,14 +113,12 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
   bar.append(palette);
   let paletteTarget: ColorTarget = 'color';
 
-  const setColor = (color: string, live = false) => {
-    const d = drawings.styleTarget;
-    const patch: DrawingStyle = { [paletteTarget]: color };
-    // A box whose inside still follows its border: keep the inside as it is, so the border
-    // can get its own color.
-    if (paletteTarget === 'color' && d && styleSupport(d.type).fill && !fillOf(d)) patch.fillColor = d.color;
-    drawings.setStyle(patch, live);
-  };
+  // (A box whose inside still follows its border keeps that inside: DrawingManager sees to it.)
+  const setColor = (color: string, live = false) => drawings.setStyle({ [paletteTarget]: color } as DrawingStyle, live);
+
+  /** The first selected drawing that has this kind of setting: its value is the one shown. */
+  const withSupport = (key: keyof ReturnType<typeof styleSupport>): Drawing | null =>
+    drawings.styleTargets.find((t) => styleSupport(t.type)[key]) ?? null;
 
   for (const c of PALETTE) {
     const s = document.createElement('button');
@@ -144,7 +142,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
   palette.append(custom);
 
   const currentColor = (target: ColorTarget): string => {
-    const d = drawings.styleTarget;
+    const d = withSupport(target === 'color' ? 'color' : target === 'fillColor' ? 'fill' : 'zones') ?? drawings.styleTarget;
     if (!d) return '#000000';
     if (target === 'color') return d.color;
     if (target === 'fillColor') return fillOf(d) ?? d.color;
@@ -490,7 +488,8 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
   });
 
   return () => {
-    const d = drawings.styleTarget;
+    const targets = drawings.styleTargets;
+    const d = targets[0] ?? null;
     bar.classList.toggle('hidden', !d);
     if (!d) {
       closePopovers();
@@ -499,7 +498,25 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     // The brush's own look (no drawing selected): only what shapes the next strokes.
     const toolMode = d.id === TOOL_STYLE_ID;
     for (const g of [tfGroup, alertGroup, lockGroup, deleteGroup]) g.classList.toggle('tool-hidden', toolMode);
-    const support = styleSupport(d.type);
+    // Several drawings: every setting any of them has, each change going to those it fits.
+    // What only makes sense for one drawing (its text, alert, Fibonacci levels, templates)
+    // shows only when all are the same kind, or not at all.
+    const many = targets.length > 1;
+    const sameKind = targets.every((t) => t.type === d.type);
+    const supports = targets.map((t) => styleSupport(t.type));
+    const any = (key: keyof ReturnType<typeof styleSupport>) => supports.some((x) => x[key]);
+    const support = {
+      color: any('color'),
+      fill: any('fill'),
+      line: any('line'),
+      zones: any('zones'),
+      font: any('font'),
+      fib: any('fib') && sameKind,
+      label: any('label') && !many,
+    };
+    const allLocked = targets.every((t) => t.locked);
+    templateGroup.classList.toggle('hidden', many && !sameKind);
+    if (many && !sameKind) templateMenu.classList.add('hidden');
     colorGroup.classList.toggle('hidden', !support.color);
     zoneGroup.classList.toggle('hidden', !support.zones);
     widthGroup.classList.toggle('hidden', !support.line);
@@ -508,13 +525,13 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     fontGroup.classList.toggle('hidden', !support.font);
     labelGroup.classList.toggle('hidden', !support.label);
     if (!support.label) labelMenu.classList.add('hidden');
-    alertGroup.classList.toggle('hidden', !alerts?.supports(d));
+    alertGroup.classList.toggle('hidden', many || !alerts?.supports(d));
     alertButton.classList.toggle('active', !!alerts?.has(d.id));
-    lockButton.innerHTML = d.locked ? ICONS.lock : ICONS.unlock;
-    lockButton.classList.toggle('active', !!d.locked);
-    lockButton.dataset.tip = d.locked ? 'Unlock' : 'Lock (stops it from being moved)';
+    lockButton.innerHTML = allLocked ? ICONS.lock : ICONS.unlock;
+    lockButton.classList.toggle('active', allLocked);
+    lockButton.dataset.tip = allLocked ? 'Unlock' : many ? 'Lock them (stops them from being moved)' : 'Lock (stops it from being moved)';
     lockButton.removeAttribute('title');
-    for (const g of [colorGroup, zoneGroup, widthGroup, lineStyleGroup, fibGroup, tfGroup, fontGroup, labelGroup, templateGroup]) g.classList.toggle('locked', !!d.locked);
+    for (const g of [colorGroup, zoneGroup, widthGroup, lineStyleGroup, fibGroup, tfGroup, fontGroup, labelGroup, templateGroup]) g.classList.toggle('locked', allLocked);
     if (!support.fib) levelsMenu.classList.add('hidden');
 
     const limited = !!d.timeframes;
@@ -531,9 +548,10 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     }
 
     // Boxes: a border swatch (a hollow square) and a fill swatch beside it.
+    const colorOf = currentColor('color');
     lineColor.swatch.classList.toggle('ring', support.fill);
-    lineColor.swatch.style.background = support.fill ? 'transparent' : d.color;
-    lineColor.swatch.style.borderColor = support.fill ? d.color : '';
+    lineColor.swatch.style.background = support.fill ? 'transparent' : colorOf;
+    lineColor.swatch.style.borderColor = support.fill ? colorOf : '';
     lineColor.button.dataset.tip = support.fill ? 'Border color' : 'Color';
     lineColor.button.removeAttribute('title');
     fillColor.button.classList.toggle('hidden', !support.fill);
@@ -541,11 +559,17 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     fillColor.swatch.style.borderColor = currentColor('fillColor');
     profitColor.swatch.style.background = currentColor('profitColor');
     lossColor.swatch.style.background = currentColor('lossColor');
-    const width = d.width ?? DEFAULT_WIDTH;
-    for (const [w, b] of widthButtons) b.classList.toggle('active', w === width);
-    const lineStyle = d.lineStyle ?? 'solid';
-    for (const [s, b] of styleButtons) b.classList.toggle('active', s === lineStyle);
-    if (d.type === 'text') fontSelect.value = String(d.fontSize ?? DEFAULT_FONT_SIZE);
+    const line = withSupport('line') ?? d;
+    // With several drawings, a width or style is lit only when they all share it.
+    const lines = targets.filter((t) => styleSupport(t.type).line);
+    const width = line.width ?? DEFAULT_WIDTH;
+    const sameWidth = lines.every((t) => (t.width ?? DEFAULT_WIDTH) === width);
+    for (const [w, b] of widthButtons) b.classList.toggle('active', sameWidth && w === width);
+    const lineStyle = line.lineStyle ?? 'solid';
+    const sameStyle = lines.every((t) => (t.lineStyle ?? 'solid') === lineStyle);
+    for (const [s, b] of styleButtons) b.classList.toggle('active', sameStyle && s === lineStyle);
+    const text = targets.find((t) => t.type === 'text');
+    if (text) fontSelect.value = String(text.fontSize ?? DEFAULT_FONT_SIZE);
     if (support.label) {
       // Don't overwrite what is being typed.
       if (document.activeElement !== labelInput) labelInput.value = d.label ?? '';

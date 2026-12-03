@@ -23,6 +23,13 @@
   instead of a blue gradient row; an open drop-down is gray instead of blue-edged.
 - The price scale is as wide as TradingView's, so it is easier to grab without landing on the
   chart (and on the alert bell next to it).
+- Several drawings selected (Ctrl/⌘ + click): the style bar shows too, with every setting any
+  of them has. A change goes to each drawing it fits (a color to all, a line width to the
+  lines), in one undo step; lock, timeframes and delete work on all of them. Text, alerts and
+  Fibonacci levels stay single-drawing settings; templates show when all are the same kind.
+- Just start typing on the chart, like on TradingView: a letter or digit opens a symbol search
+  in the middle of the screen with it already typed. Enter opens the first result (or the one
+  picked with the arrow keys); Esc or a click outside closes it.
 - The indicator list's hover highlight follows the item's shape instead of a stretched oval.
 
 ## v0.4.0

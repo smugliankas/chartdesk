@@ -2858,3 +2858,62 @@ button.with-label svg {
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
+
+/* --- Symbol search opened by typing on the chart (quickSearch.ts) ------------------- */
+
+.quick-search {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 14vh;
+  background: rgba(0, 0, 0, 0.35);
+  animation: fade-in var(--t-fast) ease-out;
+}
+
+body.light .quick-search {
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.quick-search-box {
+  width: min(520px, calc(100vw - 32px));
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow);
+  animation: pop-in var(--t-med) var(--ease-out);
+}
+
+.quick-search-title {
+  margin: 0 4px 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.quick-search input {
+  width: 100%;
+  height: 38px;
+  padding: 0 14px;
+  font-size: 15px;
+  text-transform: uppercase;
+}
+
+.quick-search input::placeholder {
+  text-transform: none;
+}
+
+/* The results sit in the box, under the field, instead of floating. */
+.quick-search .symbol-list {
+  position: static;
+  width: auto;
+  max-height: min(400px, 60vh);
+  margin-top: 8px;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
