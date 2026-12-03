@@ -1,18 +1,20 @@
 # Changelog
 
-## Unreleased
+## v0.5.2
 
+A new logo, and two everyday fixes: the price scale keeps still and the desktop window fits the screen.
+
+- New logo and app icon: a seven-winged sun in a ring (the Borjgali, Borçgali in Laz: the
+  Georgian and Laz sun symbol of the Eastern Black Sea), white on black. On Windows and Linux
+  the icon fills its square like other apps' (it looked small in the taskbar); on macOS it
+  follows Apple's icon grid. Small sizes have bolder lines of their own. The web version's
+  tab icon also comes as PNG, for browsers that don't show SVG icons. Sources in design/logo/.
 - Auto-fit of the price scale is off when the app opens, so the scale stays where you put it.
   A new symbol or timeframe is still framed once when it loads. If you turn auto-fit on (the
   auto button, or ⇧A / Shift+A), that is remembered.
 - Reset chart view brings back the latest bars and frames them, leaving auto-fit as it was.
 - Desktop app: on a screen smaller than the window (such as a Windows laptop at 125% scaling)
   it opens inside the screen, centered above the taskbar, instead of running under it.
-- New logo and app icon: a seven-winged sun in a ring (the Borjgali, Borçgali in Laz: the
-  Georgian and Laz sun symbol of the Eastern Black Sea), white on black. On Windows and Linux
-  the icon fills its square like other apps' (it looked small in the taskbar); on macOS it
-  follows Apple's icon grid. Small sizes have bolder lines of their own. The web version's
-  tab icon also comes as PNG, for browsers that don't show SVG icons. Sources in design/logo/.
 
 ## v0.5.1
 
