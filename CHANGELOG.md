@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## v0.5.0
+
+A new look and a smoother daily workflow: a fresh theme, watchlist sections, styling several
+drawings at once, symbol search by just typing, faster live indicators, a steady last bar on
+cTrader's longer timeframes, and security and license checks before every release.
 
 - New look: a theme built on the shadcn/ui preset b1au7ZfQu (Rhea style, Neutral base, Blue).
   Neutral grays, blue for the main actions, rounder corners (pill-shaped buttons and fields,
