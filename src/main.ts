@@ -105,6 +105,8 @@ interface Settings {
   symbols: Record<string, string>;
   magnet: boolean;
   drawingsHidden: boolean;
+  /** Auto-fit of the price scale; off unless the person turns it on. */
+  autoScale: boolean;
   /** The tool each toolbar group shows, by the group's first tool. */
   toolGroups: Partial<Record<ToolId, ToolId>>;
 }
@@ -113,7 +115,7 @@ const SETTINGS_KEY = 'chartdesk:settings';
 const OLD_SETTINGS_KEY = 'chart-app:settings'; // before the project was named ChartDesk
 
 function loadSettings(): Settings {
-  const fallback: Settings = { provider: 'binance', timeframe: '1h', symbols: { binance: 'BTCUSDT' }, magnet: false, drawingsHidden: false, toolGroups: {} };
+  const fallback: Settings = { provider: 'binance', timeframe: '1h', symbols: { binance: 'BTCUSDT' }, magnet: false, drawingsHidden: false, autoScale: false, toolGroups: {} };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY) ?? localStorage.getItem(OLD_SETTINGS_KEY);
     return raw ? { ...fallback, ...(JSON.parse(raw) as Partial<Settings>) } : fallback;
@@ -144,6 +146,7 @@ let historyLoading = false;
 let historyDone = false;
 
 const cc = new ChartController(chartEl);
+cc.setAutoScale(settings.autoScale);
 const drawings = new DrawingManager(cc, chartEl);
 const indicators = new IndicatorManager(cc);
 const indicatorsUi = setupIndicatorsUi({ button: $<HTMLButtonElement>('indicatorsButton'), host: chartWrap, legend: legendEl, chart: chartEl, manager: indicators });
@@ -981,8 +984,7 @@ chartEl.addEventListener('contextmenu', (e) => {
     {
       label: 'Reset chart view',
       action: () => {
-        cc.setAutoScale(true);
-        cc.scrollToRealtime();
+        cc.resetView();
         syncControls();
       },
     },
@@ -1010,6 +1012,8 @@ volumeButton.addEventListener('click', () => {
 });
 function toggleAutoScale(): void {
   cc.setAutoScale(!cc.isAutoScale());
+  settings.autoScale = cc.isAutoScale();
+  saveSettings();
   syncControls();
 }
 autoButton.addEventListener('click', toggleAutoScale);
@@ -1091,6 +1095,8 @@ async function load(): Promise<void> {
     } else {
       cc.setData(candles, TF_SECONDS[timeframe]);
     }
+    // A new symbol or timeframe: frame its prices once, even with auto-scale off.
+    cc.fitPrice();
     drawings.setStorageKey(`${provider.id}:${symbol}`);
     drawings.setTimeframe(timeframe);
     watchlist.sync();

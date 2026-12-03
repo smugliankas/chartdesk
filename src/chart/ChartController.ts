@@ -30,6 +30,8 @@ const VOLUME_ALPHA = 0.24;
 
 /** Smallest width of the price scale in pixels (TradingView's is about this wide). */
 const PRICE_SCALE_MIN_WIDTH = 76;
+/** How many bars a freshly loaded chart shows. */
+const DEFAULT_BARS_IN_VIEW = 150;
 
 export class ChartController {
   readonly chart: IChartApi;
@@ -167,9 +169,34 @@ export class ChartController {
     this.pushToSeries();
 
     const n = this.data.length;
-    const span = Math.max(20, Math.round(barsInView ?? 150));
-    if (n > 0) this.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - span), to: n + 12 });
-    if (!this.isAutoScale()) this.fitPriceIfOffscreen(Math.max(0, n - span));
+    const span = Math.max(20, Math.round(barsInView ?? DEFAULT_BARS_IN_VIEW));
+    this.shownFrom = Math.max(0, n - span);
+    if (n > 0) this.chart.timeScale().setVisibleLogicalRange({ from: this.shownFrom, to: n + 12 });
+    if (!this.isAutoScale()) this.fitPriceIfOffscreen(this.shownFrom);
+  }
+
+  /**
+   * Back to the latest bars at the default zoom. With auto-scale off the price scale is framed
+   * on those bars once and stays off.
+   */
+  resetView(): void {
+    const n = this.data.length;
+    if (n === 0) return;
+    const from = Math.max(0, n - DEFAULT_BARS_IN_VIEW);
+    this.chart.timeScale().setVisibleLogicalRange({ from, to: n + 12 });
+    if (!this.isAutoScale()) this.framePrice(from);
+  }
+
+  /** The first bar setData put on screen. */
+  private shownFrom = 0;
+
+  /**
+   * With auto-scale off, frames the bars setData put on screen, once (after a new symbol or
+   * timeframe, whose prices the old range says nothing about). Auto-scale stays off.
+   */
+  fitPrice(): void {
+    if (this.isAutoScale() || this.data.length === 0) return;
+    this.framePrice(this.shownFrom);
   }
 
   /** Bar size in seconds. */
@@ -204,15 +231,23 @@ export class ChartController {
     const scale = this.candles.priceScale();
     const range = scale.getVisibleRange();
     if (range && last.close >= Math.min(range.from, range.to) && last.close <= Math.max(range.from, range.to)) return;
+    this.framePrice(fromIndex);
+  }
 
+  /**
+   * Sets the price range to the bars from `fromIndex` to the last. The price scale's margins
+   * still apply on top, so this frames them exactly as auto-scale would.
+   */
+  private framePrice(fromIndex: number): void {
     let lo = Infinity;
     let hi = -Infinity;
     for (let i = fromIndex; i < this.data.length; i++) {
       lo = Math.min(lo, this.data[i].low);
       hi = Math.max(hi, this.data[i].high);
     }
-    const pad = (hi - lo) * 0.1 || Math.abs(hi) * 0.01 || 1;
-    scale.setVisibleRange({ from: lo - pad, to: hi + pad });
+    if (!Number.isFinite(lo) || !Number.isFinite(hi)) return;
+    const pad = hi > lo ? 0 : Math.abs(hi) * 0.01 || 1;
+    this.candles.priceScale().setVisibleRange({ from: lo - pad, to: hi + pad });
   }
 
   /**

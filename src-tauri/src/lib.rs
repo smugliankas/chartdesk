@@ -8,6 +8,7 @@ mod telegram;
 mod updater;
 
 use tauri::ipc::{InvokeBody, Request};
+use tauri::{Manager, PhysicalPosition, PhysicalSize};
 use tauri_plugin_dialog::DialogExt;
 
 /// Asks where to save, then writes the bytes there. The bytes come as the raw request body
@@ -41,6 +42,44 @@ async fn save_file(app: tauri::AppHandle, request: Request<'_>) -> Result<bool, 
     Ok(true)
 }
 
+/// Room left around the window when it has to shrink to fit the screen, in points.
+const SCREEN_MARGIN: f64 = 16.0;
+
+/// Where a window of `outer` size goes in a screen's work area (the screen minus the taskbar
+/// or Dock and menu bar), all in pixels: shrunk to fit with `margin` around it if it is too
+/// big, and centered. Returns the top-left corner and the outer size.
+fn fit_in(area_pos: (i32, i32), area_size: (u32, u32), outer: (u32, u32), margin: u32) -> ((i32, i32), (u32, u32)) {
+    let w = outer.0.min(area_size.0.saturating_sub(2 * margin)).max(1);
+    let h = outer.1.min(area_size.1.saturating_sub(2 * margin)).max(1);
+    let x = area_pos.0 + (area_size.0 as i32 - w as i32) / 2;
+    let y = area_pos.1 + (area_size.1 as i32 - h as i32) / 2;
+    ((x, y), (w, h))
+}
+
+/// The window is made 1440×900 points, hidden. On a smaller screen that is taller than the
+/// space above the Windows taskbar (a laptop at 125% scaling has about 820 points), so it
+/// would open running under the taskbar. Shrink it to the work area and center it there,
+/// then show it.
+fn fit_to_screen(window: &tauri::WebviewWindow) {
+    let (Ok(Some(monitor)), Ok(outer), Ok(inner)) = (window.current_monitor(), window.outer_size(), window.inner_size()) else {
+        return;
+    };
+    let area = monitor.work_area();
+    let margin = (SCREEN_MARGIN * monitor.scale_factor()).round() as u32;
+    let ((x, y), (w, h)) = fit_in(
+        (area.position.x, area.position.y),
+        (area.size.width, area.size.height),
+        (outer.width, outer.height),
+        margin,
+    );
+    if (w, h) != (outer.width, outer.height) {
+        // set_size sets the inner size: take off the title bar and borders.
+        let frame = (outer.width.saturating_sub(inner.width), outer.height.saturating_sub(inner.height));
+        let _ = window.set_size(PhysicalSize::new(w.saturating_sub(frame.0), h.saturating_sub(frame.1)));
+    }
+    let _ = window.set_position(PhysicalPosition::new(x, y));
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -48,6 +87,14 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updater::Pending::default())
+        .setup(|app| {
+            if let Some(window) = app.get_webview_window("main") {
+                fit_to_screen(&window);
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             save_file,
             ctrader::ctrader_app,
@@ -59,4 +106,30 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running ChartDesk");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fit_in;
+
+    #[test]
+    fn window_that_fits_is_only_centered() {
+        // 1440x900 on a 1920x1040 work area (1080p, 100%, taskbar at the bottom).
+        assert_eq!(fit_in((0, 0), (1920, 1040), (1440, 930), 16), ((240, 55), (1440, 930)));
+    }
+
+    #[test]
+    fn window_taller_than_the_screen_shrinks_above_the_taskbar() {
+        // 1080p at 125%: 1800x1162 pixels (with the title bar) on a 1920x1020 work area.
+        let ((x, y), (w, h)) = fit_in((0, 0), (1920, 1020), (1800, 1162), 20);
+        assert_eq!((w, h), (1800, 980));
+        assert_eq!((x, y), (60, 20));
+        assert!(y as u32 + h <= 1020);
+    }
+
+    #[test]
+    fn work_area_offset_is_kept() {
+        // A second screen to the right, or a taskbar at the top.
+        assert_eq!(fit_in((1920, 40), (1280, 760), (1440, 930), 16), ((1936, 56), (1248, 728)));
+    }
 }
