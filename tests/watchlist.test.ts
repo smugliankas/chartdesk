@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { blockEnd, cleanEntries, moveBlock, removeSection, sectionOf, sectionSlot, type WatchEntry } from '../src/ui/watchlistModel';
+import { addTo, blockEnd, cleanEntries, moveBlock, removeSection, sectionOf, sectionSlot, type WatchEntry, type WatchItem } from '../src/ui/watchlistModel';
 
-const item = (symbol: string): WatchEntry => ({ providerId: 'binance', symbol });
+const item = (symbol: string): WatchItem => ({ providerId: 'binance', symbol });
 const sec = (name: string): WatchEntry => ({ section: name, id: name });
 const names = (list: WatchEntry[]) => list.map((e) => ('section' in e ? `[${e.section}]` : e.symbol));
 
@@ -40,5 +40,12 @@ describe('watchlist sections', () => {
     const cleaned = cleanEntries([{ providerId: 'binance', symbol: 'X' }, { section: 'S', id: 's1', collapsed: true }, null, { foo: 1 }]);
     expect(cleaned).toEqual([{ providerId: 'binance', symbol: 'X' }, { section: 'S', id: 's1', collapsed: true }]);
     expect(cleanEntries('nope')).toBeNull();
+  });
+
+  it('adds a symbol to Default (no section) or to the end of a section', () => {
+    expect(names(addTo(list, item('X'), null))).toEqual(['A', 'X', '[Crypto]', 'B', 'C', '[Forex]', 'D']);
+    expect(names(addTo(list, item('X'), 'Crypto'))).toEqual(['A', '[Crypto]', 'B', 'C', 'X', '[Forex]', 'D']);
+    expect(names(addTo(list, item('X'), 'Forex'))).toEqual(['A', '[Crypto]', 'B', 'C', '[Forex]', 'D', 'X']);
+    expect(names(addTo([item('A')], item('X'), null))).toEqual(['A', 'X']);
   });
 });

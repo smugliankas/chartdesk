@@ -14,8 +14,13 @@
   header removes the section and keeps its symbols.
 - Drag symbols in the watchlist to put them in any order or move them into another section;
   drag a section's header to move the whole section.
-- The symbol on the chart is shown in the watchlist with a quiet filled row and a small blue
-  dot instead of the blue stripe; rows have round corners.
+- Symbols in no section form the "Default" group, with its own header once there are
+  sections (it folds like a section and goes away when empty). With sections, adding a symbol
+  asks where it goes: Default or one of the sections.
+- The symbol on the chart is shown in the watchlist with a quiet filled row and a short blue
+  bar on its left instead of the blue stripe; rows have round corners.
+- Drop-down lists and menus mark the chosen item with a blue check, like the symbol search,
+  instead of a blue gradient row; an open drop-down is gray instead of blue-edged.
 - The price scale is as wide as TradingView's, so it is easier to grab without landing on the
   chart (and on the alert bell next to it).
 - The indicator list's hover highlight follows the item's shape instead of a stretched oval.

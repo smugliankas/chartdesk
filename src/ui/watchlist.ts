@@ -1,6 +1,8 @@
 import { getProvider, type DataProvider, type Quote, type SymbolInfo } from '../providers';
+import { showContextMenu, type MenuEntry } from './contextMenu';
 import { attachSymbolSearch } from './symbolSearch';
 import {
+  addTo,
   blockEnd,
   cleanEntries,
   isSection,
@@ -17,6 +19,8 @@ export type { WatchItem } from './watchlistModel';
 
 interface Saved {
   items: WatchEntry[];
+  /** The "Default" group (symbols in no section) is folded. */
+  defaultCollapsed?: boolean;
 }
 
 interface Options {
@@ -47,8 +51,9 @@ function load(providerId: string): Saved {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return fallback;
-    const items = cleanEntries((JSON.parse(raw) as Partial<Saved>).items);
-    return items ? { items } : fallback;
+    const saved = JSON.parse(raw) as Partial<Saved>;
+    const items = cleanEntries(saved.items);
+    return items ? { items, defaultCollapsed: saved.defaultCollapsed === true } : fallback;
   } catch {
     return fallback;
   }
@@ -125,12 +130,26 @@ export function createWatchlist({ providerId, addProvider, search, current, onSe
       addInput.value = '';
       const s = symbol.toUpperCase();
       const pid = item?.providerId ?? addProvider().id;
-      if (!itemsOf(state.items).some((i) => i.providerId === pid && i.symbol === s)) {
-        state.items.push({ providerId: pid, symbol: s });
+      if (itemsOf(state.items).some((i) => i.providerId === pid && i.symbol === s)) return;
+      const add = (sectionId: string | null) => {
+        state.items = addTo(state.items, { providerId: pid, symbol: s }, sectionId);
         save();
         restartQuotes();
         render();
+      };
+      const sections = state.items.filter(isSection);
+      if (sections.length === 0) {
+        add(null);
+        return;
       }
+      // With sections, the symbol's section is asked: "Default" (no section) or one of them.
+      const r = addInput.getBoundingClientRect();
+      const entries: MenuEntry[] = [
+        { heading: `Add ${s} to` },
+        { label: 'Default', action: () => add(null) },
+        ...sections.map((sec) => ({ label: sec.section, action: () => add(sec.id) })),
+      ];
+      showContextMenu(r.left, r.bottom + 4, entries);
     },
   });
 
@@ -192,6 +211,30 @@ export function createWatchlist({ providerId, addProvider, search, current, onSe
     row.append(toggle, name, count, remove);
     row.addEventListener('click', () => {
       if (!consumeDragClick()) flip();
+    });
+    return row;
+  }
+
+  /** Header of the "Default" group: folds like a section, but can't be renamed, moved or removed. */
+  function defaultRow(count: number): HTMLElement {
+    const row = document.createElement('div');
+    row.className = 'wl-section wl-default' + (state.defaultCollapsed ? ' collapsed' : '');
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'wl-chevron';
+    toggle.title = state.defaultCollapsed ? 'Show symbols' : 'Hide symbols';
+    toggle.innerHTML = CHEVRON;
+    const name = document.createElement('span');
+    name.className = 'wl-section-name';
+    name.textContent = 'Default';
+    const n = document.createElement('span');
+    n.className = 'wl-section-count';
+    n.textContent = String(count);
+    row.append(toggle, name, n);
+    row.addEventListener('click', () => {
+      state.defaultCollapsed = !state.defaultCollapsed;
+      save();
+      render();
     });
     return row;
   }
@@ -278,6 +321,13 @@ export function createWatchlist({ providerId, addProvider, search, current, onSe
     rowEls.clear();
     shown = [];
     let hiding = false;
+    // Symbols in no section form the "Default" group, shown with its own header once there are
+    // sections; the header goes away when the group is empty.
+    const firstSection = state.items.findIndex(isSection);
+    if (firstSection > 0) {
+      rowsEl.append(defaultRow(firstSection));
+      hiding = state.defaultCollapsed === true;
+    }
     state.items.forEach((entry, index) => {
       if (isSection(entry)) {
         hiding = entry.collapsed === true;

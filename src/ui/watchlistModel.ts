@@ -96,6 +96,19 @@ export function sectionOf(entries: readonly WatchEntry[], index: number): WatchS
   return null;
 }
 
+/** Adds a symbol at the end of a section, or of the symbols in no section ("Default") when `sectionId` is null. */
+export function addTo(entries: readonly WatchEntry[], item: WatchItem, sectionId: string | null): WatchEntry[] {
+  const list = [...entries];
+  const first = list.findIndex(isSection);
+  if (sectionId === null) {
+    list.splice(first === -1 ? list.length : first, 0, item);
+    return list;
+  }
+  const at = list.findIndex((e) => isSection(e) && e.id === sectionId);
+  list.splice(at === -1 ? list.length : blockEnd(list, at), 0, item);
+  return list;
+}
+
 export function itemsOf(entries: readonly WatchEntry[]): WatchItem[] {
   return entries.filter((e): e is WatchItem => !isSection(e));
 }

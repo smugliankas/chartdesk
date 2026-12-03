@@ -11,8 +11,13 @@ export interface MenuItem {
   action: () => void;
 }
 
+/** A small title over the items that follow (not clickable). */
+export interface MenuHeading {
+  heading: string;
+}
+
 /** `null` draws a separator. */
-export type MenuEntry = MenuItem | null;
+export type MenuEntry = MenuItem | MenuHeading | null;
 
 let menu: HTMLDivElement | null = null;
 let onClose: (() => void) | null = null;
@@ -53,6 +58,10 @@ export function showContextMenu(clientX: number, clientY: number, entries: MenuE
   for (const entry of entries) {
     if (!entry) {
       menu.append(Object.assign(document.createElement('div'), { className: 'context-sep' }));
+      continue;
+    }
+    if ('heading' in entry) {
+      menu.append(Object.assign(document.createElement('div'), { className: 'context-heading', textContent: entry.heading }));
       continue;
     }
     const item = document.createElement('button');

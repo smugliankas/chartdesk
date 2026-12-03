@@ -1600,14 +1600,22 @@ body.light #tooltip {
   flex: 1;
 }
 
-.context-item.checked,
-.context-item.checked:hover:not(:disabled) {
-  background: var(--active-bg), var(--panel);
-  color: var(--active-text);
+.context-heading {
+  padding: 6px 10px 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.context-item.checked {
+  font-weight: 500;
 }
 
 .context-item.checked .context-icon {
-  color: inherit;
+  color: var(--accent);
 }
 
 .context-shortcut {
@@ -1708,7 +1716,7 @@ body.light #tooltip {
 
 /* Rows sit inset with round corners, like a sidebar menu; the columns line up with them. */
 .wl-columns {
-  padding: 0 16px;
+  padding: 0 16px 0 22px;
 }
 
 .wl-columns {
@@ -1762,15 +1770,20 @@ body.light .wl-row:hover {
   position: relative;
 }
 
+/* A short blue bar in the row's own space on the left. */
+.wl-row {
+  padding-left: 16px;
+}
+
 .wl-row.current::before {
   content: '';
   position: absolute;
-  left: 3px;
+  left: 6px;
   top: 50%;
-  width: 4px;
-  height: 4px;
-  margin-top: -2px;
-  border-radius: 50%;
+  width: 3px;
+  height: 16px;
+  margin-top: -8px;
+  border-radius: 2px;
   background: var(--accent);
 }
 
@@ -2297,7 +2310,7 @@ body.light .wl-section:hover {
 
 .select-button.open,
 .select-button.open:hover:not(:disabled) {
-  border-color: var(--accent);
+  background: var(--hover);
 }
 
 /* Keyboard focus: the same soft ring as the text boxes, not the browser's own. */
@@ -2352,8 +2365,10 @@ body.light .wl-section:hover {
   background: var(--hover);
 }
 
+/* The chosen item: like the symbol search, a blue check and nothing loud; the gray row is
+   only where the mouse or the arrow keys are. */
 .select-item.selected {
-  background: var(--active-bg);
+  font-weight: 500;
 }
 
 .select-item.disabled {
