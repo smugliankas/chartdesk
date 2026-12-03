@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- New logo and app icon: a seven-winged sun in a ring (the Borjgali, Borçgali in Laz: the
+  Georgian and Laz sun symbol of the Eastern Black Sea), white on black. On Windows and Linux
+  the icon fills its square like other apps' (it looked small in the taskbar); on macOS it
+  follows Apple's icon grid. Small sizes have bolder lines of their own. Sources in
+  design/logo/.
+
 ## v0.5.1
 
 Alerts to Telegram, and a safety fix for restoring backups.
