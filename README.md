@@ -282,6 +282,9 @@ vulnerability) rather than in a public issue.
 
 ## Credits
 
+ChartDesk was designed and is maintained by Ömer Çolak, and built with the help of Claude
+(Anthropic), an AI assistant.
+
 Charts are rendered with [TradingView Lightweight Charts™](https://www.tradingview.com/lightweight-charts/)
 (Apache 2.0).
 

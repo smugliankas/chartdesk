@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Credits (README and About): built with the help of Claude (Anthropic).
+
 ## v0.5.0
 
 A new look and a smoother daily workflow: a fresh theme, watchlist sections, styling several
