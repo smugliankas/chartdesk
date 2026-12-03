@@ -24,6 +24,9 @@ import { APP_FONT, contrastText, defaultAppearance, effectiveTextColor, THEMES, 
  * Drawings are stored in real time + price, so they stay in place when the
  * timeframe changes and can extend into the empty space right of the last bar.
  */
+/** Smallest width of the price scale in pixels (TradingView's is about this wide). */
+const PRICE_SCALE_MIN_WIDTH = 76;
+
 export class ChartController {
   readonly chart: IChartApi;
   readonly candles: ISeriesApi<'Candlestick'>;
@@ -44,6 +47,8 @@ export class ChartController {
         attributionLogo: false,
       },
       crosshair: { mode: CrosshairMode.Normal },
+      // As wide as TradingView's: room to grab the scale for scaling without landing on the chart.
+      rightPriceScale: { minimumWidth: PRICE_SCALE_MIN_WIDTH },
       timeScale: {
         timeVisible: true,
         secondsVisible: false,

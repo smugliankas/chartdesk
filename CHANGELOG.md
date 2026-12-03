@@ -9,6 +9,16 @@
 - Switching between the dark and light theme now changes the chart's background, grid and
   text too, unless you picked your own colors for them. Before, the chart stayed dark in the
   light theme.
+- Watchlist sections: the new button next to "Watchlist" adds a section (type its name;
+  double-click a name to rename it). Click a section's header to fold or unfold it; × on the
+  header removes the section and keeps its symbols.
+- Drag symbols in the watchlist to put them in any order or move them into another section;
+  drag a section's header to move the whole section.
+- The symbol on the chart is shown in the watchlist with a quiet filled row and a small blue
+  dot instead of the blue stripe; rows have round corners.
+- The price scale is as wide as TradingView's, so it is easier to grab without landing on the
+  chart (and on the alert bell next to it).
+- The indicator list's hover highlight follows the item's shape instead of a stretched oval.
 
 ## v0.4.0
 

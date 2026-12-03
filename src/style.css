@@ -802,6 +802,7 @@ button.link:hover:not(:disabled) {
   flex-direction: column;
   align-items: flex-start;
   height: auto;
+  border-radius: var(--r-sm);
   padding: 0;
   border: none;
   background: none;
@@ -1658,10 +1659,25 @@ body.light #tooltip {
   border-bottom: 1px solid var(--border);
 }
 
+.wl-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -4px 0 6px;
+}
+
 .wl-header h3 {
-  margin: 0 0 8px;
+  margin: 0;
   font-size: 13px;
   font-weight: 600;
+}
+
+.wl-add-section {
+  color: var(--muted);
+}
+
+.wl-add-section:hover:not(:disabled) {
+  color: var(--text);
 }
 
 .wl-add input {
@@ -1690,6 +1706,11 @@ body.light #tooltip {
   padding: 0 10px;
 }
 
+/* Rows sit inset with round corners, like a sidebar menu; the columns line up with them. */
+.wl-columns {
+  padding: 0 16px;
+}
+
 .wl-columns {
   height: 26px;
   font-size: 11px;
@@ -1703,26 +1724,155 @@ body.light #tooltip {
 }
 
 .wl-rows {
+  position: relative;
   flex: 1;
   overflow-y: auto;
   min-height: 0;
+  padding: 4px 6px 8px;
+}
+
+.wl-row,
+.wl-section {
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .wl-row {
   height: 32px;
+  border-radius: var(--r-sm);
   cursor: pointer;
   font-variant-numeric: tabular-nums;
-  border-left: 2px solid transparent;
   transition: background-color 0.12s ease;
 }
 
 .wl-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+body.light .wl-row:hover {
+  background: rgba(0, 0, 0, 0.035);
+}
+
+/* The symbol on the chart: a quiet filled row with a small accent dot, not a loud stripe. */
+.wl-row.current {
   background: var(--hover);
 }
 
-.wl-row.current {
-  background: var(--active-bg), var(--panel);
-  border-left-color: var(--accent);
+.wl-row {
+  position: relative;
+}
+
+.wl-row.current::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* Section headers: a small caps title with a chevron to fold the section. */
+.wl-section {
+  display: grid;
+  grid-template-columns: 18px 1fr auto 18px;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  margin-top: 6px;
+  padding: 0 10px 0 4px;
+  border-radius: var(--r-sm);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.wl-section:first-child {
+  margin-top: 0;
+}
+
+.wl-section:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+body.light .wl-section:hover {
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.wl-chevron {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: inherit;
+}
+
+.wl-chevron svg {
+  width: 12px;
+  height: 12px;
+  transform: rotate(90deg);
+  transition: transform 0.15s ease;
+}
+
+.wl-section.collapsed .wl-chevron svg {
+  transform: rotate(0deg);
+}
+
+.wl-section-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wl-section-count {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.wl-section:hover .wl-remove {
+  opacity: 1;
+}
+
+.wl-section-input {
+  height: 22px;
+  min-width: 0;
+  padding: 0 8px;
+  border-radius: var(--r-xs) !important;
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/* Moving rows: the moved rows fade, a line shows where they will land. */
+.wl-dragging,
+.wl-dragging * {
+  cursor: grabbing !important;
+}
+
+.wl-moving {
+  opacity: 0.35;
+}
+
+.wl-drop {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.wl-dragging .wl-row:hover,
+.wl-dragging .wl-section:hover {
+  background: transparent;
 }
 
 .wl-symbol {
@@ -2405,6 +2555,7 @@ button.with-label svg {
   gap: 2px;
   width: 100%;
   height: auto;
+  border-radius: var(--r-md);
   padding: 8px 10px;
   border-color: transparent;
   background: transparent;
