@@ -1,3 +1,9 @@
+import '@fontsource/roboto/latin-400.css';
+import '@fontsource/roboto/latin-ext-400.css';
+import '@fontsource/roboto/latin-500.css';
+import '@fontsource/roboto/latin-ext-500.css';
+import '@fontsource/roboto/latin-700.css';
+import '@fontsource/roboto/latin-ext-700.css';
 import './style.css';
 import { IS_MAC, modifierHeld } from './platform';
 import type { CandlestickData, Time } from 'lightweight-charts';
@@ -191,6 +197,8 @@ const settingsDialog = createSettingsDialog(() => cc.appearance, applyAppearance
   onImport: () => chooseAndRestoreBackup((message) => setStatus(message, true)),
 }, [setupUpdates()]);
 applyAppearance(loadAppearance());
+// Canvas text (scales, drawings) is measured with the font loaded at that moment: draw again once Roboto is in.
+void document.fonts?.ready.then(() => applyAppearance({ ...cc.appearance, fontSize: cc.appearance.fontSize }));
 
 // --- top bar ---------------------------------------------------------------------
 

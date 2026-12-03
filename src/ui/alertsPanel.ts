@@ -67,7 +67,7 @@ export function createAlertsPanel({ button, manager, context, onAdd, onSelect }:
       priceInput.step = 'any';
       priceInput.placeholder = 'Price';
       priceInput.value = prefill && ctx.price !== undefined ? ctx.format(ctx.price) : (keep ?? '');
-      const add = el('button', undefined, 'Add alert');
+      const add = el('button', 'primary', 'Add alert');
       add.type = 'submit';
       row.append(priceInput, add);
       row.addEventListener('submit', (e) => {

@@ -1,3 +1,4 @@
+import { APP_FONT } from '../chart/appearance';
 import { formatDateTime } from '../format';
 import type { IChartApi } from 'lightweight-charts';
 import type { Candle } from '../types';
@@ -14,7 +15,7 @@ export interface SnapshotInfo {
 }
 
 const HEADER = 34;
-const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+const FONT = APP_FONT;
 
 /**
  * The chart as an image, with a header line: symbol and timeframe, the last bar's OHLC,

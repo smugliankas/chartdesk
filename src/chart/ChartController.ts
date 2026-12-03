@@ -15,7 +15,7 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts';
 import type { Candle } from '../types';
-import { contrastText, defaultAppearance, effectiveTextColor, THEMES, withAlpha, type Appearance, type ThemeColors } from './appearance';
+import { APP_FONT, contrastText, defaultAppearance, effectiveTextColor, THEMES, withAlpha, type Appearance, type ThemeColors } from './appearance';
 
 /**
  * Owns the chart, the candle and volume series, and the mapping between
@@ -86,6 +86,7 @@ export class ChartController {
         background: { color: a.background },
         textColor: effectiveTextColor(a),
         fontSize: a.fontSize,
+        fontFamily: APP_FONT,
         // The border between the chart and an indicator pane: quiet, a bit clearer on hover (it can be dragged).
         panes: { separatorColor: withAlpha(contrastText(a.background), 0.12), separatorHoverColor: withAlpha(contrastText(a.background), 0.08) },
       },

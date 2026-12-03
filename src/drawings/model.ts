@@ -1,3 +1,4 @@
+import { APP_FONT } from '../chart/appearance';
 import type { Timeframe } from '../types';
 /** A point on the chart in real time (UNIX seconds) and price. */
 export interface Point {
@@ -255,7 +256,7 @@ export function newId(): string {
 export const TEXT_PADDING = 4;
 
 export function textFont(size: number = DEFAULT_FONT_SIZE): string {
-  return `${size}px system-ui, -apple-system, Segoe UI, sans-serif`;
+  return `${size}px ${APP_FONT}`;
 }
 
 export function textLineHeight(size: number = DEFAULT_FONT_SIZE): number {

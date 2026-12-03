@@ -23,7 +23,7 @@ export function createSettingsDialog(
         <button type="button" value="dark">Dark</button>
         <button type="button" value="light">Light</button>
       </div>
-      <p class="hint">Changes the app's colors. The chart's colors below stay as you set them.</p>
+      <p class="hint">Changes the app's colors. The chart's background, grid and text follow it, unless you picked your own; candle colors stay as set.</p>
 
       <h3>Candles</h3>
       <div class="candle-grid">
@@ -77,7 +77,7 @@ export function createSettingsDialog(
 
       <div class="dialog-actions spread">
         <button type="button" id="settingsReset">Reset to defaults</button>
-        <button value="close">Done</button>
+        <button value="close" class="primary">Done</button>
       </div>
     </form>`;
   document.body.append(dialog);

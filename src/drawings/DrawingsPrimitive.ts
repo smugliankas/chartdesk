@@ -6,7 +6,7 @@ import type {
   SeriesAttachedParameter,
   Time,
 } from 'lightweight-charts';
-import { labelTextColor, readable } from '../chart/appearance';
+import { APP_FONT, labelTextColor, readable } from '../chart/appearance';
 import type { ChartController } from '../chart/ChartController';
 import type { Timeframe } from '../types';
 import { extendSegment, handlesOf, segmentCrossesRect } from './geometry';
@@ -54,7 +54,7 @@ export interface DrawingSource {
   readonly timeframe: Timeframe | null;
 }
 
-const LABEL_FONT = '11px system-ui, -apple-system, Segoe UI, sans-serif';
+const LABEL_FONT = `11px ${APP_FONT}`;
 
 /** The visible part of the chart in bar indexes and prices, with a margin around it. */
 export interface ViewWindow {

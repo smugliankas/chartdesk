@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- New look: a theme built on the shadcn/ui preset b1au7ZfQu (Rhea style, Neutral base, Blue).
+  Neutral grays, blue for the main actions, rounder corners (pill-shaped buttons and fields,
+  rounder menus and dialogs) and the Roboto font, bundled with the app so it works offline.
+  The main button of a dialog is now a solid blue pill.
+- Switching between the dark and light theme now changes the chart's background, grid and
+  text too, unless you picked your own colors for them. Before, the chart stayed dark in the
+  light theme.
+
 ## v0.4.0
 
 Indicators (Moving Averages, Bollinger Bands, VWAP, RSI, Sessions and ICT Killzones), a

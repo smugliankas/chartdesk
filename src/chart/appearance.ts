@@ -36,9 +36,23 @@ export interface ThemeColors {
 }
 
 export const THEMES: Record<Theme, ThemeColors> = {
-  dark: { background: '#0c0c0c', grid: '#1b1b1b', text: '#d6d6d6', border: '#262626' },
-  light: { background: '#ffffff', grid: '#eef1f6', text: '#131722', border: '#e0e3eb' },
+  dark: { background: '#0a0a0a', grid: '#1a1a1a', text: '#d4d4d4', border: '#262626' },
+  light: { background: '#ffffff', grid: '#f0f0f0', text: '#262626', border: '#e5e5e5' },
 };
+
+/** The app's font, also used for text drawn on the chart. Roboto is bundled with the app. */
+export const APP_FONT = "Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif";
+
+/** Chart colors earlier versions used as theme defaults: still counted as "not changed by the person". */
+const OLD_DEFAULTS: Record<Theme, ThemeColors[]> = {
+  dark: [{ background: '#0c0c0c', grid: '#1b1b1b', text: '#d6d6d6', border: '' }],
+  light: [{ background: '#ffffff', grid: '#eef1f6', text: '#131722', border: '' }],
+};
+
+function isDefault(theme: Theme, key: 'background' | 'grid' | 'text', value: string): boolean {
+  const v = value.toLowerCase();
+  return [THEMES[theme], ...OLD_DEFAULTS[theme]].some((t) => t[key].toLowerCase() === v);
+}
 
 export function defaultAppearance(theme: Theme = 'dark'): Appearance {
   return {
@@ -62,9 +76,30 @@ export function defaultAppearance(theme: Theme = 'dark'): Appearance {
   };
 }
 
-/** Switches the app theme only. The chart's own colors (background, grid, text, candles) stay as set. */
+/**
+ * Switches the theme. The chart's background, grid and text follow it, unless the person
+ * picked their own color for them; candle colors always stay as set.
+ */
 export function withTheme(a: Appearance, theme: Theme): Appearance {
-  return { ...a, theme };
+  const from = a.theme;
+  return {
+    ...a,
+    theme,
+    background: isDefault(from, 'background', a.background) ? THEMES[theme].background : a.background,
+    gridColor: isDefault(from, 'grid', a.gridColor) ? THEMES[theme].grid : a.gridColor,
+    textColor: isDefault(from, 'text', a.textColor) ? THEMES[theme].text : a.textColor,
+  };
+}
+
+/** Moves colors that were an older version's theme defaults to the current defaults. */
+function upgradeDefaults(a: Appearance): Appearance {
+  const t = THEMES[a.theme];
+  return {
+    ...a,
+    background: isDefault(a.theme, 'background', a.background) ? t.background : a.background,
+    gridColor: isDefault(a.theme, 'grid', a.gridColor) ? t.grid : a.gridColor,
+    textColor: isDefault(a.theme, 'text', a.textColor) ? t.text : a.textColor,
+  };
 }
 
 const KEY = 'chartdesk:appearance';
@@ -86,7 +121,7 @@ export function loadAppearance(): Appearance {
       saved.borderDownColor ??= saved.downColor;
       saved.wickDownColor ??= saved.downColor;
     }
-    return { ...defaultAppearance(theme), ...saved, theme };
+    return upgradeDefaults({ ...defaultAppearance(theme), ...saved, theme });
   } catch {
     return defaultAppearance();
   }
