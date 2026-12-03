@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.5.1
+
+Alerts to Telegram, and a safety fix for restoring backups.
 
 - Alerts to Telegram (Settings → Telegram): fired alerts also arrive as a Telegram message,
   through a bot of your own made with @BotFather. "Find my chat" fills in the chat id once you
