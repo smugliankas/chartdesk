@@ -165,7 +165,7 @@ export function attachSymbolSearch(input: HTMLInputElement, { search, onPick, hi
     'pointerdown',
     (e) => {
       const t = e.target as Node;
-      if (document.activeElement === input && t !== input && !list.contains(t) && !(t as Element).closest?.('.context-menu')) input.blur();
+      if (document.activeElement === input && t !== input && !list.contains(t) && !(t as Element).closest?.('.context-menu, .context-backdrop')) input.blur();
     },
     true,
   );

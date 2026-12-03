@@ -20,11 +20,14 @@ export interface MenuHeading {
 export type MenuEntry = MenuItem | MenuHeading | null;
 
 let menu: HTMLDivElement | null = null;
+let backdrop: HTMLDivElement | null = null;
 let onClose: (() => void) | null = null;
 
-function close(): void {
+function close(keepBackdrop = false): void {
   menu?.remove();
   menu = null;
+  if (!keepBackdrop) backdrop?.remove();
+  backdrop = null;
   const fn = onClose;
   onClose = null;
   fn?.();
@@ -40,23 +43,59 @@ function listen(): void {
   document.addEventListener(
     'pointerdown',
     (e) => {
-      if (menu && !menu.contains(e.target as Node)) close();
+      if (menu && e.target !== backdrop && !menu.contains(e.target as Node)) close();
     },
     true,
   );
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') close();
-  });
-  window.addEventListener('blur', close);
-  window.addEventListener('resize', close);
-  document.addEventListener('wheel', close, { passive: true });
+  // Esc closes the menu and nothing else (not the search under it, not full screen): caught
+  // before anything below gets it.
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key !== 'Escape' || !menu) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      close();
+    },
+    true,
+  );
+  window.addEventListener('blur', () => close());
+  window.addEventListener('resize', () => close());
+  document.addEventListener('wheel', () => close(), { passive: true });
+}
+
+interface MenuOptions {
+  /**
+   * For a menu opened over another popup (e.g. the symbol search): a click outside only closes
+   * the menu and does nothing else, so the popup under it stays open and nothing under the
+   * mouse is clicked.
+   */
+  layered?: boolean;
 }
 
 /** Opens a right-click menu at the given screen position. */
-export function showContextMenu(clientX: number, clientY: number, entries: MenuEntry[], closed?: () => void): void {
+export function showContextMenu(clientX: number, clientY: number, entries: MenuEntry[], closed?: () => void, options: MenuOptions = {}): void {
   listen();
   close();
   onClose = closed ?? null;
+  if (options.layered) {
+    // A see-through layer over the page takes the click; cancelling its mousedown keeps the
+    // focus where it is (the search box stays focused, so its window stays open).
+    backdrop = document.createElement('div');
+    backdrop.className = 'context-backdrop';
+    backdrop.addEventListener('mousedown', (e) => e.preventDefault());
+    const layer = backdrop;
+    layer.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      close(true);
+      // The layer stays until the press is over, so the rest of this click lands on it too.
+      const done = () => setTimeout(() => layer.remove(), 0);
+      window.addEventListener('pointerup', done, { once: true });
+      window.addEventListener('pointercancel', done, { once: true });
+    });
+    backdrop.addEventListener('contextmenu', (e) => e.preventDefault());
+    document.body.append(backdrop);
+  }
   menu = document.createElement('div');
   menu.className = 'context-menu';
   menu.setAttribute('role', 'menu');

@@ -35,7 +35,9 @@
   sections; symbols already in the watchlist show a check instead (its tooltip names the
   section). The list stays open, so several can be added in a row.
 - Menus (and the symbol search's list) close with a click anywhere else, the chart included;
-  in the desktop app on a Mac a click on the chart left them open.
+  in the desktop app on a Mac a click on the chart left them open. The section menu opened
+  from a search result closes on its own first (a click outside or Esc), leaving the search
+  open, and that click does nothing else. Esc on any menu closes just the menu.
 - The indicator list's hover highlight follows the item's shape instead of a stretched oval.
 
 ## v0.4.0

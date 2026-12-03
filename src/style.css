@@ -1579,6 +1579,13 @@ body.light #tooltip {
 
 /* --- Right-click menu ------------------------------------------------------------- */
 
+/* Under a menu opened over another popup: takes the click that closes the menu. */
+.context-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 94;
+}
+
 .context-menu {
   position: fixed;
   /* Above the symbol search that opens as you type (90): its "+" opens this menu. */

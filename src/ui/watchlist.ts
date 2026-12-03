@@ -173,7 +173,7 @@ export function createWatchlist({ providerId, addProvider, search, current, onSe
       { label: 'Default', action: () => add(null) },
       ...sections.map((sec) => ({ label: sec.section, action: () => add(sec.id) })),
     ];
-    showContextMenu(x, y, entries);
+    showContextMenu(x, y, entries, undefined, { layered: true });
   }
 
   const rowEls = new Map<string, { row: HTMLElement; price: HTMLElement; change: HTMLElement }>();
