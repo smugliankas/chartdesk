@@ -5,8 +5,8 @@
 - New logo and app icon: a seven-winged sun in a ring (the Borjgali, Borçgali in Laz: the
   Georgian and Laz sun symbol of the Eastern Black Sea), white on black. On Windows and Linux
   the icon fills its square like other apps' (it looked small in the taskbar); on macOS it
-  follows Apple's icon grid. Small sizes have bolder lines of their own. Sources in
-  design/logo/.
+  follows Apple's icon grid. Small sizes have bolder lines of their own. The web version's
+  tab icon also comes as PNG, for browsers that don't show SVG icons. Sources in design/logo/.
 
 ## v0.5.1
 
