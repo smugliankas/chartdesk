@@ -30,6 +30,10 @@
 - Just start typing on the chart, like on TradingView: a letter or digit opens a symbol search
   in the middle of the screen with it already typed. Enter opens the first result (or the one
   picked with the arrow keys); Esc or a click outside closes it.
+- Symbol search results (the box at the top left and the one that opens as you type) have a
+  "+" at the end that adds the symbol to the watchlist, asking for the section when there are
+  sections; symbols already in the watchlist show a check instead (its tooltip names the
+  section). The list stays open, so several can be added in a row.
 - The indicator list's hover highlight follows the item's shape instead of a stretched oval.
 
 ## v0.4.0

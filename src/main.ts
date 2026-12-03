@@ -28,7 +28,7 @@ import { initDrawingStorage } from './drawings/storage';
 import { formatCount } from './format';
 import { Replay, REPLAY_STEP_KEYS } from './replay';
 import type { Drawing, ToolId } from './drawings/model';
-import { csv, getProvider, PROVIDERS, type DataProvider } from './providers';
+import { csv, getProvider, PROVIDERS, type DataProvider, type SymbolInfo } from './providers';
 import { TF_LABELS, TF_SECONDS, TIMEFRAMES, type Candle, type Timeframe } from './types';
 import { createAlertsPanel } from './ui/alertsPanel';
 import { showContextMenu, type MenuEntry } from './ui/contextMenu';
@@ -251,9 +251,17 @@ providerSelect.addEventListener('change', () => {
 });
 
 // The symbol box searches every source; picking a result from another source switches to it.
+/** The "+" on search results: adds the symbol to the watchlist (the watchlist is made further down). */
+const searchWatchlist = {
+  group: (item: SymbolInfo) => watchlist.groupOf({ providerId: item.providerId ?? provider.id, symbol: item.symbol }),
+  add: (item: SymbolInfo, x: number, y: number, done: () => void) =>
+    watchlist.promptAdd({ providerId: item.providerId ?? provider.id, symbol: item.symbol }, x, y, done),
+};
+
 attachSymbolSearch(symbolInput, {
   search: (q, partial) => (provider.searchSymbols ? searchAll(q, provider.id, partial) : null),
   onPick: (s, item) => selectSymbol(item?.providerId ?? provider.id, s.toUpperCase()),
+  watchlist: searchWatchlist,
 });
 // Leaving the box without picking puts the chart's symbol back.
 symbolInput.addEventListener('blur', () => setTimeout(() => (symbolInput.value = symbol), 0));
@@ -262,6 +270,7 @@ symbolInput.addEventListener('blur', () => setTimeout(() => (symbolInput.value =
 setupQuickSearch({
   search: (q, partial) => (provider.searchSymbols ? searchAll(q, provider.id, partial) : null),
   onPick: (s, item) => selectSymbol(item?.providerId ?? provider.id, s.toUpperCase()),
+  watchlist: searchWatchlist,
   canOpen: () =>
     !!provider.searchSymbols &&
     !replay.isSelecting &&

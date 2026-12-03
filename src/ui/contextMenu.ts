@@ -54,6 +54,8 @@ export function showContextMenu(clientX: number, clientY: number, entries: MenuE
   menu = document.createElement('div');
   menu.className = 'context-menu';
   menu.setAttribute('role', 'menu');
+  // Clicking an item leaves the focus where it was (e.g. in a search box whose list stays open).
+  menu.addEventListener('mousedown', (e) => e.preventDefault());
 
   for (const entry of entries) {
     if (!entry) {

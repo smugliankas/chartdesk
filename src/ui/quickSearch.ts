@@ -6,6 +6,7 @@ interface Options {
   onPick: (symbol: string, item?: SymbolInfo) => void;
   /** Whether a typed letter may open the search now (no dialog or menu open, etc.). */
   canOpen: () => boolean;
+  watchlist?: Parameters<typeof attachSymbolSearch>[1]['watchlist'];
 }
 
 /**
@@ -13,7 +14,7 @@ interface Options {
  * no modifier key) opens a symbol search in the middle of the screen with that character in it.
  * Enter or a click opens the symbol; Esc or a click elsewhere closes it.
  */
-export function setupQuickSearch({ search, onPick, canOpen }: Options): void {
+export function setupQuickSearch({ search, onPick, canOpen, watchlist }: Options): void {
   const overlay = document.createElement('div');
   overlay.className = 'quick-search hidden';
   overlay.innerHTML = `
@@ -29,6 +30,7 @@ export function setupQuickSearch({ search, onPick, canOpen }: Options): void {
   attachSymbolSearch(input, {
     search,
     highlightFirst: true,
+    watchlist,
     onPick: (symbol, item) => {
       close();
       onPick(symbol, item);

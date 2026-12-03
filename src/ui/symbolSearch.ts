@@ -10,10 +10,24 @@ interface Options {
   onPick: (symbol: string, item?: SymbolInfo) => void;
   /** The first result is highlighted, so Enter opens it (TradingView's search does this). */
   highlightFirst?: boolean;
+  /**
+   * A "+" at the end of each result that adds it to the watchlist, or a check when it is there
+   * already. `group` names where it is (null: not in the list); `add` adds it, with a menu at
+   * (x, y) if it has to ask where, and calls `done` once it is in.
+   */
+  watchlist?: {
+    group: (item: SymbolInfo) => string | null;
+    add: (item: SymbolInfo, x: number, y: number, done: () => void) => void;
+  };
 }
 
+const PLUS_ICON =
+  '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+const CHECK_ICON =
+  '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
 /** Turns a text input into a symbol box with a searchable dropdown. */
-export function attachSymbolSearch(input: HTMLInputElement, { search, onPick, highlightFirst = false }: Options): void {
+export function attachSymbolSearch(input: HTMLInputElement, { search, onPick, highlightFirst = false, watchlist }: Options): void {
   const first = () => (highlightFirst && items.length > 0 ? 0 : -1);
   const list = document.createElement('div');
   list.className = 'symbol-list hidden';
@@ -55,6 +69,7 @@ export function attachSymbolSearch(input: HTMLInputElement, { search, onPick, hi
           source.textContent = it.source;
           row.append(source);
         }
+        if (watchlist) row.append(watchButton(it));
         // mousedown (not click) so the input keeps focus until we're done.
         row.addEventListener('mousedown', (e) => {
           e.preventDefault();
@@ -65,6 +80,32 @@ export function attachSymbolSearch(input: HTMLInputElement, { search, onPick, hi
     );
     list.classList.toggle('hidden', items.length === 0);
     list.querySelector('.active')?.scrollIntoView({ block: 'nearest' });
+  };
+
+  /** The "+" (or check) at the end of a result. */
+  const watchButton = (it: SymbolInfo) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'symbol-watch';
+    const sync = () => {
+      const group = watchlist!.group(it);
+      b.classList.toggle('in', group !== null);
+      b.innerHTML = group === null ? PLUS_ICON : CHECK_ICON;
+      b.dataset.tip = group === null ? 'Add to watchlist' : group === 'Default' ? 'In your watchlist' : `In your watchlist: ${group}`;
+    };
+    sync();
+    // Not a pick (the row picks on mousedown), and the box keeps the focus so the list stays open.
+    b.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (b.classList.contains('in')) return;
+      const r = b.getBoundingClientRect();
+      watchlist!.add(it, r.right - 180, r.bottom + 4, sync);
+    });
+    return b;
   };
 
   const showMessage = (text: string) => {

@@ -268,6 +268,38 @@ button.icon svg {
 }
 
 /* Which source a result comes from, in a search across sources. */
+/* The "+" at the end of a search result (adds it to the watchlist), or a check when it is in. */
+.symbol-watch {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: -3px -2px -3px 0;
+  padding: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--muted);
+  opacity: 0.6;
+  transition: opacity var(--t-fast) ease;
+}
+
+.symbol-item:hover .symbol-watch,
+.symbol-item.active .symbol-watch,
+.symbol-watch.in {
+  opacity: 1;
+}
+
+.symbol-watch:hover:not(:disabled) {
+  background: var(--border);
+  color: var(--text);
+}
+
+.symbol-watch.in,
+.symbol-watch.in:hover:not(:disabled) {
+  background: transparent;
+  color: var(--accent);
+  cursor: default;
+}
+
 .symbol-source {
   flex: none;
   width: 92px;
@@ -1549,7 +1581,8 @@ body.light #tooltip {
 
 .context-menu {
   position: fixed;
-  z-index: 60;
+  /* Above the symbol search that opens as you type (90): its "+" opens this menu. */
+  z-index: 95;
   min-width: 210px;
   padding: 5px;
   background: var(--panel);

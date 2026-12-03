@@ -80,6 +80,10 @@ export function createWatchlist({ providerId, addProvider, search, current, onSe
   show: () => void;
   hide: () => void;
   sync: () => void;
+  /** The group a symbol is in ("Default" for none), or null when it isn't in the watchlist. */
+  groupOf: (item: WatchItem) => string | null;
+  /** Adds a symbol, asking for its section with a menu at (x, y) when there are sections. */
+  promptAdd: (item: WatchItem, x: number, y: number, added?: () => void) => void;
 } {
   const state = load(providerId);
   /** Quotes and rows by "provider:symbol": the same symbol can come from two sources. */
@@ -128,32 +132,49 @@ export function createWatchlist({ providerId, addProvider, search, current, onSe
     search,
     onPick: (symbol, item) => {
       addInput.value = '';
-      const s = symbol.toUpperCase();
       const pid = item?.providerId ?? addProvider().id;
-      if (itemsOf(state.items).some((i) => i.providerId === pid && i.symbol === s)) return;
-      const add = (sectionId: string | null) => {
-        state.items = addTo(state.items, { providerId: pid, symbol: s }, sectionId);
-        save();
-        restartQuotes();
-        render();
-      };
-      const sections = state.items.filter(isSection);
-      if (sections.length === 0) {
-        add(null);
-        return;
-      }
-      // With sections, the symbol's section is asked: "Default" (no section) or one of them.
       const r = addInput.getBoundingClientRect();
-      const entries: MenuEntry[] = [
-        { heading: `Add ${s} to` },
-        { label: 'Default', action: () => add(null) },
-        ...sections.map((sec) => ({ label: sec.section, action: () => add(sec.id) })),
-      ];
       // After this event: a pick made with the mouse happens on mousedown, and that same
-      // mousedown reaching the page would close the menu the moment it opens.
-      setTimeout(() => showContextMenu(r.left, r.bottom + 4, entries), 0);
+      // mousedown reaching the page would close the section menu the moment it opens.
+      setTimeout(() => promptAdd({ providerId: pid, symbol: symbol.toUpperCase() }, r.left, r.bottom + 4), 0);
     },
   });
+
+  /** The group a symbol is in ("Default" for none), or null when it isn't in the list. */
+  function groupOf(item: WatchItem): string | null {
+    let group = 'Default';
+    for (const e of state.items) {
+      if (isSection(e)) group = e.section;
+      else if (e.providerId === item.providerId && e.symbol === item.symbol) return group;
+    }
+    return null;
+  }
+
+  /**
+   * Adds a symbol. With sections, a menu at (x, y) asks where it goes: Default or a section.
+   * `added` runs once it is in.
+   */
+  function promptAdd(item: WatchItem, x: number, y: number, added?: () => void): void {
+    if (groupOf(item) !== null) return;
+    const add = (sectionId: string | null) => {
+      state.items = addTo(state.items, item, sectionId);
+      save();
+      restartQuotes();
+      render();
+      added?.();
+    };
+    const sections = state.items.filter(isSection);
+    if (sections.length === 0) {
+      add(null);
+      return;
+    }
+    const entries: MenuEntry[] = [
+      { heading: `Add ${item.symbol} to` },
+      { label: 'Default', action: () => add(null) },
+      ...sections.map((sec) => ({ label: sec.section, action: () => add(sec.id) })),
+    ];
+    showContextMenu(x, y, entries);
+  }
 
   const rowEls = new Map<string, { row: HTMLElement; price: HTMLElement; change: HTMLElement }>();
   /** Rows on screen, each with the index of its entry (collapsed sections hide theirs). */
@@ -481,6 +502,8 @@ export function createWatchlist({ providerId, addProvider, search, current, onSe
 
   return {
     element: panel,
+    groupOf,
+    promptAdd,
     show: () => {
       visible = true;
       restartQuotes();
