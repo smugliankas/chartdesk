@@ -24,6 +24,10 @@ import { APP_FONT, contrastText, defaultAppearance, effectiveTextColor, THEMES, 
  * Drawings are stored in real time + price, so they stay in place when the
  * timeframe changes and can extend into the empty space right of the last bar.
  */
+/** Volume bars: the bottom share of the chart they may fill, and how see-through they are (quiet, behind the candles). */
+const VOLUME_HEIGHT = 0.15;
+const VOLUME_ALPHA = 0.24;
+
 /** Smallest width of the price scale in pixels (TradingView's is about this wide). */
 const PRICE_SCALE_MIN_WIDTH = 76;
 
@@ -68,7 +72,7 @@ export class ChartController {
       lastValueVisible: false,
       priceLineVisible: false,
     });
-    this.chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+    this.chart.priceScale('volume').applyOptions({ scaleMargins: { top: 1 - VOLUME_HEIGHT, bottom: 0 } });
     this.applyAppearance(this.look);
   }
 
@@ -176,6 +180,11 @@ export class ChartController {
   /** A copy of all bars on the chart. */
   allCandles(): Candle[] {
     return this.data.slice();
+  }
+
+  /** The bars themselves, not a copy: for reading only, right away (they change with the next update). */
+  candlesView(): readonly Candle[] {
+    return this.data;
   }
 
   /** How many bars are on screen now. */
@@ -327,7 +336,7 @@ export class ChartController {
     return {
       time: c.time as UTCTimestamp,
       value: c.volume ?? 0,
-      color: withAlpha(c.close >= c.open ? this.look.upColor : this.look.downColor, 0.35),
+      color: withAlpha(c.close >= c.open ? this.look.upColor : this.look.downColor, VOLUME_ALPHA),
     };
   }
 

@@ -76,8 +76,7 @@
           Source code: <a href="https://github.com/smugliankas/chartdesk" target="_blank" rel="noopener">github.com/smugliankas/chartdesk</a>
         </p>
 
-        <h3>Shortcuts</h3>
-        <table class="shortcuts" id="shortcutTable"></table>
+        <p><button type="button" class="link" id="openShortcuts">Keyboard shortcuts (?)</button></p>
 
         <h3>Credits</h3>
         <p>
@@ -87,8 +86,20 @@
           <a href="https://www.tradingview.com/" target="_blank" rel="noopener">https://www.tradingview.com/</a><br />
           Licensed under the Apache License 2.0.
         </p>
+        <p>
+          Icons from <a href="https://remixicon.com/" target="_blank" rel="noopener">Remix Icon</a> (Apache License 2.0);
+          the Roboto font (SIL Open Font License 1.1).
+        </p>
         <p class="muted">This project is not affiliated with or endorsed by TradingView.</p>
 
+        <div class="dialog-actions"><button value="close" class="primary" autofocus>Close</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="shortcutsDialog" class="shortcuts-dialog">
+      <form method="dialog">
+        <h2>Keyboard shortcuts</h2>
+        <div class="shortcut-groups" id="shortcutGroups"></div>
         <div class="dialog-actions"><button value="close" class="primary" autofocus>Close</button></div>
       </form>
     </dialog>

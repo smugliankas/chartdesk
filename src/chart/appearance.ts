@@ -23,6 +23,8 @@ export interface Appearance {
   fontSize: number;
   /** Show the time left until the current bar closes, under the last price. */
   countdown: boolean;
+  /** Indicators' last values as labels on the price scale. */
+  indicatorLabels: boolean;
 }
 
 export const FONT_SIZES: readonly number[] = [10, 11, 12, 13, 14, 16];
@@ -73,6 +75,7 @@ export function defaultAppearance(theme: Theme = 'dark'): Appearance {
     textColor: THEMES[theme].text,
     fontSize: 12,
     countdown: true,
+    indicatorLabels: true,
   };
 }
 

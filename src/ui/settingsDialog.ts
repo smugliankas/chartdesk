@@ -9,7 +9,7 @@ export function createSettingsDialog(
   get: () => Appearance,
   onChange: (a: Appearance) => void,
   backup: { onExport: () => void; onImport: () => void },
-  /** More sections, put before Backup (e.g. Updates in the desktop app). */
+  /** More sections, each on a page of its own named by its heading (e.g. Updates in the desktop app). */
   extra: (HTMLElement | null)[] = [],
 ): { open: () => void; sync: () => void } {
   const dialog = document.createElement('dialog');
@@ -17,63 +17,74 @@ export function createSettingsDialog(
   dialog.innerHTML = `
     <form method="dialog">
       <h2>Settings</h2>
+      <div class="settings-body">
+        <nav class="settings-tabs" role="tablist"></nav>
+        <div class="settings-pages">
+          <section class="settings-page" data-title="Appearance">
+            <h3>Theme</h3>
+            <div class="segmented" data-field="theme">
+              <button type="button" value="dark">Dark</button>
+              <button type="button" value="light">Light</button>
+            </div>
+            <p class="hint">Changes the app's colors. The chart's background, grid and text follow it, unless you picked your own; candle colors stay as set.</p>
 
-      <h3>Theme</h3>
-      <div class="segmented" data-field="theme">
-        <button type="button" value="dark">Dark</button>
-        <button type="button" value="light">Light</button>
-      </div>
-      <p class="hint">Changes the app's colors. The chart's background, grid and text follow it, unless you picked your own; candle colors stay as set.</p>
+            <h3>Text</h3>
+            <div class="settings-row">
+              <label>Color <input type="color" data-field="textColor" /></label>
+              <label>Size <select data-field="fontSize">${FONT_SIZES.map((s) => `<option value="${s}">${s}px</option>`).join('')}</select></label>
+            </div>
+            <p class="hint">Price and time scales, and the symbol name on the chart.</p>
+          </section>
 
-      <h3>Candles</h3>
-      <div class="candle-grid">
-        <span></span><span class="col-head">Up</span><span class="col-head">Down</span>
-        <span class="row-head">Body</span>
-        <input type="color" data-field="upColor" title="Body, up" />
-        <input type="color" data-field="downColor" title="Body, down" />
-        <label class="row-head"><input type="checkbox" data-field="borders" /> Borders</label>
-        <input type="color" data-field="borderUpColor" title="Border, up" />
-        <input type="color" data-field="borderDownColor" title="Border, down" />
-        <label class="row-head"><input type="checkbox" data-field="wicks" /> Wicks</label>
-        <input type="color" data-field="wickUpColor" title="Wick, up" />
-        <input type="color" data-field="wickDownColor" title="Wick, down" />
-      </div>
+          <section class="settings-page" data-title="Chart">
+            <h3>Candles</h3>
+            <div class="candle-grid">
+              <span></span><span class="col-head">Up</span><span class="col-head">Down</span>
+              <span class="row-head">Body</span>
+              <input type="color" data-field="upColor" title="Body, up" />
+              <input type="color" data-field="downColor" title="Body, down" />
+              <label class="row-head"><input type="checkbox" data-field="borders" /> Borders</label>
+              <input type="color" data-field="borderUpColor" title="Border, up" />
+              <input type="color" data-field="borderDownColor" title="Border, down" />
+              <label class="row-head"><input type="checkbox" data-field="wicks" /> Wicks</label>
+              <input type="color" data-field="wickUpColor" title="Wick, up" />
+              <input type="color" data-field="wickDownColor" title="Wick, down" />
+            </div>
 
-      <h3>Text</h3>
-      <div class="settings-row">
-        <label>Color <input type="color" data-field="textColor" /></label>
-        <label>Size <select data-field="fontSize">${FONT_SIZES.map((s) => `<option value="${s}">${s}px</option>`).join('')}</select></label>
-      </div>
-      <p class="hint">Price and time scales, and the symbol name on the chart.</p>
+            <h3>Background</h3>
+            <div class="settings-row">
+              <label>Color <input type="color" data-field="background" /></label>
+            </div>
 
-      <h3>Price scale</h3>
-      <div class="settings-row">
-        <label><input type="checkbox" data-field="countdown" /> Countdown to bar close</label>
-      </div>
+            <h3>Grid</h3>
+            <div class="settings-row">
+              <label><input type="checkbox" data-field="gridVert" /> Vertical lines</label>
+              <label><input type="checkbox" data-field="gridHorz" /> Horizontal lines</label>
+              <label>Color <input type="color" data-field="gridColor" /></label>
+            </div>
 
-      <h3>Background</h3>
-      <div class="settings-row">
-        <label>Color <input type="color" data-field="background" /></label>
-      </div>
+            <h3>Price scale</h3>
+            <div class="settings-row">
+              <label><input type="checkbox" data-field="countdown" /> Countdown to bar close</label>
+              <label><input type="checkbox" data-field="indicatorLabels" /> Indicator values</label>
+            </div>
 
-      <h3>Grid</h3>
-      <div class="settings-row">
-        <label><input type="checkbox" data-field="gridVert" /> Vertical lines</label>
-        <label><input type="checkbox" data-field="gridHorz" /> Horizontal lines</label>
-        <label>Color <input type="color" data-field="gridColor" /></label>
-      </div>
+            <h3>Volume</h3>
+            <div class="settings-row">
+              <label><input type="checkbox" data-field="showVolume" /> Show volume</label>
+            </div>
+          </section>
 
-      <h3>Volume</h3>
-      <div class="settings-row">
-        <label><input type="checkbox" data-field="showVolume" /> Show volume</label>
+          <section class="settings-page" data-title="Backup">
+            <h3>Backup</h3>
+            <div class="settings-row">
+              <button type="button" id="backupExport">Export backup…</button>
+              <button type="button" id="backupImport">Restore from file…</button>
+            </div>
+            <p class="hint">Drawings, alerts, watchlist and settings are kept only in this browser. Export a backup now and then, or to move to another computer.</p>
+          </section>
+        </div>
       </div>
-
-      <h3>Backup</h3>
-      <div class="settings-row">
-        <button type="button" id="backupExport">Export backup…</button>
-        <button type="button" id="backupImport">Restore from file…</button>
-      </div>
-      <p class="hint">Drawings, alerts, watchlist and settings are kept only in this browser. Export a backup now and then, or to move to another computer.</p>
 
       <div class="dialog-actions spread">
         <button type="button" id="settingsReset">Reset to defaults</button>
@@ -81,8 +92,40 @@ export function createSettingsDialog(
       </div>
     </form>`;
   document.body.append(dialog);
-  const backupHeading = [...dialog.querySelectorAll('h3')].find((h) => h.textContent === 'Backup')!;
-  for (const section of extra) if (section) backupHeading.before(...section.childNodes);
+  // More sections (e.g. Updates) get a page of their own, named by their heading.
+  const pagesEl = dialog.querySelector<HTMLElement>('.settings-pages')!;
+  for (const section of extra) {
+    if (!section) continue;
+    const page = document.createElement('section');
+    page.className = 'settings-page';
+    page.dataset.title = section.querySelector('h3')?.textContent ?? 'More';
+    page.append(...section.childNodes);
+    pagesEl.append(page);
+  }
+
+  // Tabs on the left, one page at a time; the dialog keeps the last page it showed.
+  const tabsEl = dialog.querySelector<HTMLElement>('.settings-tabs')!;
+  const pages = [...dialog.querySelectorAll<HTMLElement>('.settings-page')];
+  let current = 0;
+  const tabs = pages.map((page, i) => {
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.className = 'settings-tab';
+    tab.setAttribute('role', 'tab');
+    tab.textContent = page.dataset.title ?? '';
+    tab.addEventListener('click', () => showPage(i));
+    tabsEl.append(tab);
+    return tab;
+  });
+  function showPage(i: number): void {
+    current = i;
+    pages.forEach((p, k) => p.classList.toggle('hidden', k !== i));
+    tabs.forEach((t, k) => {
+      t.classList.toggle('current', k === i);
+      t.setAttribute('aria-selected', String(k === i));
+    });
+  }
+  showPage(current);
   for (const select of dialog.querySelectorAll('select')) enhanceSelect(select);
 
   const inputs = [...dialog.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input[data-field], select[data-field]')];

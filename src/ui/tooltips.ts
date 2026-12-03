@@ -81,6 +81,8 @@ export function installTooltips(): void {
     const delay = Date.now() - lastHidden < 400 ? 0 : 450;
     showTimer = setTimeout(() => {
       if (current !== el || !el.isConnected) return;
+      // Not over a menu that is open (it would sit on the menu's first item).
+      if (document.querySelector('.context-menu')) return;
       render(el.dataset.tip ?? text);
       place(el);
       tip.classList.add('visible');

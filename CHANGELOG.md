@@ -38,6 +38,29 @@
   in the desktop app on a Mac a click on the chart left them open. The section menu opened
   from a search result closes on its own first (a click outside or Esc), leaving the search
   open, and that click does nothing else. Esc on any menu closes just the menu.
+- Faster live prices with indicators on: a new price now works out only the last bar's values
+  (and the bar before it when a new bar starts) instead of every bar on the chart; the legend
+  redraws at most once a frame, and the session boxes at most once a second while only the last
+  bar moves.
+- Keyboard shortcuts have a window of their own, in groups (press ?, or the link in About);
+  About no longer runs off the screen.
+- Settings are on tabs: Appearance, Chart, Backup (and Updates in the desktop app).
+- The top bar stays on one line in a narrow window: the Indicators button keeps only its icon,
+  and the timeframes scroll sideways when they don't fit (their cut edge fades out).
+- The style bar and the replay hint open below the legend when they would cover it.
+- The status line is empty once the chart has loaded (the legend names the symbol); it still
+  shows loading, errors and replay.
+- The left toolbar has one bin, "Remove all drawings"; the selected ones are deleted from the
+  style bar, the right-click menu or Del.
+- The "More tools" tooltip no longer covers the first item of the menu it opens.
+- RSI's scale shows its levels (70, 50, 30) instead of round numbers.
+- Settings → Chart → Price scale: "Indicator values" turns the indicators' value labels on the
+  price scale off.
+- Volume bars are lower and lighter, so they sit behind the candles.
+- Icons from Remix Icon (4.6.0, Apache License 2.0) across the app; the drawing tool icons are
+  drawn to match.
+- The indicator rows under the legend move with it when it changes height (they could sit on
+  top of it right after the chart loaded).
 - The indicator list's hover highlight follows the item's shape instead of a stretched oval.
 
 ## v0.4.0

@@ -551,6 +551,10 @@ export function setupIndicatorsUi(opts: {
 
   render();
   requestAnimationFrame(layout);
+  // The rows sit under the main legend: when it changes height (its text comes in after the
+  // bars, or the font arrives), they move with it.
+  new ResizeObserver(() => layout()).observe(legend);
+
   return {
     showValues: (time?: number) => {
       showValues(time);

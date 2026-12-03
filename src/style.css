@@ -161,7 +161,8 @@ button.icon svg {
 
 .toolbar {
   display: flex;
-  flex-wrap: wrap;
+  /* One line at any width: what doesn't fit gets smaller or scrolls (see the narrow window rules). */
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px 14px;
   padding: 8px 12px;
@@ -629,10 +630,6 @@ kbd {
 }
 
 /* --- Chart settings dialog --------------------------------------------------------- */
-
-#settingsDialog {
-  width: 440px;
-}
 
 .settings-row {
   display: flex;
@@ -1286,10 +1283,23 @@ body.light #tooltip {
 
 /* Timeframes: one group with a thin dark outline. */
 #timeframes {
+  flex: 0 1 auto;
+  min-width: 0;
   gap: 2px;
   padding: 2px;
   border-radius: var(--r-pill);
   background: var(--surface);
+  /* In a narrow window the timeframes scroll sideways (wheel or trackpad) instead of wrapping. */
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+#timeframes::-webkit-scrollbar {
+  display: none;
+}
+
+#timeframes button {
+  flex: none;
 }
 
 #timeframes button {
@@ -2957,3 +2967,151 @@ body.light .quick-search {
   background: transparent;
 }
 
+
+/* --- Narrow windows: the top bar stays on one line ---------------------------------- */
+
+.toolbar > * {
+  flex-shrink: 0;
+}
+
+.toolbar > #timeframes,
+.toolbar > #status {
+  flex-shrink: 1;
+}
+
+@media (max-width: 1280px) {
+  .toolbar {
+    gap: 8px 10px;
+  }
+
+  /* The Indicators button keeps its icon; the word shows in its tooltip. */
+  #indicatorsButton span {
+    display: none;
+  }
+
+  #indicatorsButton {
+    width: 28px;
+    padding: 0;
+  }
+
+  #symbol {
+    width: 120px;
+  }
+}
+
+@media (max-width: 1100px) {
+  #timeframes button {
+    padding: 0 7px;
+  }
+}
+
+@media (max-width: 1000px) {
+  .toolbar {
+    gap: 6px;
+    padding: 8px;
+  }
+
+  #symbol {
+    width: 96px;
+  }
+}
+
+/* When the timeframes don't all fit, their cut edge fades out (main.ts sets the classes). */
+#timeframes.more-right {
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+}
+
+#timeframes.more-left {
+  mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
+}
+
+#timeframes.more-left.more-right {
+  mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+}
+
+/* --- Keyboard shortcuts dialog ------------------------------------------------------- */
+
+dialog.shortcuts-dialog {
+  max-width: min(820px, calc(100vw - 32px));
+  width: 820px;
+}
+
+.shortcut-groups {
+  columns: 2 340px;
+  column-gap: 28px;
+}
+
+.shortcut-groups section {
+  break-inside: avoid;
+  margin-bottom: 14px;
+}
+
+.shortcut-groups h3 {
+  margin: 0 0 6px;
+}
+
+.shortcut-groups .shortcuts {
+  width: 100%;
+}
+
+/* --- Settings: tabs on the left, one page at a time ----------------------------------- */
+
+#settingsDialog {
+  width: 620px;
+  max-width: calc(100vw - 32px);
+}
+
+.settings-body {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 20px;
+  margin-top: 12px;
+}
+
+.settings-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-tab {
+  justify-content: flex-start;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--muted);
+}
+
+.settings-tab:hover:not(:disabled) {
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* The open page: a quiet filled row, like the watchlist's current symbol. */
+.settings-tab.current,
+.settings-tab.current:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+  font-weight: 500;
+}
+
+.settings-pages {
+  min-width: 0;
+  /* The same height for every page, so the dialog doesn't jump when switching. */
+  height: min(430px, 60vh);
+  overflow-y: auto;
+}
+
+.settings-page > h3:first-child {
+  margin-top: 0;
+}
+
+/* Same key column in every group, so the descriptions line up. */
+.shortcut-groups .shortcuts {
+  table-layout: fixed;
+}
+
+.shortcut-groups .shortcuts td:first-child {
+  width: 150px;
+}

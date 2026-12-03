@@ -2,7 +2,7 @@ import { LineSeries, LineStyle, type IPriceLine, type ISeriesApi, type LineData,
 import type { ChartController } from '../chart/ChartController';
 import { withAlpha } from '../chart/appearance';
 import type { Candle } from '../types';
-import { bollinger, ema, rsi, sma, sourceOf, vwap } from './math';
+import { LiveIndicator } from './live';
 import { SessionsPrimitive } from './SessionsPrimitive';
 import { sessionBoxes } from './sessions';
 import { INDICATORS, loadIndicators, newIndicator, saveIndicators, type IndicatorConfig, type IndicatorKind } from './model';
@@ -15,9 +15,12 @@ interface Drawn {
   series: ISeriesApi<'Line'>[];
   /** RSI's 70, 50 and 30 levels. */
   priceLines: IPriceLine[];
-  /** One list of values per line (Bollinger Bands has three), one value per bar. */
-  lines: (number | null)[][];
+  /** The values, one list per line (Bollinger Bands has three), kept up to date bar by bar. */
+  live: LiveIndicator;
 }
+
+/** At most this often, the session boxes are worked out again while only the last bar changes. */
+const SESSIONS_EVERY_MS = 1000;
 
 /**
  * The indicators on the chart: works out their values from the chart's bars, draws them as
@@ -73,7 +76,7 @@ export class IndicatorManager {
   valuesAt(time?: number): Map<string, (number | null)[]> {
     const i = time === undefined ? this.times.length - 1 : indexOf(this.times, time);
     const out = new Map<string, (number | null)[]>();
-    for (const d of this.drawn) out.set(d.config.id, d.lines.map((l) => (i >= 0 ? (l[i] ?? null) : null)));
+    for (const d of this.drawn) out.set(d.config.id, d.live.lines.map((l) => (i >= 0 ? (l[i] ?? null) : null)));
     return out;
   }
 
@@ -119,7 +122,7 @@ export class IndicatorManager {
       if (old && old.series.length === lineCount(config) && old.config.kind === config.kind) {
         before.delete(config.id);
         this.style(old.series, old.priceLines, config);
-        next.push({ ...old, config });
+        next.push({ ...old, config, live: new LiveIndicator(config) });
       } else next.push(this.create(config));
     }
     // Indicators taken out (or rebuilt above): their lines go, and a pane left empty with them.
@@ -161,7 +164,8 @@ export class IndicatorManager {
     }
     const priceLines: IPriceLine[] = [];
     if (own) {
-      series[0].priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.08 } });
+      // The scale shows the levels (70, 50, 30) instead of its own round numbers (80, 40, 0…).
+      series[0].priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.08 }, textColor: 'rgba(0, 0, 0, 0)' });
       series[0].getPane().setHeight(PANE_HEIGHT);
     }
     if (config.kind === 'rsi') {
@@ -172,13 +176,14 @@ export class IndicatorManager {
             color: '',
             lineWidth: 1,
             lineStyle: level === 50 ? LineStyle.Dotted : LineStyle.Dashed,
-            axisLabelVisible: false,
+            axisLabelVisible: true,
+            axisLabelColor: 'rgba(0, 0, 0, 0)',
           }),
         );
       }
     }
     this.style(series, priceLines, config);
-    return { config, series, priceLines, lines: [] };
+    return { config, series, priceLines, live: new LiveIndicator(config) };
   }
 
   /** Colors, widths and visibility from the settings. */
@@ -191,12 +196,12 @@ export class IndicatorManager {
         lineWidth: config.width as 1 | 2 | 3 | 4,
         // A Moving Averages line turned off in the settings is not drawn.
         visible: !config.hidden && (!maLine || maLine.on),
-        lastValueVisible: !band,
+        lastValueVisible: !band && this.valueLabels,
       });
     });
     priceLines.forEach((line) => {
       const level = line.options().price;
-      line.applyOptions({ color: withAlpha(config.color, level === 50 ? 0.25 : 0.45) });
+      line.applyOptions({ color: withAlpha(config.color, level === 50 ? 0.25 : 0.45), axisLabelTextColor: withAlpha(config.color, 0.85) });
     });
   }
 
@@ -213,32 +218,62 @@ export class IndicatorManager {
     );
   }
 
-  /** Works the values out again; `all`: give the lines all of them, else only the last bar. */
+  private sessionsAt = 0;
+  private valueLabels = true;
+
+  /** Shows or hides the indicators' value labels on the price scale. */
+  setValueLabels(on: boolean): void {
+    if (on === this.valueLabels) return;
+    this.valueLabels = on;
+    for (const d of this.drawn) this.style(d.series, d.priceLines, d.config);
+  }
+
+  /**
+   * Works the values out again. `all`: every bar, and the lines get all of them. Otherwise only
+   * the last bar changed (a live price) or a bar was added: just those bars are worked out
+   * again and given to the lines.
+   */
   private recompute(all: boolean): void {
-    const candles = this.cc.allCandles();
-    const grew = candles.length !== this.times.length;
-    this.times = candles.map((c) => c.time);
-    this.updateSessions(candles);
+    const candles = this.cc.candlesView();
+    const before = this.times.length;
+    // Only the end changed when the bars up to the old last one are the same ones.
+    const tail =
+      !all &&
+      before > 0 &&
+      candles.length >= before &&
+      candles.length - before <= 1 &&
+      candles[before - 1].time === this.times[before - 1] &&
+      this.drawn.every((d) => d.live.lines.length > 0 || lineCount(d.config) === 0);
+    const from = tail ? before - 1 : 0;
+    if (tail) {
+      for (let i = from; i < candles.length; i++) this.times[i] = candles[i].time;
+    } else {
+      this.times = candles.map((c) => c.time);
+    }
+
+    // Session boxes span many bars: worked out with every reload, with each new bar, and at most
+    // once a second while the last bar moves.
+    const now = Date.now();
+    if (!tail || candles.length !== before || now - this.sessionsAt >= SESSIONS_EVERY_MS) {
+      this.sessionsAt = now;
+      this.updateSessions(candles);
+    }
+
     const precision = this.cc.pricePrecision;
     for (const d of this.drawn) {
-      d.lines = compute(d.config, candles);
+      const lines = tail ? d.live.update(candles, from) : d.live.full(candles);
       // Over the candles, values show with the prices' decimals (known once bars are loaded).
-      if (all && INDICATORS[d.config.kind].pane === 'main') {
+      if (!tail && INDICATORS[d.config.kind].pane === 'main') {
         for (const s of d.series) s.applyOptions({ priceFormat: { type: 'price', precision, minMove: 10 ** -precision } });
       }
       d.series.forEach((s, k) => {
-        const values = d.lines[k];
-        if (values.length === 0 && candles.length > 0) {
-          if (all) s.setData([]); // a line turned off
+        const values = lines[k];
+        if (!values || (values.length === 0 && candles.length > 0)) {
+          if (!tail) s.setData([]); // a line turned off
           return;
         }
-        if (all || values.length === 0) s.setData(values.map((v, i) => point(this.times[i], v)));
-        else {
-          // A new bar: the one before it is final now, so give it its last value too.
-          const last = values.length - 1;
-          if (grew && last > 0 && values[last - 1] !== null) s.update(point(this.times[last - 1], values[last - 1]));
-          s.update(point(this.times[last], values[last]));
-        }
+        if (!tail) s.setData(values.map((v, i) => point(this.times[i], v)));
+        else for (let i = from; i < values.length; i++) s.update(point(this.times[i], values[i]));
       });
     }
   }
@@ -247,26 +282,6 @@ export class IndicatorManager {
 /** How many lines an indicator draws (sessions draw boxes, no lines). */
 function lineCount(c: IndicatorConfig): number {
   return c.kind === 'bb' ? 3 : c.kind === 'ma' ? (c.lines ?? []).length : c.kind === 'sessions' || c.kind === 'killzones' ? 0 : 1;
-}
-
-function compute(c: IndicatorConfig, candles: readonly Candle[]): (number | null)[][] {
-  const src = sourceOf(candles, c.source);
-  switch (c.kind) {
-    case 'ma':
-      // Lines turned off are skipped (an empty list), so they cost nothing.
-      return (c.lines ?? []).map((l) => (!l.on ? [] : l.type === 'ema' ? ema(src, l.length) : sma(src, l.length)));
-    case 'rsi':
-      return [rsi(src, c.length)];
-    case 'sessions':
-    case 'killzones':
-      return [];
-    case 'vwap':
-      return [vwap(candles, c.source)];
-    case 'bb': {
-      const b = bollinger(src, c.length, c.mult);
-      return [b.basis, b.upper, b.lower];
-    }
-  }
 }
 
 function point(time: number, value: number | null): LineData<Time> | WhitespaceData<Time> {

@@ -25,7 +25,6 @@ import { ChartController } from './chart/ChartController';
 import { BarCountdown } from './chart/countdown';
 import { DrawingManager } from './drawings/DrawingManager';
 import { initDrawingStorage } from './drawings/storage';
-import { formatCount } from './format';
 import { Replay, REPLAY_STEP_KEYS } from './replay';
 import type { Drawing, ToolId } from './drawings/model';
 import { csv, getProvider, PROVIDERS, type DataProvider, type SymbolInfo } from './providers';
@@ -61,6 +60,28 @@ const csvButton = $<HTMLLabelElement>('csvButton');
 const accountButton = $<HTMLButtonElement>('accountButton');
 const csvFile = $<HTMLInputElement>('csvFile');
 const tfGroup = $<HTMLDivElement>('timeframes');
+// In a narrow window the timeframes scroll sideways; a plain mouse wheel does that too.
+tfGroup.addEventListener(
+  'wheel',
+  (e) => {
+    if (tfGroup.scrollWidth <= tfGroup.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    tfGroup.scrollLeft += e.deltaY;
+  },
+  { passive: false },
+);
+/** Fades the cut edges of the timeframes and keeps the chosen one in sight. */
+function syncTimeframesOverflow(): void {
+  const active = tfGroup.querySelector<HTMLElement>('button.active');
+  if (active && tfGroup.scrollWidth > tfGroup.clientWidth) active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  tfGroup.classList.toggle('more-left', tfGroup.scrollLeft > 1);
+  tfGroup.classList.toggle('more-right', tfGroup.scrollLeft + tfGroup.clientWidth < tfGroup.scrollWidth - 1);
+}
+tfGroup.addEventListener('scroll', () => {
+  tfGroup.classList.toggle('more-left', tfGroup.scrollLeft > 1);
+  tfGroup.classList.toggle('more-right', tfGroup.scrollLeft + tfGroup.clientWidth < tfGroup.scrollWidth - 1);
+});
+new ResizeObserver(syncTimeframesOverflow).observe(tfGroup);
 const sidebar = $<HTMLElement>('sidebar');
 const undoButton = $<HTMLButtonElement>('undo');
 const redoButton = $<HTMLButtonElement>('redo');
@@ -176,6 +197,7 @@ drawings.setHidden(settings.drawingsHidden);
 
 function applyAppearance(a: Appearance): void {
   cc.applyAppearance(a);
+  indicators.setValueLabels(a.indicatorLabels);
   saveAppearance(a);
   document.body.classList.toggle('light', a.theme === 'light');
   document.body.style.setProperty('--up', a.upColor);
@@ -361,6 +383,7 @@ for (const p of PROVIDERS) {
 
 function syncTimeframeUi(): void {
   for (const [tf, b] of tfButtons) b.classList.toggle('active', tf === timeframe);
+  syncTimeframesOverflow();
 }
 
 function setStatus(text: string, isError = false): void {
@@ -368,13 +391,13 @@ function setStatus(text: string, isError = false): void {
   statusEl.classList.toggle('error', isError);
 }
 
+/**
+ * Once loaded, the status line is empty (the legend already names the symbol and timeframe); it
+ * speaks up for loading, errors, messages, and to say that a replay is on.
+ */
 function showReadyStatus(): void {
-  if (replay.active) {
-    // The date is on the replay bar; the status line only says that this is a replay.
-    setStatus(`${symbol} · ${TF_LABELS[timeframe]} · Replay${replay.atEnd ? ' · end of the data' : ''}`);
-    return;
-  }
-  setStatus(`${symbol} · ${TF_LABELS[timeframe]} · ${formatCount(cc.barCount)} bars`);
+  // The date is on the replay bar; the status line only says that this is a replay.
+  setStatus(replay.active ? `Replay${replay.atEnd ? ' · end of the data' : ''}` : '');
 }
 
 function errorMessage(err: unknown): string {
@@ -520,7 +543,8 @@ const magnetButton = sidebarButton(ICONS.magnet, `Magnet: drawings snap to open/
   saveSettings();
 });
 const hideButton = sidebarButton(ICONS.eye, 'Hide all drawings', () => drawings.setHidden(!drawings.hidden));
-const deleteButton = sidebarButton(ICONS.trash, 'Delete selected drawing (Del)', () => drawings.deleteSelected());
+// (Deleting the selected drawings is on the style bar, in the right-click menu and on Del, so
+// the toolbar keeps a single bin: remove all, like TradingView's.)
 const clearButton = sidebarButton(ICONS.trashAll, 'Remove all drawings on this symbol', () => void confirmClearAll());
 clearButton.classList.add('danger');
 
@@ -663,6 +687,38 @@ const syncStyleBar = createStyleBar(chartWrap, drawings, {
   },
 });
 makeDraggable($('styleBar'), chartWrap, 'chartdesk:styleBarPos');
+
+/**
+ * The style bar and the replay hint open at the top middle of the chart; where the legend (and
+ * the indicator rows under it) reaches that far, they move down below it rather than cover the
+ * prices. A bar the user moved stays where it was put.
+ */
+function keepClearOfLegend(el: HTMLElement | null): void {
+  if (!el || el.classList.contains('hidden') || el.classList.contains('moved')) return;
+  el.style.top = '';
+  const wrap = chartWrap.getBoundingClientRect();
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (const b of [legendEl, ...chartWrap.querySelectorAll<HTMLElement>('.indicator-legend:not(.in-pane) > *')]) {
+    const r = b.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    right = Math.max(right, r.right);
+    bottom = Math.max(bottom, r.bottom);
+  }
+  const r = el.getBoundingClientRect();
+  if (r.left < right + 8 && r.top < bottom + 4) el.style.top = `${Math.round(bottom - wrap.top + 6)}px`;
+}
+const keepFloatingBarsClear = () => {
+  keepClearOfLegend($('styleBar'));
+  keepClearOfLegend(document.getElementById('replayHint'));
+};
+// When either shows (its class changes) or the room changes.
+const floatingBarsObserver = new MutationObserver(keepFloatingBarsClear);
+for (const el of [$('styleBar'), document.getElementById('replayHint')]) {
+  if (el) floatingBarsObserver.observe(el, { attributes: true, attributeFilter: ['class'] });
+}
+new ResizeObserver(keepFloatingBarsClear).observe(chartWrap);
+indicators.onChange(() => requestAnimationFrame(keepFloatingBarsClear));
 
 // Bell next to the price scale, following the cursor: click to add an alert at that price.
 const priceAlertButton = $<HTMLButtonElement>('priceAlertButton');
@@ -838,7 +894,6 @@ drawings.onChange(() => {
   syncStyleBar();
   undoButton.disabled = !drawings.canUndo;
   redoButton.disabled = !drawings.canRedo;
-  deleteButton.disabled = drawings.selectedIds.length === 0;
   syncSelectionNote();
   hideButton.innerHTML = drawings.hidden ? ICONS.eyeOff : ICONS.eye;
   hideButton.classList.toggle('active', drawings.hidden);
@@ -1046,9 +1101,8 @@ async function load(): Promise<void> {
           alerts.observe(provider.id, symbol, c.close);
           return;
         }
-        cc.update(c);
+        cc.update(c); // the legend follows (see cc.onData below)
         alerts.observe(provider.id, symbol, c.close);
-        if (!crosshairActive) showLegend(c);
       });
     }
   } catch (err) {
@@ -1099,8 +1153,19 @@ cc.chart.subscribeCrosshairMove((param) => {
 
 // New bars and live prices move the indicators' values in the legend (unless the crosshair is
 // on a bar: then that bar's values stay).
-cc.onData(() => {
-  if (!crosshairActive) indicatorsUi.showValues();
+// At most once a frame: a busy market can send several prices between two screen updates.
+let valuesFrame = 0;
+cc.onData((change) => {
+  if (valuesFrame || change !== 'last') {
+    if (change === 'all' && !crosshairActive) indicatorsUi.showValues();
+    return;
+  }
+  valuesFrame = requestAnimationFrame(() => {
+    valuesFrame = 0;
+    if (crosshairActive) return;
+    showLegend(cc.lastCandle);
+    indicatorsUi.showValues();
+  });
 });
 
 // The crosshair and the cursor, drawn by us rather than by the chart library: the library moves
@@ -1305,36 +1370,85 @@ aboutDialog.addEventListener('click', (e) => {
   if (e.target === aboutDialog) aboutDialog.close(); // click on the backdrop
 });
 
-const shortcuts: [string, string][] = [
-  ...TOOLS.filter((t) => t.key).map((t) => [`${ALT}${t.key!.replace('Key', '')}`, t.title] as [string, string]),
-  ['Shift + click', 'Measure'],
-  [`${ALT}A`, 'Alert at the cursor price'],
-  [`Hold ${HOLD}`, 'Magnet while drawing (snap to open/high/low/close)'],
-  [`${HOLD} + click`, 'Add a drawing to the selection, or take it out'],
-  [`${HOLD} + drag`, 'Select the drawings in an area'],
-  [`${MOD}A`, 'Select all drawings'],
-  ['Shift while drawing', 'Keep a line horizontal, vertical or at 45°'],
-  [`${MOD}C / ${MOD}V / ${MOD}D`, 'Copy, paste, duplicate drawing'],
-  ['Arrow keys', 'Move the selected drawings (Shift: faster)'],
-  ['Right-click', 'Drawing and chart menu'],
-  [REPLAY_STEP_KEYS, 'Replay: next bar'],
-  ['Space', 'Replay: play / pause'],
-  [SNAPSHOT_DOWNLOAD_KEYS, 'Download chart image'],
-  [SNAPSHOT_COPY_KEYS, 'Copy chart image'],
-  ['Esc', 'Cursor / cancel; in full screen, exits when there is nothing to cancel'],
-  [FULLSCREEN_KEYS, 'Full screen'],
-  [AUTO_SCALE_KEYS, 'Auto-fit the price scale on / off'],
-  ['Del', 'Delete the selected drawings'],
-  [`${MOD}Z`, 'Undo'],
-  [`${MOD}⇧Z`, 'Redo'],
-  ['Double-click text', 'Edit text'],
+const shortcutGroups: [string, [string, string][]][] = [
+  ['Drawing tools', TOOLS.filter((t) => t.key).map((t) => [`${ALT}${t.key!.replace('Key', '')}`, t.title] as [string, string])],
+  [
+    'Drawings',
+    [
+      ['Shift + click', 'Measure'],
+      [`Hold ${HOLD}`, 'Magnet while drawing (snap to open/high/low/close)'],
+      ['Shift while drawing', 'Keep a line horizontal, vertical or at 45°'],
+      [`${HOLD} + click`, 'Add a drawing to the selection, or take it out'],
+      [`${HOLD} + drag`, 'Select the drawings in an area'],
+      [`${MOD}A`, 'Select all drawings'],
+      [`${MOD}C / ${MOD}V / ${MOD}D`, 'Copy, paste, duplicate'],
+      ['Arrow keys', 'Move the selected drawings (Shift: faster)'],
+      ['Del', 'Delete the selected drawings'],
+      ['Double-click text', 'Edit text'],
+      ['Right-click', 'Drawing and chart menu'],
+    ],
+  ],
+  [
+    'Chart',
+    [
+      ['Type a letter', 'Search for a symbol'],
+      [`${ALT}A`, 'Alert at the cursor price'],
+      [AUTO_SCALE_KEYS, 'Auto-fit the price scale on / off'],
+      [FULLSCREEN_KEYS, 'Full screen'],
+      [SNAPSHOT_DOWNLOAD_KEYS, 'Download chart image'],
+      [SNAPSHOT_COPY_KEYS, 'Copy chart image'],
+      ['Esc', 'Cursor / cancel; in full screen, exits when there is nothing to cancel'],
+      ['?', 'This list'],
+    ],
+  ],
+  [
+    'Replay',
+    [
+      [REPLAY_STEP_KEYS, 'Next bar'],
+      ['Space', 'Play / pause'],
+    ],
+  ],
+  [
+    'Edit',
+    [
+      [`${MOD}Z`, 'Undo'],
+      [`${MOD}⇧Z`, 'Redo'],
+    ],
+  ],
 ];
-const shortcutTable = $<HTMLTableElement>('shortcutTable');
-for (const [key, what] of shortcuts) {
-  const row = shortcutTable.insertRow();
-  row.insertCell().append(Object.assign(document.createElement('kbd'), { textContent: key }));
-  row.insertCell().textContent = what;
+const shortcutsDialog = $<HTMLDialogElement>('shortcutsDialog');
+const shortcutGroupsEl = $<HTMLDivElement>('shortcutGroups');
+for (const [title, rows] of shortcutGroups) {
+  const section = document.createElement('section');
+  const h = document.createElement('h3');
+  h.textContent = title;
+  const table = document.createElement('table');
+  table.className = 'shortcuts';
+  for (const [key, what] of rows) {
+    const row = table.insertRow();
+    row.insertCell().append(Object.assign(document.createElement('kbd'), { textContent: key }));
+    row.insertCell().textContent = what;
+  }
+  section.append(h, table);
+  shortcutGroupsEl.append(section);
 }
+const openShortcuts = () => {
+  if (aboutDialog.open) aboutDialog.close();
+  shortcutsDialog.showModal();
+};
+$('openShortcuts').addEventListener('click', openShortcuts);
+shortcutsDialog.addEventListener('click', (e) => {
+  if (e.target === shortcutsDialog) shortcutsDialog.close(); // click on the backdrop
+});
+// "?" opens the list, like on many sites.
+window.addEventListener('keydown', (e) => {
+  if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  const target = e.target as HTMLElement | null;
+  if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
+  if (document.querySelector('dialog[open]')) return;
+  e.preventDefault();
+  openShortcuts();
+});
 
 // --- start ----------------------------------------------------------------------------
 
