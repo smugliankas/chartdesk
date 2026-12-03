@@ -3115,3 +3115,22 @@ dialog.shortcuts-dialog {
 .shortcut-groups .shortcuts td:first-child {
   width: 150px;
 }
+
+/* --- Third-party licenses dialog -------------------------------------------------------- */
+
+dialog.licenses-dialog {
+  width: 760px;
+  max-width: calc(100vw - 32px);
+}
+
+#licensesText {
+  height: min(520px, 60vh);
+  margin: 8px 0 0;
+  padding: 12px;
+  overflow: auto;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

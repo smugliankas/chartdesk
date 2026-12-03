@@ -14,7 +14,9 @@
     "test": "vitest run",
     "tauri": "tauri",
     "desktop": "tauri dev",
-    "desktop:build": "tauri build"
+    "desktop:build": "tauri build",
+    "licenses": "node scripts/third-party-licenses.mjs",
+    "licenses:check": "node scripts/third-party-licenses.mjs --check"
   },
   "dependencies": {
     "@fontsource/roboto": "^5.3.0",

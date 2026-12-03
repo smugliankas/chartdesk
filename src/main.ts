@@ -1437,6 +1437,29 @@ const openShortcuts = () => {
   shortcutsDialog.showModal();
 };
 $('openShortcuts').addEventListener('click', openShortcuts);
+
+// The licenses of the software ChartDesk is built with (public/THIRD_PARTY_LICENSES.txt, made by
+// scripts/third-party-licenses.mjs), read when first opened.
+const licensesDialog = $<HTMLDialogElement>('licensesDialog');
+const licensesText = $<HTMLPreElement>('licensesText');
+let licensesLoaded = false;
+$('openLicenses').addEventListener('click', () => {
+  aboutDialog.close();
+  licensesDialog.showModal();
+  if (licensesLoaded) return;
+  fetch('./THIRD_PARTY_LICENSES.txt')
+    .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
+    .then((text) => {
+      licensesText.textContent = text;
+      licensesLoaded = true;
+    })
+    .catch(() => {
+      licensesText.textContent = 'The list could not be opened. It is also in the source code: public/THIRD_PARTY_LICENSES.txt.';
+    });
+});
+licensesDialog.addEventListener('click', (e) => {
+  if (e.target === licensesDialog) licensesDialog.close();
+});
 shortcutsDialog.addEventListener('click', (e) => {
   if (e.target === shortcutsDialog) shortcutsDialog.close(); // click on the backdrop
 });

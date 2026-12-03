@@ -89,6 +89,7 @@
         <p>
           Icons from <a href="https://remixicon.com/" target="_blank" rel="noopener">Remix Icon</a> (Apache License 2.0);
           the Roboto font (SIL Open Font License 1.1).
+          <button type="button" class="link" id="openLicenses">Third-party licenses</button>
         </p>
         <p class="muted">This project is not affiliated with or endorsed by TradingView.</p>
 
@@ -100,6 +101,15 @@
       <form method="dialog">
         <h2>Keyboard shortcuts</h2>
         <div class="shortcut-groups" id="shortcutGroups"></div>
+        <div class="dialog-actions"><button value="close" class="primary" autofocus>Close</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="licensesDialog" class="licenses-dialog">
+      <form method="dialog">
+        <h2>Third-party licenses</h2>
+        <p class="muted">ChartDesk is built with the software below, each under its own license.</p>
+        <pre id="licensesText">Loading…</pre>
         <div class="dialog-actions"><button value="close" class="primary" autofocus>Close</button></div>
       </form>
     </dialog>

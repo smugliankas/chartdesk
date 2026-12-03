@@ -13,7 +13,15 @@ on:
   workflow_dispatch:
 
 jobs:
+  # No release with a known security problem or a license that doesn't fit: the same checks as
+  # security.yml, and the build waits for them.
+  security:
+    uses: ./.github/workflows/security.yml
+    permissions:
+      contents: read
+
   build:
+    needs: security
     permissions:
       contents: write # for the draft release
     strategy:

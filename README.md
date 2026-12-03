@@ -76,6 +76,8 @@ your machine.
 | `Del` / `Backspace` | Delete the selected drawings |
 | `⌘/Ctrl` + `Z`, `⌘/Ctrl` + `Shift` + `Z` | Undo, redo |
 | Double-click a text note | Edit it |
+| Type a letter or digit on the chart | Symbol search |
+| `?` | The list of shortcuts |
 
 ## Data sources
 
@@ -258,6 +260,26 @@ In short: you can use, study, change and share it. If you share a modified versi
 as a website or service for other people, you must make your source code available under the
 same license. ChartDesk stays free, and so does every version built on it.
 
+## Security and licenses
+
+No release goes out with a known security problem or a license that doesn't fit the AGPL.
+`.github/workflows/security.yml` checks, on every push, every Monday and before each release
+build (the desktop build waits for it):
+
+- the JavaScript packages with `npm audit` (any level fails, development tools included);
+- the desktop app's Rust crates with [cargo-deny](https://github.com/EmbarkStudios/cargo-deny):
+  RustSec security advisories, licenses, and where crates come from (`deny.toml`);
+- that every package going into the app has an allowed license, and that
+  `public/THIRD_PARTY_LICENSES.txt` is up to date.
+
+`public/THIRD_PARTY_LICENSES.txt` lists every package the app is built with (JavaScript, and Rust
+for macOS and Windows) with its license text, as MIT, Apache and BSD ask; the app shows it under
+**About → Third-party licenses**. After changing dependencies, run `npm run licenses` and commit
+the file. For a quick local look at the Rust advisories: `python3 scripts/audit-rust.py`.
+
+Found a security problem? Please report it privately through GitHub (Security → Report a
+vulnerability) rather than in a public issue.
+
 ## Credits
 
 Charts are rendered with [TradingView Lightweight Charts™](https://www.tradingview.com/lightweight-charts/)
@@ -266,5 +288,9 @@ Charts are rendered with [TradingView Lightweight Charts™](https://www.trading
 TradingView Lightweight Charts™ Copyright © 2025 TradingView, Inc. https://www.tradingview.com/
 
 The attribution and link are also shown in the app's **About** dialog (ⓘ button), as the library's license requires.
+
+Icons from [Remix Icon](https://remixicon.com/) 4.6.0 (Apache 2.0, see `LICENSES/RemixIcon.txt`);
+the [Roboto](https://fonts.google.com/specimen/Roboto) font (SIL Open Font License 1.1).
+Every other package and its license: `public/THIRD_PARTY_LICENSES.txt`.
 
 This project is not affiliated with or endorsed by TradingView.

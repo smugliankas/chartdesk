@@ -67,6 +67,12 @@
   minutes. Days, weeks and months start where the broker's do (e.g. 21:00 UTC, not midnight);
   before, a broker whose days start in the evening got no bar until the first live price. A
   live price after a bar's end opens the next one on 4-hour, daily and weekly charts too.
+- About → Third-party licenses: every package ChartDesk is built with (JavaScript, and Rust in
+  the desktop app), with its license text (public/THIRD_PARTY_LICENSES.txt, made by
+  `npm run licenses`).
+- Security and license checks on GitHub (security.yml): npm audit, cargo-deny (RustSec
+  advisories, licenses, sources) and the licenses file, on every push, every Monday and before
+  each release build; a release isn't built while one fails.
 - The indicator list's hover highlight follows the item's shape instead of a stretched oval.
 
 ## v0.4.0

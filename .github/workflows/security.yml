@@ -1,0 +1,61 @@
+# Security and license checks: known security problems in the JavaScript packages and the
+# desktop app's Rust crates, licenses that don't fit the AGPL, and whether the list of
+# third-party licenses shipped with the app (public/THIRD_PARTY_LICENSES.txt) is up to date.
+#
+# Runs on every push to main and every pull request, every Monday (new advisories come out for
+# code that hasn't changed), by hand (Actions → Security and licenses → Run workflow), and
+# before every release build (desktop.yml waits for it).
+name: Security and licenses
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  npm:
+    name: JavaScript packages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Every known problem fails the check, whatever its level, development tools included.
+      - run: npm audit --audit-level=low
+
+  rust:
+    name: Rust crates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      # Advisories (RustSec), licenses, and where crates come from: see deny.toml.
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: src-tauri/Cargo.toml
+          command: check
+          arguments: --all-features
+          command-arguments: advisories licenses bans sources
+
+  licenses-file:
+    name: Third-party licenses file
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      # Fails when a package's license isn't on the allowed list, or the file needs `npm run licenses`.
+      - run: npm run licenses:check
