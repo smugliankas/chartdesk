@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Updated Tauri to 2.13 (the desktop app's framework) and Vite to 8.4; the desktop app now needs
+  Rust 1.92 or later to build from source.
+
 ## v0.7.0
 
 Chart tabs, previous day/week/month highs and lows, the Fibonacci extension, draggable replay

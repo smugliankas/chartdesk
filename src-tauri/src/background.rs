@@ -70,8 +70,7 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     // is needed. Windows shows the app icon as it is.
     #[cfg(target_os = "macos")]
     let builder = builder
-        .icon(tauri::image::Image::new(include_bytes!("../icons/tray.rgba"), 44, 44))
-        .icon_as_template(true)
+        .icon_templated(tauri::image::Image::new(include_bytes!("../icons/tray.rgba"), 44, 44))
         .show_menu_on_left_click(true);
     #[cfg(not(target_os = "macos"))]
     let builder = match app.default_window_icon() {

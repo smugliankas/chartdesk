@@ -6,7 +6,7 @@ authors = ["smugliankas"]
 license = "AGPL-3.0-only"
 repository = "https://github.com/smugliankas/chartdesk"
 edition = "2021"
-rust-version = "1.77.2"
+rust-version = "1.92"
 
 [lib]
 # The _lib suffix keeps the library apart from the app binary on Windows.

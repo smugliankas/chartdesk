@@ -110,7 +110,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ------------------------------------------------------------------------
-@tauri-apps/api 2.12.5
+@tauri-apps/api 2.13.0
 License: Apache-2.0 OR MIT
 https://github.com/tauri-apps/tauri
 
@@ -1453,9 +1453,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------
-bit-set 0.8.0
+bit-set 0.11.1
 License: Apache-2.0 OR MIT
-https://github.com/contain-rs/bit-set
+https://github.com/contain-rs/bit-vec
 
 Apache License
                         Version 2.0, January 2004
@@ -1686,13 +1686,13 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
-bit-vec 0.8.0
+bit-vec 0.10.2
 License: Apache-2.0 OR MIT
 https://github.com/contain-rs/bit-vec
 
-Same license text as bit-set 0.8.0, above.
+Same license text as bit-set 0.11.1, above.
 
-Same license text as bit-set 0.8.0, above.
+Same license text as bit-set 0.11.1, above.
 
 ------------------------------------------------------------------------
 bitflags 2.13.2
@@ -1987,7 +1987,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
-brotli 9.1.3
+brotli 9.1.5
 License: BSD-3-Clause AND MIT
 https://github.com/dropbox/rust-brotli
 
@@ -2014,7 +2014,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------
-brotli-decompressor 6.4.0
+brotli-decompressor 6.4.2
 License: BSD-3-Clause/MIT
 https://github.com/dropbox/rust-brotli-decompressor
 
@@ -2049,7 +2049,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-byteorder 1.5.0
+byteorder 1.5.1
 License: Unlicense OR MIT
 https://github.com/BurntSushi/byteorder
 
@@ -2100,7 +2100,7 @@ Same license text as atomic-waker 1.1.2, above.
 Same license text as adler2 2.0.1, above.
 
 ------------------------------------------------------------------------
-cargo_metadata 0.19.2
+cargo_metadata 0.23.1
 License: MIT
 https://github.com/oli-obk/cargo_metadata
 
@@ -2315,7 +2315,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
-cargo-platform 0.1.9
+cargo-platform 0.3.3
 License: MIT OR Apache-2.0
 https://github.com/rust-lang/cargo
 
@@ -2324,7 +2324,7 @@ Same license text as adler2 2.0.1, above.
 Same license text as adler2 2.0.1, above.
 
 ------------------------------------------------------------------------
-cc 1.11.3
+cc 1.13.0
 License: MIT OR Apache-2.0
 https://github.com/rust-lang/cc-rs
 
@@ -2390,7 +2390,7 @@ https://github.com/rust-lang/cfg-if
 
 Same license text as atomic-waker 1.1.2, above.
 
-Same license text as cc 1.11.3, above.
+Same license text as cc 1.13.0, above.
 
 ------------------------------------------------------------------------
 chrono 0.4.45
@@ -4034,7 +4034,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
-cssparser 0.37.0
+cssparser 0.38.0
 License: MPL-2.0
 https://github.com/servo/rust-cssparser
 
@@ -4417,7 +4417,7 @@ cssparser-macros 0.7.1
 License: MPL-2.0
 https://github.com/servo/rust-cssparser
 
-Same license text as cssparser 0.37.0, above.
+Same license text as cssparser 0.38.0, above.
 
 ------------------------------------------------------------------------
 ctor 1.0.14
@@ -5013,7 +5013,7 @@ Same license text as atomic-waker 1.1.2, above.
 Same license text as adler2 2.0.1, above.
 
 ------------------------------------------------------------------------
-dom_query 0.28.0
+dom_query 0.30.0
 License: MIT
 https://github.com/niklak/dom_query
 
@@ -5853,7 +5853,7 @@ fdeflate 0.3.7
 License: MIT OR Apache-2.0
 https://github.com/image-rs/fdeflate
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
 MIT License
 
@@ -5888,16 +5888,16 @@ https://github.com/alexcrichton/filetime
 
 Same license text as atomic-waker 1.1.2, above.
 
-Same license text as cc 1.11.3, above.
+Same license text as cc 1.13.0, above.
 
 ------------------------------------------------------------------------
-find-msvc-tools 0.1.15
+find-msvc-tools 0.1.17
 License: MIT OR Apache-2.0
 https://github.com/rust-lang/cc-rs
 
 Same license text as atomic-waker 1.1.2, above.
 
-Same license text as cc 1.11.3, above.
+Same license text as cc 1.13.0, above.
 
 ------------------------------------------------------------------------
 flate2 1.1.11
@@ -6772,7 +6772,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-html5ever 0.39.0
+html5ever 0.40.1
 License: MIT OR Apache-2.0
 https://github.com/servo/html5ever
 
@@ -6805,7 +6805,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
-http 1.5.0
+http 1.6.0
 License: MIT OR Apache-2.0
 https://github.com/hyperium/http
 
@@ -7749,7 +7749,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-ipnet 2.12.2
+ipnet 2.12.3
 License: MIT OR Apache-2.0
 https://github.com/krisprice/ipnet
 
@@ -7984,7 +7984,7 @@ Same license text as aho-corasick 1.1.5, above.
 Same license text as aho-corasick 1.1.5, above.
 
 ------------------------------------------------------------------------
-jiff 1.0.3
+jiff 1.1.0
 License: Unlicense OR MIT
 https://github.com/BurntSushi/jiff
 
@@ -8006,7 +8006,7 @@ Same license text as aho-corasick 1.1.5, above.
 Same license text as aho-corasick 1.1.5, above.
 
 ------------------------------------------------------------------------
-jiff-core 1.0.2
+jiff-core 1.1.0
 License: Unlicense OR MIT
 https://github.com/BurntSushi/jiff
 
@@ -8061,7 +8061,7 @@ Same license text as aho-corasick 1.1.5, above.
 Same license text as aho-corasick 1.1.5, above.
 
 ------------------------------------------------------------------------
-json-patch 4.2.0
+json-patch 5.0.0
 License: MIT/Apache-2.0
 https://github.com/idubrov/json-patch
 
@@ -8090,7 +8090,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-jsonptr 0.7.1
+jsonptr 0.8.2
 License: MIT OR Apache-2.0
 https://github.com/chanced/jsonptr
 
@@ -8428,13 +8428,13 @@ Same license text as atomic-waker 1.1.2, above.
 Same license text as bitflags 2.13.2, above.
 
 ------------------------------------------------------------------------
-markup5ever 0.39.0
+markup5ever 0.40.0
 License: MIT OR Apache-2.0
 https://github.com/servo/html5ever
 
 Same license text as atomic-waker 1.1.2, above.
 
-Same license text as html5ever 0.39.0, above.
+Same license text as html5ever 0.40.1, above.
 
 ------------------------------------------------------------------------
 memchr 2.8.3
@@ -8570,7 +8570,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
 MIT License
 
@@ -8619,7 +8619,7 @@ https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide
 
 Same license text as miniz_oxide 0.8.9, above.
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
 Same license text as miniz_oxide 0.8.9, above.
 
@@ -8651,7 +8651,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------
-muda 0.20.0
+muda 0.22.1
 License: Apache-2.0 OR MIT
 https://github.com/tauri-apps/muda
 
@@ -8735,7 +8735,7 @@ num-conv 0.2.2
 License: MIT OR Apache-2.0
 https://github.com/jhpratt/num-conv
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
 Copyright (c) Jacob Pratt
 
@@ -8953,6 +8953,32 @@ https://github.com/madsmtm/objc2
 MIT License
 
 Copyright (c) the objc2-quartz-core developers
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the
+following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial
+portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO
+EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+------------------------------------------------------------------------
+objc2-uniform-type-identifiers 0.3.2
+License: Zlib OR Apache-2.0 OR MIT
+https://github.com/madsmtm/objc2
+
+(No license file in the package: the standard text of its license.)
+
+MIT License
+
+Copyright (c) the objc2-uniform-type-identifiers developers
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
 associated documentation files (the "Software"), to deal in the Software without restriction, including
@@ -9475,7 +9501,7 @@ Same license text as atomic-waker 1.1.2, above.
 Same license text as idna 1.1.0, above.
 
 ------------------------------------------------------------------------
-phf 0.13.1
+phf 0.14.0
 License: MIT
 https://github.com/rust-phf/rust-phf
 
@@ -9501,44 +9527,44 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
-phf_codegen 0.13.1
+phf_codegen 0.14.0
 License: MIT
 https://github.com/rust-phf/rust-phf
 
-Same license text as phf 0.13.1, above.
+Same license text as phf 0.14.0, above.
 
 ------------------------------------------------------------------------
-phf_generator 0.13.1
+phf_generator 0.14.0
 License: MIT
 https://github.com/rust-phf/rust-phf
 
-Same license text as phf 0.13.1, above.
+Same license text as phf 0.14.0, above.
 
 ------------------------------------------------------------------------
-phf_macros 0.13.1
+phf_macros 0.14.0
 License: MIT
 https://github.com/rust-phf/rust-phf
 
-Same license text as phf 0.13.1, above.
+Same license text as phf 0.14.0, above.
 
 ------------------------------------------------------------------------
-phf_shared 0.13.1
+phf_shared 0.14.0
 License: MIT
 https://github.com/rust-phf/rust-phf
 
-Same license text as phf 0.13.1, above.
+Same license text as phf 0.14.0, above.
 
 ------------------------------------------------------------------------
 pin-project-lite 0.2.19
 License: Apache-2.0 OR MIT
 https://github.com/taiki-e/pin-project-lite
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
 Same license text as adler2 2.0.1, above.
 
 ------------------------------------------------------------------------
-plist 1.10.4
+plist 1.10.5
 License: MIT
 https://github.com/ebarnard/rust-plist/
 
@@ -9908,7 +9934,7 @@ raw-window-handle 0.6.2
 License: MIT OR Apache-2.0 OR Zlib
 https://github.com/rust-windowing/raw-window-handle
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
 MIT License
 
@@ -10217,7 +10243,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------
-rfd 0.17.2
+rfd 0.18.0
 License: MIT
 https://github.com/PolyMeilex/rfd
 
@@ -10554,7 +10580,7 @@ Same license text as atomic-waker 1.1.2, above.
 Same license text as lock_api 0.4.14, above.
 
 ------------------------------------------------------------------------
-rustc-hash 2.1.3
+rustc-hash 2.1.4
 License: Apache-2.0 OR MIT
 https://github.com/rust-lang/rustc-hash
 
@@ -10821,7 +10847,7 @@ Software.
 Same license text as adler2 2.0.1, above.
 
 ------------------------------------------------------------------------
-rustls 0.23.46
+rustls 0.23.48
 License: Apache-2.0 OR ISC OR MIT
 https://github.com/rustls/rustls
 
@@ -11277,7 +11303,7 @@ Same license text as atomic-waker 1.1.2, above.
 Same license text as security-framework 3.7.0, above.
 
 ------------------------------------------------------------------------
-selectors 0.38.0
+selectors 0.41.0
 License: MPL-2.0
 https://github.com/servo/stylo
 
@@ -12037,7 +12063,7 @@ Same license text as embed_plist 1.2.2, above.
 Same license text as serialize-to-javascript 0.1.2, above.
 
 ------------------------------------------------------------------------
-servo_arc 0.4.3
+servo_arc 0.5.0
 License: MIT OR Apache-2.0
 https://github.com/servo/stylo
 
@@ -12253,7 +12279,7 @@ https://github.com/rust-lang/socket2
 
 Same license text as atomic-waker 1.1.2, above.
 
-Same license text as cc 1.11.3, above.
+Same license text as cc 1.13.0, above.
 
 ------------------------------------------------------------------------
 softbuffer 0.4.8
@@ -12607,7 +12633,7 @@ Permission is granted to anyone to use this software for any purpose, including 
 3. This notice may not be removed or altered from any source distribution.
 
 ------------------------------------------------------------------------
-string_cache 0.9.0
+string_cache 0.11.0
 License: MIT OR Apache-2.0
 https://github.com/servo/string-cache
 
@@ -12616,7 +12642,7 @@ Same license text as atomic-waker 1.1.2, above.
 Same license text as core-foundation 0.10.1, above.
 
 ------------------------------------------------------------------------
-string_cache_codegen 0.6.1
+string_cache_codegen 0.11.2
 License: MIT OR Apache-2.0
 https://github.com/servo/string-cache
 
@@ -12938,7 +12964,7 @@ sync_wrapper 1.0.2
 License: Apache-2.0
 https://github.com/Actyx/sync_wrapper
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
 ------------------------------------------------------------------------
 synstructure 0.14.0
@@ -12996,7 +13022,7 @@ Same license text as atomic-waker 1.1.2, above.
 Same license text as system-configuration 0.7.0, above.
 
 ------------------------------------------------------------------------
-tao 0.37.3
+tao 0.38.0
 License: Apache-2.0
 https://github.com/tauri-apps/tao
 
@@ -13055,43 +13081,43 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
-tauri 2.12.7
+tauri 2.13.0
 License: Apache-2.0 OR MIT
 https://github.com/tauri-apps/tauri
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
 ------------------------------------------------------------------------
-tauri-build 2.7.6
+tauri-build 2.8.0
 License: Apache-2.0 OR MIT
 https://github.com/tauri-apps/tauri
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
 ------------------------------------------------------------------------
-tauri-codegen 2.7.6
+tauri-codegen 2.8.0
 License: Apache-2.0 OR MIT
 https://github.com/tauri-apps/tauri
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
 ------------------------------------------------------------------------
-tauri-macros 2.7.6
+tauri-macros 2.8.0
 License: Apache-2.0 OR MIT
 https://github.com/tauri-apps/tauri
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
 ------------------------------------------------------------------------
-tauri-plugin 2.7.4
+tauri-plugin 2.8.0
 License: Apache-2.0 OR MIT
 https://github.com/tauri-apps/tauri
 
@@ -13117,26 +13143,26 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
-tauri-plugin-dialog 2.8.4
+tauri-plugin-dialog 2.9.0
 License: Apache-2.0 OR MIT
 https://github.com/tauri-apps/plugins-workspace
 
 Same license text as @tauri-apps/plugin-opener 2.7.3, above.
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
 ------------------------------------------------------------------------
-tauri-plugin-fs 2.7.1
+tauri-plugin-fs 2.8.0
 License: Apache-2.0 OR MIT
 https://github.com/tauri-apps/plugins-workspace
 
 Same license text as @tauri-apps/plugin-opener 2.7.3, above.
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
 ------------------------------------------------------------------------
 tauri-plugin-opener 2.7.3
@@ -13145,9 +13171,9 @@ https://github.com/tauri-apps/plugins-workspace
 
 Same license text as @tauri-apps/plugin-opener 2.7.3, above.
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
 ------------------------------------------------------------------------
 tauri-plugin-updater 2.14.1
@@ -13156,36 +13182,36 @@ https://github.com/tauri-apps/plugins-workspace
 
 Same license text as @tauri-apps/plugin-opener 2.7.3, above.
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
 ------------------------------------------------------------------------
-tauri-runtime 2.12.4
+tauri-runtime 2.13.0
 License: Apache-2.0 OR MIT
 https://github.com/tauri-apps/tauri
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
 ------------------------------------------------------------------------
-tauri-runtime-wry 2.12.5
+tauri-runtime-wry 2.13.0
 License: Apache-2.0 OR MIT
 https://github.com/tauri-apps/tauri
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
 ------------------------------------------------------------------------
-tauri-utils 2.10.4
+tauri-utils 2.11.0
 License: Apache-2.0 OR MIT
 https://github.com/tauri-apps/tauri
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
 ------------------------------------------------------------------------
 tauri-winres 0.3.7
@@ -13310,7 +13336,7 @@ time 0.3.55
 License: MIT OR Apache-2.0
 https://github.com/time-rs/time
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
 Copyright (c) Jacob Pratt et al.
 
@@ -13337,7 +13363,7 @@ time-core 0.1.9
 License: MIT OR Apache-2.0
 https://github.com/time-rs/time
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
 Same license text as time 0.3.55, above.
 
@@ -13346,7 +13372,7 @@ time-macros 0.2.32
 License: MIT OR Apache-2.0
 https://github.com/time-rs/time
 
-Same license text as @tauri-apps/api 2.12.5, above.
+Same license text as @tauri-apps/api 2.13.0, above.
 
 Same license text as time 0.3.55, above.
 
@@ -13803,13 +13829,13 @@ https://github.com/tokio-rs/tracing
 Same license text as tracing 0.1.44, above.
 
 ------------------------------------------------------------------------
-tray-icon 0.25.1
+tray-icon 0.27.0
 License: MIT OR Apache-2.0
 https://github.com/tauri-apps/tray-icon
 
 Same license text as atomic-waker 1.1.2, above.
 
-Same license text as muda 0.20.0, above.
+Same license text as muda 0.22.1, above.
 
 SPDXVersion: SPDX-2.1
 DataLicense: CC0-1.0
@@ -14494,13 +14520,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------
-web_atoms 0.2.6
+web_atoms 0.3.0
 License: MIT OR Apache-2.0
 https://github.com/servo/html5ever
 
 Same license text as atomic-waker 1.1.2, above.
 
-Same license text as html5ever 0.39.0, above.
+Same license text as html5ever 0.40.1, above.
 
 ------------------------------------------------------------------------
 web-time 1.1.0
@@ -15218,6 +15244,15 @@ Same license text as windows 0.62.2, above.
 Same license text as windows 0.62.2, above.
 
 ------------------------------------------------------------------------
+windows-link 0.101.0
+License: MIT OR Apache-2.0
+https://github.com/microsoft/windows-rs
+
+Same license text as windows 0.62.2, above.
+
+Same license text as windows 0.62.2, above.
+
+------------------------------------------------------------------------
 windows-link 0.2.1
 License: MIT OR Apache-2.0
 https://github.com/microsoft/windows-rs
@@ -15255,6 +15290,15 @@ Same license text as windows 0.62.2, above.
 
 ------------------------------------------------------------------------
 windows-strings 0.5.1
+License: MIT OR Apache-2.0
+https://github.com/microsoft/windows-rs
+
+Same license text as windows 0.62.2, above.
+
+Same license text as windows 0.62.2, above.
+
+------------------------------------------------------------------------
+windows-sys 0.101.0
 License: MIT OR Apache-2.0
 https://github.com/microsoft/windows-rs
 
@@ -15346,7 +15390,7 @@ https://github.com/unicode-org/icu4x
 Same license text as icu_collections 2.4.0, above.
 
 ------------------------------------------------------------------------
-wry 0.57.4
+wry 0.58.2
 License: Apache-2.0 OR MIT
 https://github.com/tauri-apps/wry
 
