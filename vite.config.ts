@@ -1,4 +1,29 @@
-import { defineConfig } from 'vite';
+import { readFileSync } from 'node:fs';
+import { defineConfig, type Plugin } from 'vite';
+
+/**
+ * The web build gets the desktop app's Content Security Policy (src-tauri/tauri.conf.json, the
+ * one place it is kept) as a <meta> tag, so both say the same about what the page may load and
+ * where it may connect. The web version talks to Telegram itself (the desktop app does it in
+ * Rust). The desktop build (run by Tauri) is left alone: Tauri sends the policy itself. The
+ * desktop IPC addresses stay in, so the desktop app works even if a tag gets there.
+ */
+function contentSecurityPolicy(): Plugin {
+  return {
+    name: 'chartdesk-csp',
+    apply: 'build',
+    transformIndexHtml(html) {
+      if (process.env.TAURI_ENV_PLATFORM) return html;
+      const conf = JSON.parse(readFileSync(new URL('./src-tauri/tauri.conf.json', import.meta.url), 'utf8'));
+      const csp: Record<string, string> = { ...conf.app.security.csp };
+      csp['connect-src'] += ' https://api.telegram.org';
+      const policy = Object.entries(csp)
+        .map(([k, v]) => `${k} ${v}`)
+        .join('; ');
+      return html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${policy}">`);
+    },
+  };
+}
 
 export default defineConfig({
   // Relative asset paths, so the same build works at any address
@@ -8,4 +33,5 @@ export default defineConfig({
   // Tauri's own messages on screen.
   clearScreen: false,
   server: { port: 5173, strictPort: true },
+  plugins: [contentSecurityPolicy()],
 });

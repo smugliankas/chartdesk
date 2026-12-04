@@ -150,6 +150,10 @@ export const test = base.extend<{ market: Market; app: Page }>({
   app: async ({ page, market }, use) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    // The web build carries the Content Security Policy: anything it blocks fails the test.
+    page.on('console', (m) => {
+      if (m.type() === 'error' && /Content Security Policy/.test(m.text())) errors.push(m.text());
+    });
     await page.goto('./');
     await expect(page.locator('#legend')).toContainText('BTCUSDT · 1H');
     await market.waitForStream('BTCUSDT', '1h');

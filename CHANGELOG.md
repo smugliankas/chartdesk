@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Security: the app now runs under a Content Security Policy, in the desktop app and in the
+  browser. It may load only its own code, fonts and styles and connect only to the market data
+  sources and Telegram: a script slipped into the page would not run, and nothing could be
+  sent anywhere else.
 - Dates show the weekday: "Wed 2 Dec 2026  04:00" under the crosshair, in bar replay and in
   the Trades view.
 - **Chart tabs**, like TradingView's: a row of tabs above the top bar, each with its own

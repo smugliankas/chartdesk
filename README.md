@@ -307,6 +307,11 @@ for macOS and Windows) with its license text, as MIT, Apache and BSD ask; the ap
 **About → Third-party licenses**. After changing dependencies, run `npm run licenses` and commit
 the file. For a quick local look at the Rust advisories: `python3 scripts/audit-rust.py`.
 
+The app runs under a Content Security Policy: it loads only its own code, fonts and styles,
+and connects only to the market data sources (and Telegram). The policy is kept in
+`src-tauri/tauri.conf.json`; the web build gets the same as a `<meta>` tag (`vite.config.ts`),
+and the click-through tests fail on anything it blocks. A new data source has to be added there.
+
 Found a security problem? Please report it privately through GitHub (Security → Report a
 vulnerability) rather than in a public issue.
 
