@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { levelSegments, nextPeriodStart, periodBarsBehind, periodShownOn, segmentAt } from '../src/indicators/levels';
+import { extremeBars, levelSegments, nextPeriodStart, periodBarsBehind, periodShownOn, segmentAt } from '../src/indicators/levels';
 import { loadIndicators, newIndicator } from '../src/indicators/model';
 import type { Candle } from '../src/types';
 
@@ -14,11 +14,19 @@ describe('previous day/week/month high and low', () => {
     // The chart is on the third day: its levels are the second day's; the fourth day hasn't come.
     const s = levelSegments(days, 2 * DAY + 3600);
     expect(s).toEqual([
-      { from: DAY, to: 2 * DAY, high: 110, low: 90 },
-      { from: 2 * DAY, high: 120, low: 100 },
+      { from: DAY, to: 2 * DAY, prev: 0, high: 110, low: 90 },
+      { from: 2 * DAY, prev: DAY, high: 120, low: 100 },
     ]);
     // The running day's own bar (still forming, in a replay the future) is never used.
     expect(s.some((x) => x.high === 130)).toBe(false);
+  });
+
+  it('finds the chart bars that made the high and the low', () => {
+    const H = 3600;
+    const hours = [bar(DAY - H, 999, 1), bar(DAY, 112, 95), bar(DAY + H, 118, 90), bar(DAY + 2 * H, 118, 93), bar(2 * DAY, 999, 1)];
+    // Only the bars of that day count; of two equal highs, the first.
+    expect(extremeBars(hours, DAY, 2 * DAY)).toEqual({ highAt: DAY + H, lowAt: DAY + H });
+    expect(extremeBars(hours, 5 * DAY, 6 * DAY)).toEqual({ highAt: undefined, lowAt: undefined });
   });
 
   it('has nothing before the second period', () => {

@@ -2,7 +2,7 @@ import { LineSeries, LineStyle, type IPriceLine, type ISeriesApi, type LineData,
 import type { ChartController } from '../chart/ChartController';
 import { withAlpha } from '../chart/appearance';
 import type { Candle, Timeframe } from '../types';
-import { levelSegments, PERIOD_NAMES, PERIOD_TIMEFRAME, periodBarsBehind, periodShownOn, segmentAt, type LevelPeriod } from './levels';
+import { extremeBars, levelSegments, PERIOD_NAMES, PERIOD_TIMEFRAME, periodBarsBehind, periodShownOn, segmentAt, type LevelPeriod } from './levels';
 import { LevelsPrimitive, type LevelLayer } from './LevelsPrimitive';
 import { LiveIndicator } from './live';
 import { SessionsPrimitive } from './SessionsPrimitive';
@@ -289,11 +289,16 @@ export class IndicatorManager {
         if (!def.on || !periodShownOn(def.period, this.cc.intervalSeconds) || last === undefined) continue;
         const kept = this.periodBars.get(def.period);
         if (!kept || (periodBarsBehind(def.period, kept.bars, last) && Date.now() - kept.at >= REFETCH_EVERY_MS)) this.fetchPeriod(def.period);
-        if (kept) layers.push({ config, period: def.period, color: def.color, segments: levelSegments(kept.bars, last) });
+        if (!kept) continue;
+        const segments = levelSegments(kept.bars, last);
+        // The running period's lines start at the bars that made the high and the low.
+        const running = segments[segments.length - 1];
+        if (running) Object.assign(running, extremeBars(candles, running.prev, running.from));
+        layers.push({ config, period: def.period, color: def.color, segments });
       }
     }
     this.levelLayers = layers;
-    this.levels.set(layers);
+    this.levels.set(layers, last);
   }
 
   private fetchPeriod(period: LevelPeriod): void {

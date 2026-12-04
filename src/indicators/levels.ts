@@ -48,8 +48,13 @@ export interface LevelSegment {
   from: number;
   /** Start of the next period, or undefined for the one still running. */
   to?: number;
+  /** Start of the period the high and low come from (the one before). */
+  prev: number;
   high: number;
   low: number;
+  /** The chart bar that made the high, and the one that made the low (the running period only). */
+  highAt?: number;
+  lowAt?: number;
 }
 
 /**
@@ -60,10 +65,35 @@ export function levelSegments(periodBars: readonly Candle[], until: number): Lev
   const out: LevelSegment[] = [];
   for (let i = 1; i < periodBars.length && periodBars[i].time <= until; i++) {
     const prev = periodBars[i - 1];
-    out.push({ from: periodBars[i].time, high: prev.high, low: prev.low });
+    out.push({ from: periodBars[i].time, prev: prev.time, high: prev.high, low: prev.low });
   }
   for (let k = 0; k + 1 < out.length; k++) out[k].to = out[k + 1].from;
   return out;
+}
+
+/**
+ * The chart bars (sorted by time) that made a period's high and low: the highest high and the
+ * lowest low among the bars from `from` up to `to`; the first of equal ones. Undefined when the
+ * chart has no bars in that period (a 1-minute chart may not reach back to last week).
+ */
+export function extremeBars(candles: readonly Candle[], from: number, to: number): { highAt?: number; lowAt?: number } {
+  let lo = 0;
+  let hi = candles.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (candles[mid].time < from) lo = mid + 1;
+    else hi = mid;
+  }
+  let highAt: number | undefined;
+  let lowAt: number | undefined;
+  let high = -Infinity;
+  let low = Infinity;
+  for (let i = lo; i < candles.length && candles[i].time < to; i++) {
+    const c = candles[i];
+    if (c.high > high) [high, highAt] = [c.high, c.time];
+    if (c.low < low) [low, lowAt] = [c.low, c.time];
+  }
+  return { highAt, lowAt };
 }
 
 /** The segment in effect at a time, or undefined before the first. */

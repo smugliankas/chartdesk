@@ -35,6 +35,8 @@ export class LevelsPrimitive implements ISeriesPrimitive<Time> {
   private layers: LevelLayer[] = [];
   private axisViews: ISeriesPrimitiveAxisView[] = [];
   private valueLabels = true;
+  /** The chart's last bar: the running period's lines end a little after it. */
+  private lastTime: number | undefined;
 
   constructor(private readonly cc: ChartController) {
     const renderer: IPrimitivePaneRenderer = { draw: (target) => this.draw(target) };
@@ -49,8 +51,9 @@ export class LevelsPrimitive implements ISeriesPrimitive<Time> {
     this.requestUpdateFn = null;
   }
 
-  set(layers: LevelLayer[]): void {
+  set(layers: LevelLayer[], lastTime: number | undefined): void {
     this.layers = layers;
+    this.lastTime = lastTime;
     this.axisViews = this.current().map((c) => ({
       coordinate: () => this.cc.priceToY(c.price) ?? -1000,
       text: () => this.cc.formatPrice(c.price),
@@ -84,42 +87,76 @@ export class LevelsPrimitive implements ISeriesPrimitive<Time> {
       const s = segments[segments.length - 1];
       if (!s || config.hidden) continue;
       const names = config.showNames !== false;
-      out.push({ name: PERIOD_NAMES[period].high, price: s.high, color, names }, { name: PERIOD_NAMES[period].low, price: s.low, color, names });
+      out.push(
+        { name: PERIOD_NAMES[period].high, price: s.high, color, names },
+        { name: PERIOD_NAMES[period].low, price: s.low, color, names },
+      );
     }
     return out;
   }
 
+  /** Where the running period's lines end: a few bars after the last one, not the chart's edge. */
+  private lineEnd(): number | null {
+    if (this.lastTime === undefined) return null;
+    const x = this.cc.timeToX(this.lastTime);
+    const later = this.cc.logicalToX(this.cc.timeToLogical(this.lastTime) + 3);
+    if (x === null) return null;
+    return Math.max(x + 24, later ?? x);
+  }
+
   private draw(target: RenderTarget): void {
     target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
+      const yOf = (price: number, width: number): number | null => {
+        const y = this.cc.priceToY(price);
+        return y === null ? null : Math.round(y) + (width % 2 ? 0.5 : 0);
+      };
+      const end = this.lineEnd();
       ctx.save();
       for (const { config, color, segments } of this.layers) {
         if (config.hidden) continue;
         ctx.strokeStyle = color;
+        ctx.fillStyle = color;
         ctx.lineWidth = config.width;
         ctx.setLineDash(DASH[config.lineStyle ?? 'dashed']);
-        // Past periods only when asked for; the running one always.
-        const shown = config.history ? segments : segments.slice(-1);
         ctx.beginPath();
-        for (const s of shown) {
+        // Past periods (only when asked for): from each period's start to the next one's.
+        for (const s of config.history ? segments.slice(0, -1) : []) {
           const a = this.cc.timeToX(s.from);
-          const b = s.to === undefined ? mediaSize.width : this.cc.timeToX(s.to);
+          const b = s.to === undefined ? null : this.cc.timeToX(s.to);
           if (a === null || b === null || b < 0 || a > mediaSize.width) continue;
           for (const price of [s.high, s.low]) {
-            const y = this.cc.priceToY(price);
+            const y = yOf(price, config.width);
             if (y === null) continue;
-            const yy = Math.round(y) + (config.width % 2 ? 0.5 : 0);
-            ctx.moveTo(Math.max(a, 0), yy);
-            ctx.lineTo(Math.min(b, mediaSize.width), yy);
+            ctx.moveTo(Math.max(a, 0), y);
+            ctx.lineTo(Math.min(b, mediaSize.width), y);
+          }
+        }
+        // The running period: each line from the bar that made it to a little after the last bar.
+        const s = segments[segments.length - 1];
+        const dots: [number, number][] = [];
+        if (s && end !== null) {
+          for (const [price, at] of [[s.high, s.highAt], [s.low, s.lowAt]] as const) {
+            const a = this.cc.timeToX(at ?? s.from);
+            const y = yOf(price, config.width);
+            if (a === null || y === null || end < 0 || a > mediaSize.width) continue;
+            ctx.moveTo(Math.max(a, 0), y);
+            ctx.lineTo(Math.min(end, mediaSize.width), y);
+            if (at !== undefined && a >= 0) dots.push([a, y]);
           }
         }
         ctx.stroke();
+        // A dot on the bar that made the level.
+        for (const [x, y] of dots) {
+          ctx.beginPath();
+          ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.setLineDash([]);
 
-      // Names at the right end, above their line; levels at the same price share one ("PDH · PWH").
+      // Names right after the end of the lines; levels at the same price share one ("PDH · PWH").
       ctx.font = `500 11px ${APP_FONT}`;
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'bottom';
+      ctx.textBaseline = 'middle';
       const byY = new Map<number, Current[]>();
       for (const c of this.current()) {
         if (!c.names) continue;
@@ -129,14 +166,16 @@ export class LevelsPrimitive implements ISeriesPrimitive<Time> {
         byY.set(key, [...(byY.get(key) ?? []), c]);
       }
       for (const [y, list] of byY) {
-        let x = mediaSize.width - 6;
-        // Right to left, each name in its own color.
-        for (let k = list.length - 1; k >= 0; k--) {
-          const text = k > 0 ? ` · ${list[k].name}` : list[k].name;
-          ctx.fillStyle = list[k].color;
-          ctx.fillText(text, x, y - 2);
-          x -= ctx.measureText(text).width;
-        }
+        const texts = list.map((c, k) => (k > 0 ? ` · ${c.name}` : c.name));
+        const width = texts.reduce((w, t) => w + ctx.measureText(t).width, 0);
+        // Right after the lines' end; at the chart's right edge when the end is past it.
+        let x = Math.min((end ?? mediaSize.width) + 4, mediaSize.width - 6 - width);
+        ctx.textAlign = 'left';
+        list.forEach((c, k) => {
+          ctx.fillStyle = c.color;
+          ctx.fillText(texts[k], x, y);
+          x += ctx.measureText(texts[k]).width;
+        });
       }
       ctx.restore();
     });

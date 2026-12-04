@@ -18,8 +18,9 @@
   Each point has its handle; color, width, line style, templates and timeframes work as for
   the retracement.
 - New indicator, **Previous Day/Week/Month High & Low**: yesterday's, last week's and last
-  month's high and low (PDH, PDL, PWH, PWL, PMH, PML) as lines from the start of the day, week
-  or month to the right edge, with their names at the end and their prices on the price scale.
+  month's high and low (PDH, PDL, PWH, PWL, PMH, PML). Each line starts with a dot at the bar
+  that made the high or low and ends a little after the last bar, with its name at the end and
+  its price on the price scale.
   The levels come from the source's own daily, weekly and monthly bars, so they are right on a
   1-minute chart too and follow the broker's day (cTrader's often starts at 21:00 UTC). The day
   and week are on to start, the month can be turned on; each has its color, and the lines their
