@@ -203,7 +203,14 @@ for (const p of PROVIDERS) {
 }
 enhanceSelect(providerSelect);
 
+/** What the chart has loaded fully (source, symbol, timeframe), or '' while loading or after an error. */
+let loadedKey = '';
+const chartKey = (providerId: string, sym: string, tf: Timeframe) => `${providerId}\n${sym}\n${tf}`;
+/** Whether the chart already shows this: picking it again loads nothing (a failed load can be tried again). */
+const showing = (providerId: string, sym: string, tf: Timeframe): boolean => loadedKey !== '' && loadedKey === chartKey(providerId, sym, tf);
+
 const syncTimeframeUi = createTimeframeBar($('timeframes'), (tf) => {
+  if (showing(provider.id, symbol, tf)) return;
   timeframe = tf;
   settings.timeframe = tf;
   saveSettings();
@@ -290,6 +297,10 @@ function syncProviderUi(): void {
 
 /** Opens a symbol on the chart, switching the data source if needed. */
 function selectSymbol(providerId: string, newSymbol: string): void {
+  if (showing(providerId, newSymbol, timeframe)) {
+    symbolInput.value = symbol;
+    return;
+  }
   if (providerId !== provider.id) {
     provider = getProvider(providerId);
     settings.provider = provider.id;
@@ -458,6 +469,7 @@ function startLoading(): () => void {
 async function load(): Promise<void> {
   if (!symbol) return;
   const seq = ++loadSeq;
+  loadedKey = '';
   stopLive?.();
   stopLive = null;
   liveTimeframe = null;
@@ -503,6 +515,7 @@ async function load(): Promise<void> {
     showLegend(cc.lastCandle);
     status.ready();
     controls.sync();
+    loadedKey = chartKey(provider.id, symbol, timeframe);
 
     if (provider.subscribe) {
       liveTimeframe = timeframe;

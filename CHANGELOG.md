@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Clicking the timeframe that is already on the chart (or the symbol in the watchlist or
+  search) no longer loads it all again. After a failed load, clicking it tries again.
 - Desktop app: **alerts keep working with the window closed.** With alerts waiting, closing
   the window leaves ChartDesk running in the menu bar (macOS) or the notification area
   (Windows), so alerts still fire, sound and go to Telegram. On macOS its icon opens a menu

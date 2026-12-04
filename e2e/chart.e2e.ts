@@ -22,6 +22,19 @@ test('a timeframe button loads that timeframe and is remembered', async ({ app, 
   await expect(app.locator('#legend')).toContainText('BTCUSDT · 4H');
 });
 
+test('picking the timeframe or symbol already on the chart loads nothing again', async ({ app, market }) => {
+  const requests = market.klineRequests.length;
+  await app.locator('#timeframes button', { hasText: /^1H$/ }).click();
+  const list = app.locator('#watchlist');
+  if (!(await list.isVisible())) await app.locator('#watchlistToggle').click();
+  await list.locator('.wl-row', { hasText: 'BTCUSDT' }).click();
+  await app.waitForTimeout(300);
+  expect(market.klineRequests.length).toBe(requests);
+  // Another one does load.
+  await app.locator('#timeframes button', { hasText: /^4H$/ }).click();
+  await expect.poll(() => market.klineRequests.length).toBe(requests + 1);
+});
+
 test('typing on the chart opens the symbol search; Enter opens the first result', async ({ app }) => {
   await app.locator('#chart').click({ position: { x: 300, y: 300 } });
   await app.keyboard.type('eth');
