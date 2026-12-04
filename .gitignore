@@ -15,5 +15,6 @@ dist/
 test-results/
 playwright-report/
 
-# Working notes for Claude sessions: kept on this computer only, not published.
+# Working notes and settings for Claude sessions: kept on this computer only, not published.
 CLAUDE.md
+.claude/
