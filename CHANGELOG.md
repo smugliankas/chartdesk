@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.7.1
+
+Fixes cTrader in the desktop app, which got no data in v0.7.0; Tauri 2.13.
 
 - Fixed: cTrader showed no data in the desktop app since v0.7.0. The new security policy didn't
   allow its connection, which uses its own port (5036); a test now checks every data source's
