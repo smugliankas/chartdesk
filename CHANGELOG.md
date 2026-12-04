@@ -7,8 +7,10 @@
   (Windows), so alerts still fire, sound and go to Telegram; its icon (or the Dock icon on
   macOS) opens the window again, and has Quit. With no alert waiting, closing quits as before.
   Settings → Alerts turns it off.
-- An alert line's bell now sits in the middle of the chart, like TradingView's, instead of at
-  the right edge behind the latest bars; hovering the line shows its price and × beside it.
+- Hovering an alert line shows its price (and × to delete it) in the middle of the chart, like
+  TradingView's, instead of at the right edge behind the latest bars. The line can be dragged
+  from that price tag too: before, the tag got in the way and the line could not be moved
+  there.
 - **Trading in bar replay.** While the past plays, buy and sell from the order ticket on the
   chart: at the market, or at a price (it becomes a limit or a stop from where the price is),
   with a stop loss and an optional take profit, typed or picked with a click on the chart.

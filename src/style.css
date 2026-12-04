@@ -1037,7 +1037,13 @@ button.link:hover:not(:disabled) {
   height: 13px;
 }
 
+/* The mouse goes through the tag to the line under it (to drag it), except on the ×. */
+.alert-tag {
+  pointer-events: none;
+}
+
 .alert-tag-remove {
+  pointer-events: auto;
   width: 20px;
   height: 20px;
   padding: 0;

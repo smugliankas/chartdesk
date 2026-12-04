@@ -1,7 +1,7 @@
 import type { ChartController } from '../chart/ChartController';
 import { ICONS } from '../ui/tools';
 import type { AlertManager, PriceAlert } from './AlertManager';
-import { alertBadgeX, type AlertsPrimitive } from './AlertsPrimitive';
+import type { AlertsPrimitive } from './AlertsPrimitive';
 
 interface Options {
   /** Element that holds the chart and overlays (#chartWrap). */
@@ -56,6 +56,13 @@ export function attachAlertInteraction({ host, chartEl, cc, manager, primitive, 
     return null;
   };
 
+  /** The alert whose price tag is under the mouse: the whole tag drags its line, not just the line. */
+  const onTag = (e: MouseEvent): PriceAlert | null => {
+    if (!hovered || tag.classList.contains('hidden')) return null;
+    const r = tag.getBoundingClientRect();
+    return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom ? hovered : null;
+  };
+
   const showTag = (alert: PriceAlert, price: number) => {
     const y = cc.priceToY(price);
     if (y === null) return;
@@ -63,9 +70,9 @@ export function attachAlertInteraction({ host, chartEl, cc, manager, primitive, 
     const box = host.getBoundingClientRect();
     priceEl.textContent = cc.formatPrice(price);
     tag.style.top = `${chart.top - box.top + Math.round(y) - 12}px`;
-    // Just right of the line's bell, in the middle of the chart.
-    tag.style.left = `${chart.left - box.left + alertBadgeX(cc.paneSize().width) + 14}px`;
     tag.classList.remove('hidden');
+    // In the middle of the chart, like TradingView's, not behind the latest bars at the right.
+    tag.style.left = `${Math.round(chart.left - box.left + cc.paneSize().width / 2 - tag.offsetWidth / 2)}px`;
     if (hovered !== alert) {
       hovered = alert;
       onHoverChange?.(true);
@@ -85,12 +92,14 @@ export function attachAlertInteraction({ host, chartEl, cc, manager, primitive, 
     hideTag();
   });
 
+  // The tag lets the mouse through (pointer-events in CSS), so the line can be dragged right
+  // where its price shows; only its × takes clicks.
   host.addEventListener('mousemove', (e) => {
     if (dragging) return;
-    if (tag.contains(e.target as Node)) return; // keep it while the pointer is on the tag
+    if (remove.contains(e.target as Node)) return; // keep it while the pointer is on the ×
     if (!isCursor()) return hideTag();
     const { x, y } = local(e);
-    const hit = hitTest(x, y);
+    const hit = onTag(e) ?? hitTest(x, y);
     if (!hit) return hideTag();
     const level = primitive.active().find((a) => a.alert.id === hit.id)?.level ?? hit.price;
     showTag(hit, level);
@@ -106,7 +115,7 @@ export function attachAlertInteraction({ host, chartEl, cc, manager, primitive, 
     (e) => {
       if (e.button !== 0 || !isCursor() || !chartEl.contains(e.target as Node)) return;
       const { x, y } = local(e);
-      const hit = hitTest(x, y);
+      const hit = onTag(e) ?? hitTest(x, y);
       if (!hit) return;
       e.stopPropagation();
       e.preventDefault();

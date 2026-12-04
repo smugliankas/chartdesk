@@ -39,14 +39,8 @@ export function drawBellBadge(ctx: CanvasRenderingContext2D, x: number, y: numbe
 }
 
 /**
- * Where an alert line's bell sits: in the middle of the chart, like TradingView's, so it is
- * not hidden behind the latest bars at the right edge.
- */
-export const alertBadgeX = (paneWidth: number) => Math.round(paneWidth / 2);
-
-/**
  * Shows the current symbol's active alerts in the chart's own text color:
- * a dashed line (unless the alert sits on a drawing), a bell in the middle,
+ * a dashed line (unless the alert sits on a drawing), a bell at the right edge,
  * and the level on the price scale.
  */
 export class AlertsPrimitive implements ISeriesPrimitive<Time> {
@@ -134,11 +128,11 @@ export class AlertsPrimitive implements ISeriesPrimitive<Time> {
           ctx.setLineDash([3, 4]);
           ctx.beginPath();
           ctx.moveTo(0, yy);
-          ctx.lineTo(mediaSize.width, yy);
+          ctx.lineTo(mediaSize.width - 22, yy);
           ctx.stroke();
           ctx.restore();
         }
-        drawBellBadge(ctx, alertBadgeX(mediaSize.width), yy, withAlpha(color, 0.8), background);
+        drawBellBadge(ctx, mediaSize.width - 12, yy, withAlpha(color, 0.8), background);
       }
     });
   }

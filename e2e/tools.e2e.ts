@@ -152,3 +152,31 @@ test('"?" lists the shortcuts; About shows the third-party licenses', async ({ a
   await app.locator('#openLicenses').click();
   await expect(app.locator('#licensesText')).toContainText('lightweight-charts');
 });
+
+test('an alert line shows its price in the middle, and dragging there moves it', async ({ app }) => {
+  const area = await plotArea(app);
+  const y = area.y + area.height * 0.3;
+  await app.mouse.move(area.x + area.width * 0.2, y);
+  await app.keyboard.press('Alt+A');
+  await app.locator('#alerts').click();
+  const row = app.locator('#alertsPanel .alert-row');
+  await expect(row).toHaveCount(1);
+  const before = await row.textContent();
+  await app.keyboard.press('Escape');
+  await app.locator('#alerts').click();
+
+  // Hover the line in the middle: its price tag shows there.
+  await app.mouse.move(area.x + area.width * 0.5 - 40, y);
+  const tag = app.locator('.alert-tag');
+  await expect(tag).toBeVisible();
+  const box = (await tag.boundingBox())!;
+  expect(Math.abs(box.x + box.width / 2 - (area.x + (area.width + 90) / 2))).toBeLessThan(60);
+
+  // Drag from the tag itself, near its top edge (away from the line).
+  await app.mouse.move(box.x + 30, box.y + 3);
+  await app.mouse.down();
+  await app.mouse.move(box.x + 30, box.y + 83, { steps: 5 });
+  await app.mouse.up();
+  await app.locator('#alerts').click();
+  await expect(row).not.toHaveText(before ?? '');
+});
