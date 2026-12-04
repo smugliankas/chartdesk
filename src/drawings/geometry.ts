@@ -1,7 +1,7 @@
 import type { Drawing, Point } from './model';
 
 /** A handle the user can grab to reshape a drawing. */
-export type HandlePart = 'p1' | 'p2' | 'p' | 'c1' | 'c2' | 'entry' | 'tp' | 'sl' | 'end';
+export type HandlePart = 'p1' | 'p2' | 'p3' | 'p' | 'c1' | 'c2' | 'entry' | 'tp' | 'sl' | 'end';
 export type Part = HandlePart | 'body';
 
 /** Grabbable handles of a drawing, in chart coordinates. */
@@ -22,6 +22,12 @@ export function handlesOf(d: Drawing): { part: HandlePart; point: Point }[] {
     case 'hray':
     case 'cross':
       return [{ part: 'p', point: d.p }];
+    case 'fibext':
+      return [
+        { part: 'p1', point: d.p1 },
+        { part: 'p2', point: d.p2 },
+        { part: 'p3', point: d.p3 },
+      ];
     case 'channel':
       return [
         { part: 'p1', point: d.p1 },
@@ -57,6 +63,8 @@ export function moveHandle(d: Drawing, part: HandlePart, pt: Point): Drawing {
     case 'hray':
     case 'cross':
       return part === 'p' ? { ...d, p: pt } : d;
+    case 'fibext':
+      return part === 'p1' ? { ...d, p1: pt } : part === 'p2' ? { ...d, p2: pt } : part === 'p3' ? { ...d, p3: pt } : d;
     case 'channel':
       // The base line's ends move freely; the parallel line's ends only change the width.
       if (part === 'p1') return { ...d, p1: pt };
@@ -107,6 +115,8 @@ export function moveWhole(d: Drawing, shiftTime: (t: number) => number, dPrice: 
     case 'daterange':
     case 'channel':
       return { ...d, p1: shift(d.p1), p2: shift(d.p2) };
+    case 'fibext':
+      return { ...d, p1: shift(d.p1), p2: shift(d.p2), p3: shift(d.p3) };
     case 'hray':
     case 'cross':
       return { ...d, p: shift(d.p) };

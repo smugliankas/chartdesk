@@ -31,7 +31,7 @@ your machine.
 - Alerts to Telegram too, through a bot of your own (Settings → Telegram)
 - Countdown to bar close in the last-price label (can be turned off in the settings)
 - Drawing tools: trend line, ray, extended line, arrow, horizontal line and ray, vertical line,
-  cross line, Fibonacci retracement, parallel channel, rectangle, brush, long/short position,
+  cross line, Fibonacci retracement and trend-based extension, parallel channel, rectangle, brush, long/short position,
   price range, date range, text notes. Grouped in the toolbar like TradingView
 - Drawings list: see every drawing on a symbol; select, hide, lock or delete it
 - Measure tool (`Shift` + click): price change, %, bars and time between two points
@@ -250,7 +250,7 @@ Next, release by release (each one passes the security and license checks first)
 
 - **v0.7**: **tabs**, one symbol each (they come back when the app reopens) · **symbol
   comparison** on the same chart, for SMT divergence (e.g. EURUSD with DXY, optionally
-  inverted) · ~~previous day/week/month high and low~~ (done) · **Fibonacci extension**
+  inverted) · ~~previous day/week/month high and low~~ · ~~Fibonacci extension~~ (done)
 - **v0.8**: MACD · Stochastic · ATR · Supertrend · Volume Profile · **indicator alerts**
 - **v0.9**: more free data sources (only ones whose terms allow it) · a README showcase · launch
 - Later: Turkish · signed installers

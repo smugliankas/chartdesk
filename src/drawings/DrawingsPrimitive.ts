@@ -17,6 +17,7 @@ import {
   DEFAULT_WIDTH,
   DEFAULT_LOSS_COLOR,
   DEFAULT_PROFIT_COLOR,
+  fibExtSpan,
   fibLevelsOf,
   fibPrice,
   fibShowsTrendLine,
@@ -214,6 +215,14 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
         }
         return overlaps(L(t1), L(t2), w.from, w.to) && overlaps(p1, p2, w.low, w.high);
       }
+      case 'fibext': {
+        // The move and the levels to its right; labels stick out further, so a little margin.
+        const span = fibExtSpan(d);
+        const prices = [d.p1.price, d.p2.price, d.p3.price, ...fibLevelsOf(d).map((l) => fibPrice(d, l))];
+        const t1 = Math.min(d.p1.time, d.p2.time, d.p3.time);
+        const t2 = Math.max(d.p1.time, d.p2.time, span.to);
+        return overlaps(L(t1), L(t2) + 30, w.from, w.to) && overlaps(Math.min(...prices), Math.max(...prices), w.low, w.high);
+      }
       case 'channel':
         return (
           overlaps(L(d.p1.time), L(d.p2.time), w.from, w.to) &&
@@ -408,6 +417,38 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
           ctx.restore();
         }
         // Level labels sit to the right of the lines, so they never cross the candles inside.
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+        for (const level of fibLevelsOf(d)) {
+          const price = fibPrice(d, level);
+          const y = this.cc.priceToY(price);
+          if (y === null) continue;
+          line(ctx, left, y, right, y);
+          ctx.fillText(`${level} (${this.cc.formatPrice(price)})`, right + 6, y);
+        }
+        break;
+      }
+
+      case 'fibext': {
+        const a = this.xy(d.p1);
+        const b = this.xy(d.p2);
+        const c = this.xy(d.p3);
+        if (!a || !b || !c) break;
+        if (fibShowsTrendLine(d)) {
+          ctx.save();
+          ctx.lineWidth = 1;
+          ctx.setLineDash([4, 4]);
+          line(ctx, a.x, a.y, b.x, b.y);
+          line(ctx, b.x, b.y, c.x, c.y);
+          ctx.restore();
+        }
+        const span = fibExtSpan(d);
+        const x1 = this.cc.timeToX(span.from);
+        const x2 = this.cc.timeToX(span.to);
+        if (x1 === null || x2 === null) break;
+        // At least a short stretch, so a move drawn within one bar still shows its levels.
+        const left = Math.min(x1, x2);
+        const right = Math.max(Math.max(x1, x2), left + 40);
         ctx.textBaseline = 'middle';
         ctx.textAlign = 'left';
         for (const level of fibLevelsOf(d)) {

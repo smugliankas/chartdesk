@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { FIB_LEVELS, fibLevelsOf, fibPrice, fibShowsTrendLine, formatDuration, isStraightLineType, shownOn, type FibRetracement } from '../src/drawings/model';
+import {
+  FIB_EXT_DEFAULT_LEVELS,
+  FIB_LEVELS,
+  fibChoices,
+  fibExtSpan,
+  fibLevelsOf,
+  fibPrice,
+  fibShowsTrendLine,
+  formatDuration,
+  isFib,
+  isStraightLineType,
+  shownOn,
+  styleSupport,
+  type FibExtension,
+  type FibRetracement,
+} from '../src/drawings/model';
 
 const fib = { id: 'f', type: 'fib', p1: { time: 0, price: 100 }, p2: { time: 10, price: 200 } } as FibRetracement;
 
@@ -19,6 +34,42 @@ describe('Fibonacci retracement', () => {
   it('shows the diagonal line unless it was turned off', () => {
     expect(fibShowsTrendLine(fib)).toBe(true);
     expect(fibShowsTrendLine({ ...fib, trendLine: false })).toBe(false);
+  });
+});
+
+describe('Fibonacci extension', () => {
+  // A move up from 100 to 200, a pullback to 150: the levels are measured from 150.
+  const ext = { id: 'e', type: 'fibext', p1: { time: 0, price: 100 }, p2: { time: 100, price: 200 }, p3: { time: 150, price: 150 } } as FibExtension;
+
+  it('puts level 0 at the third point and each level that many moves from it', () => {
+    expect(fibPrice(ext, 0)).toBe(150);
+    expect(fibPrice(ext, 1)).toBe(250);
+    expect(fibPrice(ext, 1.618)).toBeCloseTo(311.8);
+    expect(fibPrice(ext, 0.5)).toBe(200);
+  });
+
+  it('goes down for a move down', () => {
+    const down = { ...ext, p1: { time: 0, price: 200 }, p2: { time: 100, price: 100 }, p3: { time: 150, price: 140 } };
+    expect(fibPrice(down, 1)).toBe(40);
+    expect(fibPrice(down, 0.618)).toBeCloseTo(78.2);
+  });
+
+  it('runs its levels from the third point, as far as the move is long', () => {
+    expect(fibExtSpan(ext)).toEqual({ from: 150, to: 250 });
+  });
+
+  it('starts with its own levels, chosen from a longer list than the retracement', () => {
+    expect(fibLevelsOf(ext)).toBe(FIB_EXT_DEFAULT_LEVELS);
+    expect(fibChoices('fibext')).toContain(1.618);
+    expect(fibChoices('fibext')).toContain(4.236);
+    expect(fibChoices('fib')).toBe(FIB_LEVELS);
+    expect(fibShowsTrendLine(ext)).toBe(true);
+  });
+
+  it('has the same style controls as the retracement', () => {
+    expect(isFib(ext)).toBe(true);
+    expect(isFib(fib)).toBe(true);
+    expect(styleSupport('fibext')).toEqual(styleSupport('fib'));
   });
 });
 

@@ -198,3 +198,43 @@ test("a tool group's menu closes when its arrow is clicked again", async ({ app 
   await app.locator('#snapshot').click();
   await expect(menu).toHaveCount(0);
 });
+
+test('draws a Fibonacci extension with three clicks and picks its levels', async ({ app }) => {
+  const area = await plotArea(app);
+  // From the Fibonacci group's menu.
+  const group = app.locator('#sidebar .tool-group').filter({ has: app.locator('[data-tip^="Fibonacci retracement"]') });
+  await group.locator('.tool-more').click();
+  await app.locator('.context-menu .context-item', { hasText: 'Trend-based Fibonacci extension' }).click();
+
+  // The move up, the pullback, then where the levels are measured from.
+  await app.mouse.click(area.x + area.width * 0.3, area.y + area.height * 0.7);
+  await app.mouse.click(area.x + area.width * 0.45, area.y + area.height * 0.35);
+  await showDrawingsList(app);
+  const rows = app.locator('#drawingsList .dl-name');
+  await expect(rows).toHaveCount(0); // two clicks are not enough
+  await app.mouse.click(area.x + area.width * 0.55, area.y + area.height * 0.55);
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Trend-based Fibonacci extension');
+  // The group's button now shows the extension, for the next time.
+  await expect(app.locator('#sidebar .tool[data-tip^="Trend-based Fibonacci extension"]')).toHaveCount(1);
+
+  // The tooltips move a button's title to data-tip once it has been pointed at.
+  const levelsButton = app.locator('#styleBar .sb-button[title="Levels and trend line"], #styleBar .sb-button[data-tip="Levels and trend line"]');
+  // Its levels (it is selected once drawn): the extension's own list (1.618, 4.236…), not the retracement's.
+  await expect(app.locator('#styleBar')).toBeVisible();
+  await levelsButton.click();
+  const menu = app.locator('#styleBar .levels-menu');
+  const level = (v: string) => menu.locator('label:not(.hidden)', { hasText: new RegExp(`^${v.replace('.', '\\.')}$`) }).locator('input');
+  await expect(level('1.618')).toBeChecked();
+  await expect(level('4.236')).not.toBeChecked();
+  await level('4.236').check();
+  await expect(level('4.236')).toBeChecked();
+  await app.keyboard.press('Escape');
+
+  // Undo takes the level back off.
+  await app.locator('#undo').click();
+  if (!(await app.locator('#styleBar').isVisible())) await rows.first().click();
+  await levelsButton.click();
+  await expect(level('4.236')).not.toBeChecked();
+  await expect(level('1.618')).toBeChecked();
+});

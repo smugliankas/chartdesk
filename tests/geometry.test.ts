@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { distToSegment, extendSegment, handlesOf, moveHandle, moveWhole } from '../src/drawings/geometry';
-import type { Drawing, Position, TrendLine } from '../src/drawings/model';
+import type { Drawing, FibExtension, Position, TrendLine } from '../src/drawings/model';
 
 const long: Position = {
   id: 'p',
@@ -89,5 +89,23 @@ describe('simplify (brush strokes)', () => {
     ];
     expect(simplify(pts, 0.6)).toEqual([0, 2, 4]);
     expect(simplify(pts.slice(0, 2), 0.6)).toEqual([0, 1]);
+  });
+});
+
+describe('Fibonacci extension handles', () => {
+  const ext: FibExtension = { id: 'e', type: 'fibext', color: '#fff', p1: { time: 0, price: 100 }, p2: { time: 60, price: 200 }, p3: { time: 120, price: 150 } };
+
+  it('has a handle on each of its three points', () => {
+    expect(handlesOf(ext).map((h) => h.part)).toEqual(['p1', 'p2', 'p3']);
+  });
+
+  it('moves one point by its handle, and all three when dragged whole', () => {
+    expect((moveHandle(ext, 'p3', { time: 180, price: 140 }) as FibExtension).p3).toEqual({ time: 180, price: 140 });
+    const moved = moveWhole(ext, (t) => t + 60, 10) as FibExtension;
+    expect([moved.p1, moved.p2, moved.p3]).toEqual([
+      { time: 60, price: 110 },
+      { time: 120, price: 210 },
+      { time: 180, price: 160 },
+    ]);
   });
 });

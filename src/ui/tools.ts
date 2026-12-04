@@ -29,6 +29,8 @@ export const ICONS = {
   vline: svg('<path d="M12 3v18"/><circle cx="12" cy="12" r="1.6"/>'),
   rect: svg('<rect x="4" y="6" width="16" height="12" rx="1"/>'),
   fib: svg('<path d="M3 5h18M3 9.5h18M3 13h18M3 19h18"/><path d="M5 19L19 5" stroke-dasharray="2 2"/>'),
+  // The move and its pullback (dashed) on the left, the levels measured from it on the right.
+  fibext: svg('<path d="M13 4h8M13 8.5h8M13 13h8M13 19h8"/><path d="M3 19L7 7l4 8" stroke-dasharray="2 2"/>'),
   long: svg('<rect x="5" y="4" width="14" height="8" fill="currentColor" fill-opacity=".25"/><rect x="5" y="12" width="14" height="6"/><path d="M12 10V6m-2 2l2-2 2 2"/>'),
   short: svg('<rect x="5" y="6" width="14" height="6"/><rect x="5" y="12" width="14" height="8" fill="currentColor" fill-opacity=".25"/><path d="M12 14v4m-2-2l2 2 2-2"/>'),
   text: remix(["M13 6V21H11V6H5V4H19V6H13Z"]),
@@ -81,6 +83,7 @@ export const TOOLS: readonly ToolDef[] = [
   { id: 'vline', title: 'Vertical line', key: 'KeyV' },
   { id: 'cross', title: 'Cross line', key: 'KeyC' },
   { id: 'fib', title: 'Fibonacci retracement', key: 'KeyF' },
+  { id: 'fibext', title: 'Trend-based Fibonacci extension' },
   { id: 'channel', title: 'Parallel channel' },
   { id: 'rect', title: 'Rectangle', key: 'KeyR' },
   { id: 'brush', title: 'Brush', key: 'KeyB' },
@@ -103,7 +106,7 @@ export function toolDef(id: ToolId): ToolDef {
 export const TOOL_GROUPS: readonly (readonly ToolId[])[] = [
   ['cursor'],
   ['trend', 'ray', 'extended', 'arrow', 'hline', 'hray', 'vline', 'cross'],
-  ['fib', 'channel'],
+  ['fib', 'fibext', 'channel'],
   ['rect'],
   ['brush'],
   ['long', 'short', 'pricerange', 'daterange', 'measure'],

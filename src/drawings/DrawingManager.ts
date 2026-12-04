@@ -11,7 +11,8 @@ import {
   DEFAULT_LOSS_COLOR,
   DEFAULT_PROFIT_COLOR,
   DEFAULT_WIDTH,
-  FIB_LEVELS,
+  fibDefaultLevels,
+  fibExtSpan,
   fibLevelsOf,
   fibPrice,
   fibShowsTrendLine,
@@ -29,6 +30,7 @@ import {
   type DrawingStyle,
   type DrawingTemplate,
   type DrawingType,
+  type FibExtension,
   type ParallelChannel,
   type Point,
   type TextNote,
@@ -99,8 +101,12 @@ export class DrawingManager implements DrawingSource {
 
   private tool: ToolId = 'cursor';
   private pending: Point | null = null;
-  /** Parallel channel: the base line, once its two points are placed; the third click sets the width. */
-  private channelBase: { p1: Point; p2: Point } | null = null;
+  /**
+   * Three-click drawings, once their first two points are placed: a parallel channel's base
+   * line (the third click sets the width), or a Fibonacci extension's move (the third click is
+   * where the levels are measured from).
+   */
+  private baseLine: { p1: Point; p2: Point } | null = null;
   /** Brush stroke being drawn (mouse held down). */
   private stroke: Point[] | null = null;
   private measuring = false;
@@ -347,7 +353,7 @@ export class DrawingManager implements DrawingSource {
     if (tool !== 'cursor' && tool !== 'measure' && this.hidden) this.setHidden(false);
     this.tool = tool;
     this.pending = null;
-    this.channelBase = null;
+    this.baseLine = null;
     this.preview = null;
     this.measuring = false;
     if (tool !== 'cursor') {
@@ -376,7 +382,7 @@ export class DrawingManager implements DrawingSource {
       if (this.replayHidden) this.replayHidden = new Set([...this.replayHidden, ...this.drawings.map((d) => d.id)]);
       this.selectedId = null;
       this.pending = null;
-      this.channelBase = null;
+      this.baseLine = null;
       this.preview = null;
       this.measure = null;
       this.undoStack = [];
@@ -414,7 +420,7 @@ export class DrawingManager implements DrawingSource {
       this.sel.length > 0 ||
       this.measure !== null ||
       this.pending !== null ||
-      this.channelBase !== null ||
+      this.baseLine !== null ||
       this.stroke !== null ||
       this.textEditor !== null
     );
@@ -765,6 +771,11 @@ export class DrawingManager implements DrawingSource {
     return { id: newId(), type: 'channel', ...this.styleFor('channel'), p1: base.p1, p2: base.p2, offset };
   }
 
+  /** A Fibonacci extension of the move `base`, measured from `p3`. */
+  private makeFibExt(base: { p1: Point; p2: Point }, p3: Point): FibExtension {
+    return { id: newId(), type: 'fibext', ...this.styleFor('fibext'), p1: base.p1, p2: base.p2, p3 };
+  }
+
   private makePosition(type: 'long' | 'short', entry: Point, y: number): Drawing {
     // Default size: risk = 8% of the pane height, reward = 2× risk, 20 bars wide.
     const pane = this.cc.paneSize();
@@ -997,6 +1008,23 @@ export class DrawingManager implements DrawingSource {
           y >= Math.min(a.y, b.y) - LINE_TOLERANCE &&
           y <= Math.max(a.y, b.y) + LINE_TOLERANCE
         );
+      case 'fibext': {
+        const c = this.xy(d.p3);
+        if (!c) return false;
+        if (fibShowsTrendLine(d) && (distToSegment(x, y, a.x, a.y, b.x, b.y) <= LINE_TOLERANCE || distToSegment(x, y, b.x, b.y, c.x, c.y) <= LINE_TOLERANCE)) return true;
+        const span = fibExtSpan(d);
+        const x1 = this.cc.timeToX(span.from);
+        const x2 = this.cc.timeToX(span.to);
+        if (x1 === null || x2 === null) return false;
+        // As drawn: at least 40px long.
+        const left = Math.min(x1, x2);
+        const right = Math.max(x1, x2, left + 40);
+        if (x < left - LINE_TOLERANCE || x > right + LINE_TOLERANCE) return false;
+        return fibLevelsOf(d).some((level) => {
+          const ly = this.cc.priceToY(fibPrice(d, level));
+          return ly !== null && Math.abs(ly - y) <= LINE_TOLERANCE;
+        });
+      }
       case 'fib': {
         if (fibShowsTrendLine(d) && distToSegment(x, y, a.x, a.y, b.x, b.y) <= LINE_TOLERANCE) return true;
         if (x < Math.min(a.x, b.x) - LINE_TOLERANCE || x > Math.max(a.x, b.x) + LINE_TOLERANCE) return false;
@@ -1053,15 +1081,29 @@ export class DrawingManager implements DrawingSource {
       if (isOnePointType(tool)) return this.add({ id: newId(), type: tool, ...this.styleFor(tool), p: pt });
       if (tool === 'brush') return this.startStroke(x, y);
       if (tool === 'channel') {
-        if (this.channelBase) return this.add(this.makeChannel(this.channelBase, x, y));
+        if (this.baseLine) return this.add(this.makeChannel(this.baseLine, x, y));
         if (!this.pending) {
           this.pending = pt;
           this.preview = { id: 'preview', type: 'channel', ...this.styleFor('channel'), p1: pt, p2: pt, offset: 0 };
         } else {
           const end = e.shiftKey ? (this.constrain(this.pending, x, y) ?? pt) : pt;
-          this.channelBase = { p1: this.pending, p2: end };
+          this.baseLine = { p1: this.pending, p2: end };
           this.pending = null;
-          this.preview = this.makeChannel(this.channelBase, x, y);
+          this.preview = this.makeChannel(this.baseLine, x, y);
+        }
+        this.redraw();
+        return;
+      }
+      if (tool === 'fibext') {
+        // Three clicks: the move's start and end, then the point the levels are measured from.
+        if (this.baseLine) return this.add(this.makeFibExt(this.baseLine, pt));
+        if (!this.pending) {
+          this.pending = pt;
+          this.preview = { id: 'preview', type: 'fibext', ...this.styleFor('fibext'), p1: pt, p2: pt, p3: pt };
+        } else {
+          this.baseLine = { p1: this.pending, p2: pt };
+          this.pending = null;
+          this.preview = this.makeFibExt(this.baseLine, pt);
         }
         this.redraw();
         return;
@@ -1150,13 +1192,25 @@ export class DrawingManager implements DrawingSource {
       return;
     }
 
-    if (this.tool === 'channel' && (this.pending || this.channelBase)) {
-      if (this.channelBase) this.preview = this.makeChannel(this.channelBase, x, y);
+    if (this.tool === 'channel' && (this.pending || this.baseLine)) {
+      if (this.baseLine) this.preview = this.makeChannel(this.baseLine, x, y);
       else if (this.pending) {
         const pt = e.shiftKey ? this.constrain(this.pending, x, y) : this.toPoint(x, y);
         if (pt) this.preview = { id: 'preview', type: 'channel', ...this.styleFor('channel'), p1: this.pending, p2: pt, offset: 0 };
       }
       this.redraw();
+      return;
+    }
+
+    if (this.tool === 'fibext' && (this.pending || this.baseLine)) {
+      const pt = this.toPoint(x, y);
+      if (pt) {
+        // Before the second click the move follows the mouse; after it, the third point does.
+        this.preview = this.baseLine
+          ? this.makeFibExt(this.baseLine, pt)
+          : { id: 'preview', type: 'fibext', ...this.styleFor('fibext'), p1: this.pending!, p2: pt, p3: pt };
+        this.redraw();
+      }
       return;
     }
 
@@ -1330,6 +1384,19 @@ export class DrawingManager implements DrawingSource {
         const pts = d.points.map((p) => this.xy(p)).filter((p): p is { x: number; y: number } => p !== null);
         return pts.some((p, i) => (i === 0 ? xIn(p.x) && yIn(p.y) : seg(pts[i - 1], p)));
       }
+      case 'fibext': {
+        // Its move, or the area its levels cover.
+        const a = this.xy(d.p1);
+        const b = this.xy(d.p2);
+        const c = this.xy(d.p3);
+        if (!a || !b || !c) return false;
+        if (seg(a, b) || seg(b, c)) return true;
+        const span = fibExtSpan(d);
+        const x1 = X(span.from);
+        const x2 = X(span.to);
+        const levels = fibLevelsOf(d).map((l) => Y(fibPrice(d, l))).filter((v): v is number => v !== null);
+        return x1 !== null && x2 !== null && levels.length > 0 && boxOverlap(x1, Math.min(...levels), x2, Math.max(...levels));
+      }
       case 'text': {
         const p = this.xy(d.p);
         if (!p) return false;
@@ -1407,7 +1474,7 @@ function lookDefaults(type: DrawingType, color: string): DrawingStyle {
     ...(s.font ? { fontSize: DEFAULT_FONT_SIZE } : {}),
     ...(s.zones ? { profitColor: DEFAULT_PROFIT_COLOR, lossColor: DEFAULT_LOSS_COLOR } : {}),
     ...(s.fill ? { fillColor: color } : {}),
-    ...(s.fib ? { levels: [...FIB_LEVELS], trendLine: true } : {}),
+    ...(s.fib && (type === 'fib' || type === 'fibext') ? { levels: [...fibDefaultLevels(type)], trendLine: true } : {}),
     ...(s.label ? { labelPos: DEFAULT_LABEL_POS, labelSize: DEFAULT_LABEL_SIZE } : {}),
   };
 }

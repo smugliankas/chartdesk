@@ -8,8 +8,11 @@ import {
   DEFAULT_LOSS_COLOR,
   DEFAULT_PROFIT_COLOR,
   DEFAULT_WIDTH,
+  FIB_EXT_LEVELS,
   FIB_LEVELS,
+  fibChoices,
   fibLevelsOf,
+  isFib,
   fibShowsTrendLine,
   FONT_SIZES,
   LABEL_POSITIONS,
@@ -200,14 +203,15 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
   levelsMenu.className = 'levels-menu hidden';
   bar.append(levelsMenu);
 
-  const levelChecks = new Map<number, HTMLInputElement>();
-  for (const level of FIB_LEVELS) {
+  // Every level either kind offers; only the drawing's own kind's show (an extension has more).
+  const levelChecks = new Map<number, { label: HTMLLabelElement; box: HTMLInputElement }>();
+  for (const level of [...new Set([...FIB_LEVELS, ...FIB_EXT_LEVELS])].sort((x, y) => x - y)) {
     const label = document.createElement('label');
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.addEventListener('change', () => {
       const d = drawings.styleTarget;
-      if (!d || d.type !== 'fib') return;
+      if (!d || !isFib(d)) return;
       const set = new Set(fibLevelsOf(d));
       if (box.checked) set.add(level);
       else set.delete(level);
@@ -215,7 +219,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     });
     label.append(box, String(level));
     levelsMenu.append(label);
-    levelChecks.set(level, box);
+    levelChecks.set(level, { label, box });
   }
   const trendLabel = document.createElement('label');
   trendLabel.className = 'levels-trend';
@@ -581,9 +585,13 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     }
     syncMenuButtons();
     if (!templateMenu.classList.contains('hidden')) renderTemplates();
-    if (d.type === 'fib') {
+    if (isFib(d)) {
       const shown = new Set(fibLevelsOf(d));
-      for (const [level, box] of levelChecks) box.checked = shown.has(level);
+      const choices = new Set(fibChoices(d.type));
+      for (const [level, { label, box }] of levelChecks) {
+        label.classList.toggle('hidden', !choices.has(level));
+        box.checked = shown.has(level);
+      }
       trendBox.checked = fibShowsTrendLine(d);
     }
   };

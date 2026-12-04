@@ -61,6 +61,11 @@ export type ExtendedLine = Base & { type: 'extended'; p1: Point; p2: Point };
 export type Rectangle = Base & { type: 'rect'; p1: Point; p2: Point; fillColor?: string };
 /** `levels`: the levels shown (all when missing). `trendLine`: the dashed diagonal (shown unless false). */
 export type FibRetracement = Base & { type: 'fib'; p1: Point; p2: Point; levels?: number[]; trendLine?: boolean };
+/**
+ * Trend-based Fibonacci extension: the move p1→p2, measured again from p3. Level 0 is at p3,
+ * level 1 one whole move from it, 1.618 the golden extension.
+ */
+export type FibExtension = Base & { type: 'fibext'; p1: Point; p2: Point; p3: Point; levels?: number[]; trendLine?: boolean };
 export type HorizontalLine = Base & { type: 'hline'; price: number };
 /** Starts at `p` and continues to the right edge, at `p.price`. */
 export type HorizontalRay = Base & { type: 'hray'; p: Point };
@@ -96,6 +101,7 @@ export type Drawing =
   | ExtendedLine
   | Rectangle
   | FibRetracement
+  | FibExtension
   | HorizontalLine
   | HorizontalRay
   | CrossLine
@@ -151,6 +157,7 @@ export const DEFAULT_COLORS: Record<DrawingType, string> = {
   brush: '#ff7043',
   rect: '#b07cff',
   fib: '#2ecc71',
+  fibext: '#2ecc71',
   text: '#e6e9ef',
   long: '#26a69a',
   short: '#ef5350',
@@ -217,6 +224,7 @@ export function styleSupport(type: DrawingType): StyleSupport {
     case 'text':
       return { color: true, line: false, font: true, zones: false, fill: false, fib: false, label: false };
     case 'fib':
+    case 'fibext':
       return { color: true, line: true, font: false, zones: false, fill: false, fib: true, label: false };
     case 'pricerange':
     case 'daterange':
@@ -234,17 +242,50 @@ export function styleSupport(type: DrawingType): StyleSupport {
 
 export const FIB_LEVELS: readonly number[] = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
 
-export function fibLevelsOf(d: FibRetracement): readonly number[] {
-  return d.levels ?? FIB_LEVELS;
+/** The extension's levels to choose from, as TradingView offers them. */
+export const FIB_EXT_LEVELS: readonly number[] = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.272, 1.414, 1.618, 2, 2.618, 3.618, 4.236];
+/** The ones a new extension shows. */
+export const FIB_EXT_DEFAULT_LEVELS: readonly number[] = [0, 0.382, 0.618, 1, 1.272, 1.618, 2, 2.618];
+
+export type FibDrawing = FibRetracement | FibExtension;
+
+export function isFib(d: Drawing): d is FibDrawing {
+  return d.type === 'fib' || d.type === 'fibext';
 }
 
-export function fibShowsTrendLine(d: FibRetracement): boolean {
+/** The levels a kind of Fibonacci drawing can show. */
+export function fibChoices(type: FibDrawing['type']): readonly number[] {
+  return type === 'fibext' ? FIB_EXT_LEVELS : FIB_LEVELS;
+}
+
+/** The levels a new drawing of this kind shows. */
+export function fibDefaultLevels(type: FibDrawing['type']): readonly number[] {
+  return type === 'fibext' ? FIB_EXT_DEFAULT_LEVELS : FIB_LEVELS;
+}
+
+export function fibLevelsOf(d: FibDrawing): readonly number[] {
+  return d.levels ?? fibDefaultLevels(d.type);
+}
+
+export function fibShowsTrendLine(d: FibDrawing): boolean {
   return d.trendLine !== false;
 }
 
-/** Price at a Fibonacci level. Level 0 is at the end point (p2), level 1 at the start point (p1). */
-export function fibPrice(d: FibRetracement, level: number): number {
+/**
+ * Price at a Fibonacci level. Retracement: level 0 at the end point (p2), 1 at the start (p1).
+ * Extension: level 0 at p3, and each level that many times the move p1→p2 from there.
+ */
+export function fibPrice(d: FibDrawing, level: number): number {
+  if (d.type === 'fibext') return d.p3.price + (d.p2.price - d.p1.price) * level;
   return d.p2.price + (d.p1.price - d.p2.price) * level;
+}
+
+/**
+ * Where an extension's level lines run: from p3 to the right, as far as the move p1→p2 is
+ * long (TradingView's look), so they stand clear of the move itself.
+ */
+export function fibExtSpan(d: FibExtension): { from: number; to: number } {
+  return { from: d.p3.time, to: d.p3.time + Math.abs(d.p2.time - d.p1.time) };
 }
 
 export function newId(): string {

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- New drawing tool, **Trend-based Fibonacci extension** (in the Fibonacci group of the
+  toolbar): three clicks, for the move's start and end and the point the levels are measured
+  from (a pullback). Level 0 is at the third point and each level that many moves from it, so
+  1.618 is the golden extension. The move shows as a dashed line, the levels run to the right
+  of the third point with their prices. Levels 0, 0.382, 0.618, 1, 1.272, 1.618, 2 and 2.618
+  to start; 0.236, 0.5, 0.786, 1.414, 3.618 and 4.236 can be turned on from the style bar.
+  Each point has its handle; color, width, line style, templates and timeframes work as for
+  the retracement.
 - New indicator, **Previous Day/Week/Month High & Low**: yesterday's, last week's and last
   month's high and low (PDH, PDL, PWH, PWL, PMH, PML) as lines from the start of the day, week
   or month to the right edge, with their names at the end and their prices on the price scale.
