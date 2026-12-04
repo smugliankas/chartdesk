@@ -250,7 +250,7 @@ Done:
 
 Next, release by release (each one passes the security and license checks first):
 
-- **v0.7** (done, to be released): chart tabs · previous day/week/month high and low ·
+- **v0.7** (released): chart tabs · previous day/week/month high and low ·
   Fibonacci extension · dragging a replay trade's stop and target on the chart
 - **v0.8**: MACD · Stochastic · ATR · Supertrend · Volume Profile · **indicator alerts**
 - **v0.9**: more free data sources (only ones whose terms allow it) · a README showcase · launch

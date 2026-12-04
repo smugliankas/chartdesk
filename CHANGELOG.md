@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## v0.7.0
+
+Chart tabs, previous day/week/month highs and lows, the Fibonacci extension, draggable replay
+trade lines, and a Content Security Policy.
 
 - Security: the app now runs under a Content Security Policy, in the desktop app and in the
   browser. It may load only its own code, fonts and styles and connect only to the market data
