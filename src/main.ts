@@ -26,6 +26,10 @@ import { IS_MAC } from './platform';
 import { csv, getProvider, PROVIDERS, type DataProvider, type SymbolInfo } from './providers';
 import { searchAll } from './providers/search';
 import { Replay } from './replay';
+import { createOrderTicket } from './trading/orderTicket';
+import { ReplayTrading } from './trading/replayTrading';
+import { createTradesPanel } from './trading/tradesPanel';
+import { pendingKind } from './trading/engine';
 import { TF_LABELS, TF_SECONDS, TIMEFRAMES, type Candle, type Timeframe } from './types';
 import { setupAboutDialogs } from './ui/aboutDialogs';
 import { setupAccountButton } from './ui/accountButton';
@@ -103,8 +107,19 @@ const replay = new Replay({
   wrap: chartWrap,
   timeframe: () => timeframe,
   onChange: syncReplay,
-  onExit: () => void load(),
+  onExit: () => {
+    trading.end();
+    void load();
+  },
+  // Another start bar is another session: the trades so far end where the replay was.
+  onStart: () => trading.end(),
+  onBar: (bar) => trading.onBar(bar),
 });
+
+// --- trading in replay ----------------------------------------------------------------
+
+const trading = new ReplayTrading({ cc, chart: () => ({ providerId: provider.id, symbol, timeframe: TF_LABELS[timeframe] }) });
+const syncOrderTicket = createOrderTicket(chartWrap, chartEl, cc, trading, () => replay.active);
 
 const replayButton = $<HTMLButtonElement>('replay');
 replayButton.innerHTML = ICONS.replay;
@@ -119,6 +134,7 @@ function syncReplay(): void {
   syncCountdown();
   if (!crosshairActive) showLegend(cc.lastCandle);
   if (replay.active) status.ready();
+  syncOrderTicket();
   controls.sync();
 }
 
@@ -315,7 +331,7 @@ const syncStyleBar = createStyleBar(chartWrap, drawings, {
 });
 makeDraggable($('styleBar'), chartWrap, 'chartdesk:styleBarPos');
 
-const keepFloatingBarsClear = keepBarsClearOfLegend(chartWrap, legendEl, [$('styleBar'), document.getElementById('replayHint')]);
+const keepFloatingBarsClear = keepBarsClearOfLegend(chartWrap, legendEl, [$('styleBar'), document.getElementById('replayHint'), document.getElementById('orderTicket')]);
 indicators.onChange(() => requestAnimationFrame(keepFloatingBarsClear));
 
 const priceAlertButton = setupPriceAlertButton({
@@ -387,6 +403,24 @@ setupChartMenu({
   live: () => !!provider.subscribe,
   confirmClearAll: () => sidebar.confirmClearAll(),
   viewChanged: () => controls.sync(),
+  // In a replay, a long or short position drawing can be traded: entry, stop and target from it.
+  drawingEntries: (d) => {
+    if (!replay.active || (d.type !== 'long' && d.type !== 'short') || trading.price === undefined) return [];
+    const side = d.type === 'long' ? 'buy' : 'sell';
+    const verb = side === 'buy' ? 'Buy' : 'Sell';
+    const place = (price?: number) => {
+      try {
+        trading.place({ side, price, sl: d.sl, tp: d.tp, risk: trading.risk });
+        rightPanel.show('trades');
+      } catch (err) {
+        status.error(err);
+      }
+    };
+    return [
+      { label: `${verb} ${pendingKind(side, d.entry.price, trading.price)} at ${cc.formatPrice(d.entry.price)} · risk $${trading.risk}`, action: () => place(d.entry.price) },
+      { label: `${verb} now at market · risk $${trading.risk}`, action: () => place() },
+    ];
+  },
 });
 
 // --- chart view ---------------------------------------------------------------------
@@ -455,6 +489,8 @@ async function load(): Promise<void> {
     }
     // A new symbol or timeframe: frame its prices once, even with auto-scale off.
     cc.fitPrice();
+    // Another symbol ends a replay trading session; another timeframe redraws its marks.
+    trading.chartChanged();
     drawings.setStorageKey(`${provider.id}:${symbol}`);
     drawings.setTimeframe(timeframe);
     watchlist.sync();
@@ -617,11 +653,15 @@ const watchlist = createWatchlist({
   onSelect: (item) => selectSymbol(item.providerId, item.symbol),
 });
 const drawingsList = createDrawingsList({ drawings, formatPrice: (p) => cc.formatPrice(p), symbol: () => symbol });
-createRightPanel(
+const tradesButton = $<HTMLButtonElement>('tradesToggle');
+tradesButton.innerHTML = ICONS.trades;
+const tradesPanel = createTradesPanel({ trading, formatPrice: (p) => cc.formatPrice(p), replayActive: () => replay.active });
+const rightPanel = createRightPanel(
   $('body'),
   [
     { id: 'watchlist', button: watchlistButton, ...watchlist },
     { id: 'drawings', button: drawingsListButton, ...drawingsList },
+    { id: 'trades', button: tradesButton, ...tradesPanel },
   ],
   () => requestAnimationFrame(controls.sync),
 );

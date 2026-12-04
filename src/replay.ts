@@ -22,6 +22,10 @@ export interface ReplayHost {
   onChange: () => void;
   /** Leaving replay: load the live chart again. */
   onExit: () => void;
+  /** A replay starts, or starts again from another bar. */
+  onStart?: () => void;
+  /** A new bar came in (each step). */
+  onBar?: (bar: Candle) => void;
 }
 
 /**
@@ -191,6 +195,7 @@ export class Replay {
 
   /** Starts (or restarts) the replay with bar `index` as the last bar shown. */
   startAt(index: number): void {
+    this.host.onStart?.();
     if (!this.active_) this.full = this.host.cc.allCandles();
     this.cancelSelecting();
     this.active_ = true;
@@ -238,9 +243,11 @@ export class Replay {
       this.pause();
       return false;
     }
-    this.host.cc.update(this.full[this.shown]);
+    const bar = this.full[this.shown];
+    this.host.cc.update(bar);
     this.shown++;
     this.updateClock();
+    this.host.onBar?.(bar);
     this.host.onChange();
     return true;
   }

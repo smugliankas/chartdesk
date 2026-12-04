@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- **Trading in bar replay.** While the past plays, buy and sell from the order ticket on the
+  chart: at the market, or at a price (it becomes a limit or a stop from where the price is),
+  with a stop loss and an optional take profit, typed or picked with a click on the chart.
+  You enter the dollars to risk; the size follows from the stop, so every result is in
+  dollars and in R. Several positions can be open at once. A long or short position drawing
+  becomes an order from its right-click menu (entry, stop and target from the drawing).
+  - The chart shows each order and position as lines (entry, stop, target) and the fills and
+    exits as marks with their R. Stops and targets can be moved in the Trades view.
+  - Inside a bar, price is taken to reach the low first on a rising bar and the high first on
+    a falling one; a gap fills at the open (better for a limit, worse for a stop).
+  - The new Trades view (right panel) shows the session's result, win rate, average R, profit
+    factor, deepest fall and best/worst trade, the open and pending orders, and the closed
+    trades. Each session is kept: leaving the replay, picking another start bar or another
+    symbol ends it (positions closed at the last price), and past sessions are listed with
+    their figures. They are in backups too.
+- The drawings list (right panel) had lost its look: rows are back to tidy lines with the
+  selected drawing marked, and hide/lock/delete buttons on hover.
 - One scale of text sizes for the whole app (seven steps, from badges to dialog titles), so
   the same kind of text looks the same everywhere: group labels in Settings now match those in
   menus, and the Watchlist, Alerts and Search titles have one size.

@@ -1,6 +1,7 @@
 import { ALERTABLE, type ChartAlerts } from '../alerts/chartAlerts';
 import type { ChartController } from '../chart/ChartController';
 import type { DrawingManager } from '../drawings/DrawingManager';
+import type { Drawing } from '../drawings/model';
 import { showContextMenu, type MenuEntry } from './contextMenu';
 import { ALT, MOD } from './tools';
 
@@ -14,17 +15,22 @@ interface ChartMenuOptions {
   confirmClearAll: () => Promise<void>;
   /** After the view changed (the controls at the bottom right follow it). */
   viewChanged: () => void;
+  /** More entries for a drawing's menu (placed first). */
+  drawingEntries?: (d: Drawing) => MenuEntry[];
 }
 
 /** The right-click menu: a drawing's own menu over a drawing, the chart's menu elsewhere. */
-export function setupChartMenu({ chartEl, cc, drawings, alerts, live, confirmClearAll, viewChanged }: ChartMenuOptions): void {
+export function setupChartMenu({ chartEl, cc, drawings, alerts, live, confirmClearAll, viewChanged, drawingEntries }: ChartMenuOptions): void {
   chartEl.addEventListener('contextmenu', (e) => {
     e.preventDefault();
     const { clientX, clientY } = e;
     const d = drawings.currentTool === 'cursor' ? drawings.selectAt(clientX, clientY) : null;
 
     if (d) {
+      const extra = drawingEntries?.(d) ?? [];
       const entries: MenuEntry[] = [
+        ...extra,
+        ...(extra.length ? [null] : []),
         { label: 'Duplicate', shortcut: `${MOD}D`, action: () => drawings.duplicateSelected() },
         { label: 'Copy', shortcut: `${MOD}C`, action: () => drawings.copySelected() },
         { label: d.locked ? 'Unlock' : 'Lock', action: () => drawings.toggleLock(d.id) },
