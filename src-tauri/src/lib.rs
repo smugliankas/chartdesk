@@ -1,8 +1,10 @@
 //! ChartDesk desktop app: the same web app in a native window, plus what a browser page
 //! can't do on its own: saving files through a real "Save as" dialog, opening links in the
 //! person's own browser, signing in to cTrader (see ctrader.rs), updating itself
-//! (see updater.rs) and sending alerts to Telegram (see telegram.rs).
+//! (see updater.rs), sending alerts to Telegram (see telegram.rs) and keeping alerts working
+//! in the background after the window is closed (see background.rs).
 
+mod background;
 mod ctrader;
 mod telegram;
 mod updater;
@@ -87,13 +89,24 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updater::Pending::default())
+        .manage(background::Background::default())
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 fit_to_screen(&window);
                 let _ = window.show();
                 let _ = window.set_focus();
             }
+            background::create_tray(app.handle())?;
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if let Some(webview) = window.app_handle().get_webview_window(window.label()) {
+                    if background::hide_on_close(&webview) {
+                        api.prevent_close();
+                    }
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             save_file,
@@ -102,10 +115,20 @@ pub fn run() {
             telegram::telegram_send,
             telegram::telegram_chats,
             updater::update_check,
-            updater::update_install
+            updater::update_install,
+            background::background_state
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running ChartDesk");
+        .build(tauri::generate_context!())
+        .expect("error while running ChartDesk")
+        .run(|app, event| {
+            // macOS: clicking the Dock icon brings back a window hidden in the background.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                background::show_window(app);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
 }
 
 #[cfg(test)]

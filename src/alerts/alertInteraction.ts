@@ -1,7 +1,7 @@
 import type { ChartController } from '../chart/ChartController';
 import { ICONS } from '../ui/tools';
 import type { AlertManager, PriceAlert } from './AlertManager';
-import type { AlertsPrimitive } from './AlertsPrimitive';
+import { alertBadgeX, type AlertsPrimitive } from './AlertsPrimitive';
 
 interface Options {
   /** Element that holds the chart and overlays (#chartWrap). */
@@ -59,10 +59,12 @@ export function attachAlertInteraction({ host, chartEl, cc, manager, primitive, 
   const showTag = (alert: PriceAlert, price: number) => {
     const y = cc.priceToY(price);
     if (y === null) return;
-    const chartTop = chartEl.getBoundingClientRect().top - host.getBoundingClientRect().top;
+    const chart = chartEl.getBoundingClientRect();
+    const box = host.getBoundingClientRect();
     priceEl.textContent = cc.formatPrice(price);
-    tag.style.top = `${chartTop + Math.round(y) - 12}px`;
-    tag.style.right = `${cc.priceScaleWidth() + 26}px`;
+    tag.style.top = `${chart.top - box.top + Math.round(y) - 12}px`;
+    // Just right of the line's bell, in the middle of the chart.
+    tag.style.left = `${chart.left - box.left + alertBadgeX(cc.paneSize().width) + 14}px`;
     tag.classList.remove('hidden');
     if (hovered !== alert) {
       hovered = alert;

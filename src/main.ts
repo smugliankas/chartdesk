@@ -32,6 +32,7 @@ import { createTradesPanel } from './trading/tradesPanel';
 import { pendingKind } from './trading/engine';
 import { TF_LABELS, TF_SECONDS, TIMEFRAMES, type Candle, type Timeframe } from './types';
 import { setupAboutDialogs } from './ui/aboutDialogs';
+import { setupBackgroundAlerts } from './ui/backgroundSettings';
 import { setupAccountButton } from './ui/accountButton';
 import { createAlertsPanel } from './ui/alertsPanel';
 import { setupChartControls } from './ui/chartControls';
@@ -173,6 +174,10 @@ function applyAppearance(a: Appearance): void {
   syncCountdown();
 }
 
+const alerts = new AlertManager();
+// Desktop app: alerts keep working after the window is closed (Settings → Alerts).
+const alertsInBackground = setupBackgroundAlerts(alerts);
+
 const settingsDialog = createSettingsDialog(() => cc.appearance, applyAppearance, {
   onExport: async () => {
     const s = await downloadBackup();
@@ -181,7 +186,7 @@ const settingsDialog = createSettingsDialog(() => cc.appearance, applyAppearance
     status.set(`Backup saved: ${n(s.drawings, 'drawing')} on ${n(s.drawingSymbols.length, 'symbol')}, ${n(s.alerts, 'alert')}.`);
   },
   onImport: () => chooseAndRestoreBackup((message) => status.set(message, true)),
-}, [setupTelegramSettings(), setupUpdates()]);
+}, [setupTelegramSettings(), alertsInBackground, setupUpdates()]);
 applyAppearance(loadAppearance());
 // Canvas text (scales, drawings) is measured with the font loaded at that moment: draw again once Roboto is in.
 void document.fonts?.ready.then(() => applyAppearance({ ...cc.appearance, fontSize: cc.appearance.fontSize }));
@@ -302,7 +307,6 @@ const sidebar = setupSidebar($('sidebar'), drawings, () => symbol);
 
 // --- alerts -------------------------------------------------------------------------
 
-const alerts = new AlertManager();
 const alertsPrimitive = new AlertsPrimitive(cc, () => alerts.forSymbol(provider.id, symbol));
 cc.candles.attachPrimitive(alertsPrimitive);
 unlockAudioOnFirstInteraction();

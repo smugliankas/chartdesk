@@ -156,6 +156,12 @@ there is one, a card offers to install it; the app restarts with the new version
 drawings and settings stay. Settings → Updates shows the version and checks by hand. Updates
 are signed, and the app installs only ones signed with ChartDesk's own key.
 
+**Alerts with the window closed:** ChartDesk checks alerts itself, on the live prices it
+receives, so they work while it runs. With alerts waiting, closing the window leaves the app
+running in the menu bar (macOS) or the notification area (Windows); its icon opens it again or
+quits it. Fired alerts still sound, show and go to Telegram. Settings → Alerts turns this off.
+(The web version watches alerts only while its tab is open.)
+
 To run the desktop app from the source code, install [Rust](https://rustup.rs) once, then:
 
 ```bash
