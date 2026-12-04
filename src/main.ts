@@ -28,6 +28,7 @@ import { searchAll } from './providers/search';
 import { Replay } from './replay';
 import { createOrderTicket } from './trading/orderTicket';
 import { ReplayTrading } from './trading/replayTrading';
+import { attachTradeLineDrag } from './trading/tradeLineDrag';
 import { createTradesPanel } from './trading/tradesPanel';
 import { pendingKind } from './trading/engine';
 import { TF_LABELS, TF_SECONDS, TIMEFRAMES, type Candle, type Timeframe } from './types';
@@ -121,6 +122,7 @@ const replay = new Replay({
 
 const trading = new ReplayTrading({ cc, chart: () => ({ providerId: provider.id, symbol, timeframe: TF_LABELS[timeframe] }) });
 const syncOrderTicket = createOrderTicket(chartWrap, chartEl, cc, trading, () => replay.active);
+const tradeLines = attachTradeLineDrag({ host: chartWrap, chartEl, cc, trading, isCursor: () => drawings.currentTool === 'cursor' });
 
 const replayButton = $<HTMLButtonElement>('replay');
 replayButton.innerHTML = ICONS.replay;
@@ -361,6 +363,7 @@ const priceAlertButton = setupPriceAlertButton({
   primitive: alertsPrimitive,
   live: () => !!provider.subscribe,
   addAlertAt: (price) => chartAlerts.addAt(price),
+  overOtherLine: (y) => tradeLines.activeAt(y),
 });
 
 alerts.onChange(() => {

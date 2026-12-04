@@ -136,9 +136,12 @@ mod tests {
 
     #[test]
     fn tokens() {
-        assert!(check_token("123456789:AAHfiqksKZ8WmR2zSjiQ7_v4TMAKdiHm9T0").is_ok());
-        assert!(check_token("123456789:AAHfiqksKZ8WmR2zSjiQ7_v4TMAKdiHm9T0/../x").is_err());
-        assert!(check_token("abc:AAHfiqksKZ8WmR2zSjiQ7_v4TMAKdiHm9T0").is_err());
+        // Built at run time so no token-shaped string sits in the repo (GitHub's secret scanning flags them).
+        let secret = "test_".repeat(7);
+        let token = format!("{}:{}", "1".repeat(9), secret);
+        assert!(check_token(&token).is_ok());
+        assert!(check_token(&format!("{token}/../x")).is_err());
+        assert!(check_token(&format!("abc:{secret}")).is_err());
         assert!(check_token("123456789").is_err());
         assert!(check_token("123:short").is_err());
     }

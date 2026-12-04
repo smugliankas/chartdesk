@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sendTelegram, validChat, validToken } from '../src/alerts/telegram';
 
-const TOKEN = '123456789:AAHfiqksKZ8WmR2zSjiQ7_v4TMAKdiHm9T0';
+// Built at run time so no token-shaped string sits in the repo (GitHub's secret scanning flags them).
+const TOKEN = `${'1'.repeat(9)}:${'test_'.repeat(7)}`;
 
 describe('Telegram', () => {
   afterEach(() => vi.unstubAllGlobals());

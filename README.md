@@ -37,7 +37,7 @@ your machine.
 - **No limit on the number of drawings** (stored in the browser's database, tested with tens of thousands)
 - Bar replay: pick a bar and play the chart forward from it, at your speed or bar by bar
 - Trading in replay: buy and sell while the past plays (at the market or at a price, with a
-  stop loss and an optional target), sized by the dollars you risk; results in dollars and R,
+  stop loss and an optional target, both draggable on the chart), sized by the dollars you risk; results in dollars and R,
   with win rate, profit factor and the deepest fall, and every session kept to look back on.
   A long or short position drawing becomes an order from its right-click menu
 - Show a drawing only on the timeframes you choose (e.g. 4H and above)

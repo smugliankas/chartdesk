@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Bar replay: the stop loss and take profit lines of a trade, and the price line of a pending
+  order, can be dragged up or down on the chart, like TradingView's. The trade takes the new
+  price when the line is dropped; a price it can't take (a stop past the current price) puts
+  the line back and says why, under the line, for a few seconds. The alert bell keeps away
+  from these lines, so a press on one drags it.
+- For developers: the example Telegram bot token in the tests is built when they run, so
+  GitHub's secret scanning no longer sees one in the code.
+
 ## v0.6.0
 
 Trading in bar replay, alerts that keep working with the desktop window closed, and a round of polish.

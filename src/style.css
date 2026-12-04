@@ -1066,6 +1066,21 @@ button.link:hover:not(:disabled) {
   color: var(--loss);
 }
 
+/* Why a dragged stop or target went back: under the line, for a few seconds. */
+.trade-note {
+  position: absolute;
+  z-index: 5;
+  padding: 4px 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  box-shadow: var(--shadow-sm);
+  color: var(--loss);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 /* ==========================================================================
    Motion: short, soft transitions. Turned off for "reduce motion" users.
    ========================================================================== */

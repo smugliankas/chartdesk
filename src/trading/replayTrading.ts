@@ -4,6 +4,16 @@ import { PaperAccount, rMultiple, type NewOrder, type Trade } from './engine';
 import { loadTrading, saveTrading, type TradingSession } from './sessions';
 import { TradeMarks } from './TradeMarks';
 
+/** Which of a trade's prices a line on the chart shows and can move. */
+export type TradeField = 'price' | 'sl' | 'tp';
+
+/** A line on the chart that can be dragged: a stop, a target or a pending order's price. */
+export interface TradeLevel {
+  tradeId: string;
+  field: TradeField;
+  price: number;
+}
+
 interface Host {
   cc: ChartController;
   /** The chart's source, symbol and timeframe. */
@@ -37,6 +47,9 @@ export class ReplayTrading {
   private account: PaperAccount | null = null;
   private session: (TradingSession & { live?: boolean; lastPrice?: number }) | null = null;
   private lines: IPriceLine[] = [];
+  private draggable: TradeLevel[] = [];
+  /** A line being dragged: drawn at this price until it is dropped. */
+  private preview: TradeLevel | null = null;
   private readonly marks: TradeMarks;
   private readonly listeners = new Set<() => void>();
 
@@ -106,6 +119,22 @@ export class ReplayTrading {
     if (!this.account || this.price === undefined) return;
     this.account.modify(id, change, this.price);
     this.changed();
+  }
+
+  /** The lines that can be dragged now, at the prices they show. */
+  get levels(): readonly TradeLevel[] {
+    return this.draggable;
+  }
+
+  /** Draws a line at another price while it is dragged (null puts it back). */
+  setPreview(p: TradeLevel | null): void {
+    this.preview = p;
+    this.render();
+  }
+
+  /** Moves a line to a price (dropped after a drag); throws with a message when it can't go there. */
+  moveLevel(tradeId: string, field: TradeField, price: number): void {
+    this.modify(tradeId, { [field]: price });
   }
 
   /** Closes a position at the current price, or cancels a pending order. */
@@ -202,10 +231,18 @@ export class ReplayTrading {
     const cc = this.host.cc;
     for (const l of this.lines) cc.candles.removePriceLine(l);
     this.lines = [];
+    this.draggable = [];
     const trades = this.account?.trades ?? [];
     const up = cc.appearance.upColor;
     const down = cc.appearance.downColor;
     const price = this.price;
+
+    const at = (t: Trade, field: TradeField, price: number): number => {
+      const p = this.preview;
+      const shown = p && p.tradeId === t.id && p.field === field ? p.price : price;
+      this.draggable.push({ tradeId: t.id, field, price: shown });
+      return shown;
+    };
 
     for (const t of trades) {
       if (t.status !== 'open' && t.status !== 'pending') continue;
@@ -214,17 +251,18 @@ export class ReplayTrading {
       const open = t.status === 'open' && price !== undefined ? ` ${formatR(rMultiple(t, price))}` : '';
       this.lines.push(
         cc.candles.createPriceLine({
-          price: t.status === 'open' ? t.entryPrice! : t.price,
+          // An open trade's entry is where it got in; only a pending order's price moves.
+          price: t.status === 'open' ? t.entryPrice! : at(t, 'price', t.price),
           color: long ? up : down,
           lineWidth: 1,
           lineStyle: t.status === 'pending' ? LineStyle.Dashed : LineStyle.Solid,
           axisLabelVisible: true,
           title: `${name}${open}`,
         }),
-        cc.candles.createPriceLine({ price: t.sl, color: down, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'SL' }),
+        cc.candles.createPriceLine({ price: at(t, 'sl', t.sl), color: down, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'SL' }),
       );
       if (t.tp !== undefined) {
-        this.lines.push(cc.candles.createPriceLine({ price: t.tp, color: up, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'TP' }));
+        this.lines.push(cc.candles.createPriceLine({ price: at(t, 'tp', t.tp), color: up, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'TP' }));
       }
     }
 

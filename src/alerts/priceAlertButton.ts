@@ -17,6 +17,8 @@ interface PriceAlertButtonOptions {
   /** Whether the chart has live prices (alerts need them). */
   live: () => boolean;
   addAlertAt: (price: number) => void;
+  /** Whether another line that can be dragged is at this height (a replay trade's stop or target). */
+  overOtherLine?: (y: number | null) => boolean;
 }
 
 export interface PriceAlertButton {
@@ -64,6 +66,8 @@ export function setupPriceAlertButton(o: PriceAlertButtonOptions): PriceAlertBut
   const place = (y: number | null): void => {
     lastY = y;
     if (menuOpen()) return;
+    // On a trade's stop or target (or dragging one): out of the way at once.
+    if (o.overOtherLine?.(y)) return hideNow();
     // Only over the chart itself, not over an indicator pane below it.
     const at = y === null || y >= cc.paneSize().height ? null : cc.yToPrice(y);
     if (y === null || at === null || !o.live() || drawings.currentTool !== 'cursor' || hoveringAlertLine) {
