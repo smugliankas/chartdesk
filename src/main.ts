@@ -494,6 +494,10 @@ async function load(): Promise<void> {
     let candles = await provider.getCandles(symbol, timeframe);
     if (seq !== loadSeq) return; // a newer request has started
     if (candles.length === 0) throw new Error(`No data for ${symbol}.`);
+    // Previous day/week/month highs and lows come from this source's own bars of those periods.
+    const source = provider;
+    const sym = symbol;
+    indicators.setPeriodSource({ key: `${source.id}:${sym}`, fetch: (tf) => source.getCandles(sym, tf) });
 
     if (replay.active) {
       // Keep the replay's date: fetch older bars until it is covered, then show up to it.

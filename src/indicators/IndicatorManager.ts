@@ -1,7 +1,9 @@
 import { LineSeries, LineStyle, type IPriceLine, type ISeriesApi, type LineData, type Time, type UTCTimestamp, type WhitespaceData } from 'lightweight-charts';
 import type { ChartController } from '../chart/ChartController';
 import { withAlpha } from '../chart/appearance';
-import type { Candle } from '../types';
+import type { Candle, Timeframe } from '../types';
+import { levelSegments, PERIOD_NAMES, PERIOD_TIMEFRAME, periodBarsBehind, periodShownOn, segmentAt, type LevelPeriod } from './levels';
+import { LevelsPrimitive, type LevelLayer } from './LevelsPrimitive';
 import { LiveIndicator } from './live';
 import { SessionsPrimitive } from './SessionsPrimitive';
 import { sessionBoxes } from './sessions';
@@ -22,6 +24,23 @@ interface Drawn {
 /** At most this often, the session boxes are worked out again while only the last bar changes. */
 const SESSIONS_EVERY_MS = 1000;
 
+/** At most this often, a period's bars are fetched again when they seem to be behind the chart. */
+const REFETCH_EVERY_MS = 30_000;
+
+/** Where the daily, weekly and monthly bars for the previous highs and lows come from. */
+export interface PeriodSource {
+  /** Source and symbol: other bars are needed when it changes. */
+  key: string;
+  fetch: (tf: Timeframe) => Promise<Candle[]>;
+}
+
+/** A level in effect at a bar, for the legend: "PDH 91,250.00". */
+export interface LevelValue {
+  name: string;
+  color: string;
+  value: number;
+}
+
 /**
  * The indicators on the chart: works out their values from the chart's bars, draws them as
  * lines (over the candles, or in a pane of their own below), and keeps them up to date as bars
@@ -36,9 +55,18 @@ export class IndicatorManager {
   /** Session boxes are drawn behind the candles rather than as lines. */
   private readonly sessions: SessionsPrimitive;
 
+  /** Previous day/week/month highs and lows, from the source's bars of those periods. */
+  private readonly levels: LevelsPrimitive;
+  private periodSource: PeriodSource | null = null;
+  private periodBars = new Map<LevelPeriod, { bars: Candle[]; at: number }>();
+  private fetching = new Set<LevelPeriod>();
+  private levelLayers: LevelLayer[] = [];
+
   constructor(private readonly cc: ChartController) {
     this.sessions = new SessionsPrimitive(cc);
     cc.candles.attachPrimitive(this.sessions);
+    this.levels = new LevelsPrimitive(cc);
+    cc.candles.attachPrimitive(this.levels);
     this.build();
     cc.onData((change) => (change === 'all' ? this.recompute(true) : this.recompute(false)));
   }
@@ -92,6 +120,34 @@ export class IndicatorManager {
     let top = 0;
     for (let i = 0; i < index; i++) top += panes[i].getHeight() + 1;
     return top;
+  }
+
+  /**
+   * Where the previous highs and lows come from: the chart's source and symbol. Called after
+   * each load; a new source or symbol drops the bars kept for the old one.
+   */
+  setPeriodSource(source: PeriodSource | null): void {
+    if (source?.key !== this.periodSource?.key) {
+      this.periodBars.clear();
+      this.fetching.clear();
+    }
+    this.periodSource = source;
+    this.updateLevels(this.cc.candlesView());
+  }
+
+  /** The previous highs and lows in effect at a bar (or the last), for the legend. */
+  levelValuesAt(id: string, time?: number): LevelValue[] {
+    const t = time ?? this.times[this.times.length - 1];
+    const out: LevelValue[] = [];
+    if (t === undefined) return out;
+    for (const layer of this.levelLayers) {
+      if (layer.config.id !== id) continue;
+      const s = segmentAt(layer.segments, t);
+      if (!s) continue;
+      const names = PERIOD_NAMES[layer.period];
+      out.push({ name: names.high, color: layer.color, value: s.high }, { name: names.low, color: layer.color, value: s.low });
+    }
+    return out;
   }
 
   /** Number format for an indicator's values: like the prices, or two decimals for RSI. */
@@ -210,11 +266,51 @@ export class IndicatorManager {
    * session is one or two bars, and the boxes say nothing).
    */
   private updateSessions(candles: readonly Candle[]): void {
+    this.updateLevels(candles);
     if (this.cc.intervalSeconds > 3600) return this.sessions.set([]);
     this.sessions.set(
       this.configs
         .filter((c) => (c.kind === 'sessions' || c.kind === 'killzones') && c.sessions)
         .map((config) => ({ config, boxes: sessionBoxes(candles, config.sessions!, config.zone ?? 'America/New_York') })),
+    );
+  }
+
+  /**
+   * The previous highs and lows of the periods turned on, up to the chart's last bar (in a
+   * replay, the last bar shown). Bars of a period not fetched yet, or behind the chart (a new
+   * day has started since), are fetched; the levels are drawn again when they come.
+   */
+  private updateLevels(candles: readonly Candle[]): void {
+    const last = candles[candles.length - 1]?.time;
+    const layers: LevelLayer[] = [];
+    for (const config of this.configs) {
+      if (config.kind !== 'levels') continue;
+      for (const def of config.levels ?? []) {
+        if (!def.on || !periodShownOn(def.period, this.cc.intervalSeconds) || last === undefined) continue;
+        const kept = this.periodBars.get(def.period);
+        if (!kept || (periodBarsBehind(def.period, kept.bars, last) && Date.now() - kept.at >= REFETCH_EVERY_MS)) this.fetchPeriod(def.period);
+        if (kept) layers.push({ config, period: def.period, color: def.color, segments: levelSegments(kept.bars, last) });
+      }
+    }
+    this.levelLayers = layers;
+    this.levels.set(layers);
+  }
+
+  private fetchPeriod(period: LevelPeriod): void {
+    const source = this.periodSource;
+    if (!source || this.fetching.has(period)) return;
+    this.fetching.add(period);
+    const done = (bars: Candle[]) => {
+      if (this.periodSource?.key !== source.key) return; // another symbol since
+      this.fetching.delete(period);
+      this.periodBars.set(period, { bars, at: Date.now() });
+      this.updateLevels(this.cc.candlesView());
+      for (const fn of this.listeners) fn(); // the legend shows the levels
+    };
+    source.fetch(PERIOD_TIMEFRAME[period]).then(
+      (bars) => done([...bars].sort((a, b) => a.time - b.time)),
+      // Not available from this source: no levels, and no asking again until the next load.
+      () => done([]),
     );
   }
 
@@ -225,6 +321,7 @@ export class IndicatorManager {
   setValueLabels(on: boolean): void {
     if (on === this.valueLabels) return;
     this.valueLabels = on;
+    this.levels.setValueLabels(on);
     for (const d of this.drawn) this.style(d.series, d.priceLines, d.config);
   }
 
@@ -281,7 +378,7 @@ export class IndicatorManager {
 
 /** How many lines an indicator draws (sessions draw boxes, no lines). */
 function lineCount(c: IndicatorConfig): number {
-  return c.kind === 'bb' ? 3 : c.kind === 'ma' ? (c.lines ?? []).length : c.kind === 'sessions' || c.kind === 'killzones' ? 0 : 1;
+  return c.kind === 'bb' ? 3 : c.kind === 'ma' ? (c.lines ?? []).length : c.kind === 'sessions' || c.kind === 'killzones' || c.kind === 'levels' ? 0 : 1;
 }
 
 function point(time: number, value: number | null): LineData<Time> | WhitespaceData<Time> {

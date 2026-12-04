@@ -1,7 +1,8 @@
 import type { Source } from './math';
+import { DEFAULT_LEVELS, type LevelDef, type LevelLineStyle } from './levels';
 import { DEFAULT_SESSION_ZONE, DEFAULT_SESSIONS, type SessionDef } from './sessions';
 
-export type IndicatorKind = 'ma' | 'bb' | 'vwap' | 'rsi' | 'sessions' | 'killzones';
+export type IndicatorKind = 'ma' | 'bb' | 'vwap' | 'rsi' | 'sessions' | 'killzones' | 'levels';
 
 /** Where a session's name goes: above its box, inside at its top or bottom, or below it. */
 export type SessionLabelPlace = 'above' | 'top' | 'bottom' | 'below';
@@ -54,6 +55,10 @@ export interface IndicatorConfig {
   namePlace?: SessionLabelPlace;
   nameAlign?: SessionLabelAlign;
   nameSize?: number;
+  /** Previous day/week/month high and low: the periods, their line style, and past periods too. */
+  levels?: LevelDef[];
+  lineStyle?: LevelLineStyle;
+  history?: boolean;
 }
 
 export interface IndicatorInfo {
@@ -110,6 +115,14 @@ export const INDICATORS: Record<IndicatorKind, IndicatorInfo> = {
     lengths: [0],
     fields: [],
   },
+  levels: {
+    name: 'Previous Day/Week/Month High & Low',
+    short: 'PDH/PDL',
+    description: "Yesterday's, last week's and last month's high and low (PDH, PDL, PWH, PWL…), from the source's own daily, weekly and monthly bars.",
+    pane: 'main',
+    lengths: [0],
+    fields: [],
+  },
   rsi: {
     name: 'Relative Strength Index',
     short: 'RSI',
@@ -129,6 +142,7 @@ export const INDICATOR_COLORS: readonly string[] = ['#f5a623', '#4f8cff', '#26c6
 export function indicatorTitle(c: IndicatorConfig): string {
   const info = INDICATORS[c.kind];
   const parts = [c.kind === 'ma' || c.kind === 'sessions' || c.kind === 'killzones' ? info.name : info.short];
+  if (c.kind === 'levels') return levelsTitle(c);
   if (info.fields.includes('length')) parts.push(String(c.length));
   if (info.fields.includes('source')) parts.push(c.source);
   if (info.fields.includes('mult')) parts.push(String(c.mult));
@@ -137,6 +151,13 @@ export function indicatorTitle(c: IndicatorConfig): string {
 
 export function defaultSource(kind: IndicatorKind): IndicatorConfig['source'] {
   return kind === 'vwap' ? 'hlc3' : 'close';
+}
+
+/** "PDH/PDL PWH/PWL": the periods turned on. */
+function levelsTitle(c: IndicatorConfig): string {
+  const names = { day: 'PDH/PDL', week: 'PWH/PWL', month: 'PMH/PML' };
+  const on = (c.levels ?? []).filter((l) => l.on).map((l) => names[l.period]);
+  return on.length ? on.join(' ') : 'Previous High & Low';
 }
 
 /** A new indicator of this kind, with a length and color that the ones already there don't use. */
@@ -151,6 +172,7 @@ export function newIndicator(kind: IndicatorKind, existing: readonly IndicatorCo
   const color = INDICATOR_COLORS.find((c) => !used.has(c)) ?? INDICATOR_COLORS[existing.length % INDICATOR_COLORS.length];
   const config: IndicatorConfig = { id, kind, length, source: defaultSource(kind), mult: 2, color, width: kind === 'bb' ? 1 : 2 };
   if (kind === 'ma') config.lines = DEFAULT_MA_LINES.map((l) => ({ ...l }));
+  if (kind === 'levels') Object.assign(config, { levels: DEFAULT_LEVELS.map((l) => ({ ...l })), lineStyle: 'dashed', history: false, showNames: true, width: 1 });
   if (kind === 'sessions' || kind === 'killzones') {
     const killzones = kind === 'killzones';
     Object.assign(config, {

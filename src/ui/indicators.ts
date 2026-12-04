@@ -1,5 +1,6 @@
 import type { IndicatorManager } from '../indicators/IndicatorManager';
 import { SOURCES, type Source } from '../indicators/math';
+import { PERIOD_NAMES, type LevelDef, type LevelLineStyle } from '../indicators/levels';
 import { convertTime, sessionZones, type SessionDef } from '../indicators/sessions';
 import type { SessionLabelAlign, SessionLabelPlace } from '../indicators/model';
 import { INDICATOR_COLORS, INDICATOR_KINDS, INDICATORS, indicatorTitle, maLineName, type IndicatorConfig, type MaLine } from '../indicators/model';
@@ -150,6 +151,15 @@ export function setupIndicatorsUi(opts: {
       if (!r) continue;
       const v = values.get(config.id) ?? [];
       const spans: HTMLElement[] = [];
+      // Previous highs and lows: each value with its name, in its period's color.
+      if (config.kind === 'levels') {
+        for (const l of manager.levelValuesAt(config.id, time)) {
+          const span = document.createElement('span');
+          span.style.color = l.color;
+          span.textContent = `${l.name} ${manager.format(config, l.value)}`;
+          spans.push(span);
+        }
+      }
       v.forEach((x, k) => {
         const line = config.kind === 'ma' ? config.lines?.[k] : undefined;
         if (config.kind === 'ma' && !line?.on) return;
@@ -271,13 +281,16 @@ export function setupIndicatorsUi(opts: {
       return;
     }
     panel.classList.remove('wide');
-    if (config.kind !== 'ma') {
+    if (config.kind !== 'ma' && config.kind !== 'levels') {
       const color = document.createElement('input');
       color.type = 'color';
       color.value = config.color;
       color.addEventListener('input', () => set({ color: color.value }));
       field('Color', color);
     }
+
+    // The periods first: they are what this one is about.
+    if (config.kind === 'levels') panel.append(levelsEditor(id));
 
     const widths = document.createElement('div');
     widths.className = 'indicator-widths';
@@ -296,6 +309,7 @@ export function setupIndicatorsUi(opts: {
     field('Line width', widths);
 
     if (config.kind === 'ma') panel.append(maLinesEditor(id));
+    if (config.kind === 'levels') panel.append(levelsOptions(id));
 
     panel.classList.remove('hidden');
     placeSettings();
@@ -442,6 +456,95 @@ export function setupIndicatorsUi(opts: {
     };
 
     list().forEach((s, k) => box.append(sessionRow(s, k)));
+    return box;
+  }
+
+  /**
+   * Previous Day/Week/Month High & Low: each period turned on or off, with its color.
+   */
+  function levelsEditor(id: string): HTMLElement {
+    const box = document.createElement('div');
+    box.className = 'levels-editor';
+    const config = () => manager.list.find((c) => c.id === id)!;
+    const set = (patch: Partial<IndicatorConfig>) => manager.update(id, patch);
+    const list = (): LevelDef[] => (config().levels ?? []).map((l) => ({ ...l }));
+    const check = (checked: boolean, onChange: (on: boolean) => void) => {
+      const c = document.createElement('input');
+      c.type = 'checkbox';
+      c.checked = checked;
+      c.addEventListener('change', () => onChange(c.checked));
+      return c;
+    };
+
+    list().forEach((l, k) => {
+      const r = document.createElement('div');
+      r.className = 'level-row' + (l.on ? '' : ' off');
+      r.dataset.period = l.period;
+      const update = (patch: Partial<LevelDef>) => {
+        const next = list();
+        next[k] = { ...next[k], ...patch };
+        set({ levels: next });
+      };
+      const on = check(l.on, (v) => {
+        update({ on: v });
+        r.classList.toggle('off', !v);
+      });
+      const name = document.createElement('span');
+      name.className = 'level-name';
+      const names = PERIOD_NAMES[l.period];
+      name.textContent = `${names.name}`;
+      const short = document.createElement('span');
+      short.className = 'level-short';
+      short.textContent = `${names.high} · ${names.low}`;
+      const color = document.createElement('input');
+      color.type = 'color';
+      color.value = l.color;
+      color.title = 'Color';
+      color.addEventListener('input', () => update({ color: color.value }));
+      r.append(on, name, short, color);
+      box.append(r);
+    });
+
+    return box;
+  }
+
+  /** Previous highs and lows, after the line width: line style, names, past periods. */
+  function levelsOptions(id: string): HTMLElement {
+    const box = document.createElement('div');
+    const config = () => manager.list.find((c) => c.id === id)!;
+    const set = (patch: Partial<IndicatorConfig>) => manager.update(id, patch);
+    const row = (label: string, control: HTMLElement) => {
+      const r = document.createElement('div');
+      r.className = 'indicator-field';
+      const text = document.createElement('span');
+      text.textContent = label;
+      r.append(text, control);
+      box.append(r);
+      return r;
+    };
+    const check = (checked: boolean, onChange: (on: boolean) => void) => {
+      const c = document.createElement('input');
+      c.type = 'checkbox';
+      c.checked = checked;
+      c.addEventListener('change', () => onChange(c.checked));
+      return c;
+    };
+
+    const style = document.createElement('select');
+    for (const [v, label] of [
+      ['solid', 'Solid'],
+      ['dashed', 'Dashed'],
+      ['dotted', 'Dotted'],
+    ] as const)
+      style.append(new Option(label, v));
+    style.value = config().lineStyle ?? 'dashed';
+    style.addEventListener('change', () => set({ lineStyle: style.value as LevelLineStyle }));
+    row('Line style', style);
+    enhanceSelect(style);
+
+    row('Names', check(config().showNames !== false, (v) => set({ showNames: v })));
+    const past = row('Past periods', check(!!config().history, (v) => set({ history: v })));
+    past.title = 'Each earlier day, week or month with the high and low of the one before it';
     return box;
   }
 

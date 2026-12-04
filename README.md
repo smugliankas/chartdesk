@@ -17,7 +17,8 @@ your machine.
 - Older history loads automatically as you scroll left
 - Indicators: Moving Averages (MA and EMA lines in one, each turned on or off in its settings),
   Bollinger Bands, VWAP, RSI (in its own pane), Sessions (Asia, London and New York boxes) and
-  ICT Killzones, in a time zone of your choice, each with its own settings. Values show next
+  ICT Killzones, in a time zone of your choice, and the previous day's, week's and month's high
+  and low (PDH/PDL, PWH/PWL, PMH/PML), each with its own settings. Values show next
   to the chart and follow the crosshair; worked out like TradingView's, so they match side by side
 - Crypto, forex, gold, oil and stocks with no account: Binance, plus Bybit and Binance
   perpetual futures on traditional markets; one symbol search across all sources (picking
@@ -249,7 +250,7 @@ Next, release by release (each one passes the security and license checks first)
 
 - **v0.7**: **tabs**, one symbol each (they come back when the app reopens) · **symbol
   comparison** on the same chart, for SMT divergence (e.g. EURUSD with DXY, optionally
-  inverted) · **previous day/week/month high and low** (PDH/PDL) · **Fibonacci extension**
+  inverted) · ~~previous day/week/month high and low~~ (done) · **Fibonacci extension**
 - **v0.8**: MACD · Stochastic · ATR · Supertrend · Volume Profile · **indicator alerts**
 - **v0.9**: more free data sources (only ones whose terms allow it) · a README showcase · launch
 - Later: Turkish · signed installers
