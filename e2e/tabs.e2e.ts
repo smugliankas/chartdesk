@@ -60,3 +60,32 @@ test('tabs keep their own chart, come back after a reload, and close', async ({ 
   await app.reload();
   await expect(tabs).toHaveCount(1);
 });
+
+test('a tab of a source this app lacks opens on the first source; a CSV tab shows no old chart', async ({ app }) => {
+  // As a desktop backup restored in the browser leaves it: a cTrader tab next to a Binance one.
+  await app.evaluate(() => {
+    localStorage.setItem(
+      'chartdesk:tabs',
+      JSON.stringify({
+        tabs: [
+          { id: 'a', provider: 'binance', symbol: 'ETHUSDT', timeframe: '4h' },
+          { id: 'b', provider: 'ctrader', symbol: 'EURUSD', timeframe: '1h' },
+          { id: 'c', provider: 'csv', symbol: '', timeframe: '1h' },
+        ],
+        active: 'b',
+      }),
+    );
+  });
+  await app.reload();
+  const tabs = app.locator('#tabStrip .tab');
+  const legend = app.locator('#legend');
+  await expect(legend).toContainText('BTCUSDT · 1H');
+  await expect(tabs.nth(1)).toHaveText(/BTCUSDT\s*1H/);
+
+  await tabs.nth(0).click();
+  await expect(legend).toContainText('ETHUSDT · 4H');
+  // The CSV tab, with no file opened: the Ethereum chart doesn't stay on screen.
+  await tabs.nth(2).click();
+  await expect(legend).not.toContainText('ETHUSDT');
+  await expect(app.locator('#status')).toContainText('Open a CSV file');
+});

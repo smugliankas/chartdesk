@@ -26,6 +26,8 @@ const SESSIONS_EVERY_MS = 1000;
 
 /** At most this often, a period's bars are fetched again when they seem to be behind the chart. */
 const REFETCH_EVERY_MS = 30_000;
+/** After a failed fetch (no connection, or bars the source doesn't have), asking again waits this long. */
+const RETRY_FAILED_MS = 5 * 60_000;
 
 /** Where the daily, weekly and monthly bars for the previous highs and lows come from. */
 export interface PeriodSource {
@@ -58,7 +60,7 @@ export class IndicatorManager {
   /** Previous day/week/month highs and lows, from the source's bars of those periods. */
   private readonly levels: LevelsPrimitive;
   private periodSource: PeriodSource | null = null;
-  private periodBars = new Map<LevelPeriod, { bars: Candle[]; at: number }>();
+  private periodBars = new Map<LevelPeriod, { bars: Candle[]; at: number; failed?: boolean }>();
   private fetching = new Set<LevelPeriod>();
   private levelLayers: LevelLayer[] = [];
 
@@ -288,7 +290,8 @@ export class IndicatorManager {
       for (const def of config.levels ?? []) {
         if (!def.on || !periodShownOn(def.period, this.cc.intervalSeconds) || last === undefined) continue;
         const kept = this.periodBars.get(def.period);
-        if (!kept || (periodBarsBehind(def.period, kept.bars, last) && Date.now() - kept.at >= REFETCH_EVERY_MS)) this.fetchPeriod(def.period);
+        const age = kept ? Date.now() - kept.at : 0;
+        if (!kept || (kept.failed ? age >= RETRY_FAILED_MS : periodBarsBehind(def.period, kept.bars, last) && age >= REFETCH_EVERY_MS)) this.fetchPeriod(def.period);
         if (!kept) continue;
         const segments = levelSegments(kept.bars, last);
         // The lines start at the bars that made the high and the low: the running period's,
@@ -305,17 +308,17 @@ export class IndicatorManager {
     const source = this.periodSource;
     if (!source || this.fetching.has(period)) return;
     this.fetching.add(period);
-    const done = (bars: Candle[]) => {
+    const done = (bars: Candle[], failed = false) => {
       if (this.periodSource?.key !== source.key) return; // another symbol since
       this.fetching.delete(period);
-      this.periodBars.set(period, { bars, at: Date.now() });
+      this.periodBars.set(period, { bars, at: Date.now(), failed });
       this.updateLevels(this.cc.candlesView());
       for (const fn of this.listeners) fn(); // the legend shows the levels
     };
     source.fetch(PERIOD_TIMEFRAME[period]).then(
       (bars) => done([...bars].sort((a, b) => a.time - b.time)),
-      // Not available from this source: no levels, and no asking again until the next load.
-      () => done([]),
+      // No connection, or not available from this source: no levels for now, asked again later.
+      () => done([], true),
     );
   }
 

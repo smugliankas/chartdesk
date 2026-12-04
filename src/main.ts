@@ -83,12 +83,7 @@ let symbol = provider.freeSymbolInput ? (settings.symbols[provider.id] ?? provid
 let timeframe: Timeframe = TIMEFRAMES.includes(settings.timeframe) ? settings.timeframe : '1h';
 // The chart tabs; the chart opens on the active one (the first time, on the chart as it was).
 let tabs: TabsState = loadTabs({ provider: provider.id, symbol, timeframe });
-{
-  const tab = activeTab(tabs);
-  provider = getProvider(tab.provider);
-  symbol = tab.symbol;
-  timeframe = tab.timeframe;
-}
+({ provider, symbol, timeframe } = tabChart(activeTab(tabs)));
 let stopLive: (() => void) | null = null;
 let loadSeq = 0;
 let historyLoading = false;
@@ -246,9 +241,13 @@ providerSelect.addEventListener('change', () => {
   else if (!provider.freeSymbolInput) showNoChart();
 });
 
-/** A source with nothing to show yet (a CSV file not opened): no live prices, a hint. */
+/** A source with nothing to show yet (a CSV file not opened): an empty chart, no live prices, a hint. */
 function showNoChart(): void {
   syncTab();
+  ++loadSeq; // a chart still loading is not shown
+  loadedKey = '';
+  cc.setData([], TF_SECONDS[timeframe]);
+  showLegend(undefined);
   stopLive?.();
   stopLive = null;
   liveTimeframe = null;
@@ -750,10 +749,9 @@ function syncTab(): void {
 
 /** Opens a tab's chart. A bar replay ends (it belongs to the chart it was started on). */
 function showTab(tab: ChartTab): void {
-  if (provider.id === tab.provider && symbol === tab.symbol && timeframe === tab.timeframe && loadedKey !== '') return;
-  provider = getProvider(tab.provider);
-  symbol = tab.symbol;
-  timeframe = tab.timeframe;
+  const next = tabChart(tab);
+  if (provider === next.provider && symbol === next.symbol && timeframe === next.timeframe && loadedKey !== '') return;
+  ({ provider, symbol, timeframe } = next);
   settings.provider = provider.id;
   settings.timeframe = timeframe;
   if (provider.freeSymbolInput && symbol) settings.symbols[provider.id] = symbol;
@@ -764,6 +762,16 @@ function showTab(tab: ChartTab): void {
   if (replay.active) replay.exit(); // leaving the replay loads the chart
   else if (symbol) void load();
   else showNoChart();
+}
+
+/**
+ * The chart of a tab. A source this app doesn't have (cTrader, from a desktop app's backup
+ * restored in the browser) becomes the first one, at that source's own symbol.
+ */
+function tabChart(tab: ChartTab): { provider: DataProvider; symbol: string; timeframe: Timeframe } {
+  const p = getProvider(tab.provider);
+  if (p.id === tab.provider) return { provider: p, symbol: tab.symbol, timeframe: tab.timeframe };
+  return { provider: p, symbol: p.freeSymbolInput ? (settings.symbols[p.id] ?? p.defaultSymbol ?? '') : '', timeframe: tab.timeframe };
 }
 
 // --- start ----------------------------------------------------------------------------

@@ -50,7 +50,7 @@ your machine.
 - Undo / redo, select, drag (whole drawing or one handle), delete with `Del`
 - Right-click menu, copy / paste / duplicate, lock drawings, hide all drawings
 - Chart image: download as PNG or copy to paste anywhere
-- Backup and restore of drawings, alerts, watchlist and settings
+- Backup and restore of drawings, alerts, watchlist, indicators, chart tabs and settings (never sign-ins or the Telegram bot token)
 - Nudge with the arrow keys; `Shift` keeps lines horizontal, vertical or at 45°
 - Drawings are saved per symbol and stay in place when you switch timeframes
 - Log scale, auto-fit and "scroll to latest bar" controls; show/hide volume
