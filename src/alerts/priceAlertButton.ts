@@ -40,6 +40,9 @@ export function setupPriceAlertButton(o: PriceAlertButtonOptions): PriceAlertBut
   let hoveringAlertLine = false;
   let lastY: number | null = null;
 
+  /** When the bell's menu last closed: a press on the bell that closed it must not open it again. */
+  let menuClosedAt = -Infinity;
+
   /** While its menu is open, the bell stays where it was clicked. */
   const menuOpen = () => button.classList.contains('open');
 
@@ -111,6 +114,7 @@ export function setupPriceAlertButton(o: PriceAlertButtonOptions): PriceAlertBut
       ],
       () => {
         button.classList.remove('open');
+        menuClosedAt = performance.now();
         hideSoon();
       },
     );
@@ -140,7 +144,8 @@ export function setupPriceAlertButton(o: PriceAlertButtonOptions): PriceAlertBut
       e.preventDefault();
       e.stopImmediatePropagation();
       press = true;
-      openMenu();
+      // The same press already closed the bell's open menu (a second click): leave it closed.
+      if (performance.now() - menuClosedAt > 100) openMenu();
     },
     true,
   );

@@ -180,3 +180,21 @@ test('an alert line shows its price in the middle, and dragging there moves it',
   await app.locator('#alerts').click();
   await expect(row).not.toHaveText(before ?? '');
 });
+
+test("a tool group's menu closes when its arrow is clicked again", async ({ app }) => {
+  const more = app.locator('.tool-more').first();
+  const menu = app.locator('.context-menu');
+  await more.click();
+  await expect(menu).toBeVisible();
+  await expect(more).toHaveClass(/open/);
+  await more.click();
+  await expect(menu).toHaveCount(0);
+  await expect(more).not.toHaveClass(/open/);
+  await more.click();
+  await expect(menu).toBeVisible();
+  // Another button's menu still opens with one click while this one is open.
+  await app.locator('#snapshot').click();
+  await expect(menu).toContainText('Download image');
+  await app.locator('#snapshot').click();
+  await expect(menu).toHaveCount(0);
+});

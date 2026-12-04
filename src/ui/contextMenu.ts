@@ -22,6 +22,20 @@ export type MenuEntry = MenuItem | MenuHeading | null;
 let menu: HTMLDivElement | null = null;
 let backdrop: HTMLDivElement | null = null;
 let onClose: (() => void) | null = null;
+/** The button the open menu came from, if it said (MenuOptions.opener). */
+let opener: Element | null = null;
+/** The last press that closed a menu (outside it): the menu's button, where, and when. */
+let closedByPress: { opener: Element | null; target: EventTarget | null; at: number } | null = null;
+
+/**
+ * Whether a press on `el` just closed a menu. A button that opens a menu checks this on its
+ * click: the press on it already closed its menu, and the click must not open it again.
+ */
+export function menuJustClosedBy(el: Element): boolean {
+  const press = closedByPress;
+  closedByPress = null; // one click answers for one press
+  return !!press && press.opener === el && performance.now() - press.at < 600 && el.contains(press.target as Node);
+}
 
 function close(keepBackdrop = false): void {
   menu?.remove();
@@ -43,7 +57,10 @@ function listen(): void {
   document.addEventListener(
     'pointerdown',
     (e) => {
-      if (menu && e.target !== backdrop && !menu.contains(e.target as Node)) close();
+      if (menu && e.target !== backdrop && !menu.contains(e.target as Node)) {
+        closedByPress = { opener, target: e.target, at: performance.now() };
+        close();
+      }
     },
     true,
   );
@@ -71,6 +88,8 @@ interface MenuOptions {
    * mouse is clicked.
    */
   layered?: boolean;
+  /** The button that opened the menu: a press on it closes the menu (see menuJustClosedBy). */
+  opener?: Element;
 }
 
 /** Opens a right-click menu at the given screen position. */
@@ -78,6 +97,7 @@ export function showContextMenu(clientX: number, clientY: number, entries: MenuE
   listen();
   close();
   onClose = closed ?? null;
+  opener = options.opener ?? null;
   if (options.layered) {
     // A see-through layer over the page takes the click; cancelling its mousedown keeps the
     // focus where it is (the search box stays focused, so its window stays open).

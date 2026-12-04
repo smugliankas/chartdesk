@@ -2,7 +2,7 @@ import { saveSettings, settings } from '../app/settings';
 import type { DrawingManager } from '../drawings/DrawingManager';
 import type { ToolId } from '../drawings/model';
 import { confirmDialog } from './confirmDialog';
-import { showContextMenu } from './contextMenu';
+import { menuJustClosedBy, showContextMenu } from './contextMenu';
 import { ALT, HOLD, ICONS, MOD, TOOL_GROUPS, toolDef, toolTitle } from './tools';
 
 /** One toolbar button per group of tools; it shows the group's last-used tool. */
@@ -91,14 +91,13 @@ export function setupSidebar(sidebar: HTMLElement, drawings: DrawingManager, sym
             return { label: def.title, icon: ICONS[id], shortcut: keys || undefined, checked: id === drawings.currentTool, action: () => pickTool(id) };
           }),
           () => more.classList.remove('open'),
+          { opener: more },
         );
       };
-      // A second click on the strip closes the menu instead of opening it again.
-      let wasOpen = false;
-      more.addEventListener('mousedown', () => (wasOpen = more.classList.contains('open')));
+      // A second click on the strip closes the menu (its press already did) instead of opening it again.
       more.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (!wasOpen) openMenu();
+        if (!menuJustClosedBy(more)) openMenu();
       });
       wrap.addEventListener('contextmenu', (e) => {
         e.preventDefault();

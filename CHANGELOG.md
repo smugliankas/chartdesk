@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A second click on a menu's button now closes the menu instead of opening it again: the
+  arrows of the drawing tool groups (which now turn to point back while their menu is open),
+  the chart image button and the alert bell.
+- Selected icon buttons (the right panel's views, replay) have the same soft blue look as the
+  selected timeframe; they were only outlined.
+- Text in the timeframe buttons and the other small pills sits in the middle: it was a pixel
+  high.
 - Clicking the timeframe that is already on the chart (or the symbol in the watchlist or
   search) no longer loads it all again. After a failed load, clicking it tries again.
 - Desktop app: **alerts keep working with the window closed.** With alerts waiting, closing

@@ -178,6 +178,13 @@ button.icon svg {
   height: 17px;
 }
 
+/* Icon buttons that are on (the right panel's views, replay…) look like every other selected
+   toggle: the soft blue gradient (button.icon above would make them see-through). */
+button.icon.active,
+button.icon.active:hover:not(:disabled) {
+  background: var(--active-bg), var(--bg);
+}
+
 /* --- top bar --------------------------------------------------------------- */
 
 .toolbar {
@@ -1332,9 +1339,20 @@ body.light #tooltip {
   flex: none;
 }
 
+/*
+ * Text pills are 25px tall with 1px more padding at the top: Roboto's line box leaves room for
+ * descenders, so text with none (1m, 4H, auto) sat a pixel high, and with an even height the
+ * text could only snap a pixel above or below the middle. Measured on 1x and 2x screens.
+ */
+.segmented button,
+#chartControls button:not(.icon) {
+  height: 25px;
+  padding-top: 1px;
+}
+
 #timeframes button {
-  height: 24px;
-  padding: 0 9px;
+  height: 25px;
+  padding: 1px 9px 0;
   border-color: transparent;
   background: transparent;
   border-radius: var(--r-pill);
@@ -2330,7 +2348,7 @@ body.light .wl-section:hover {
 .tool-more svg {
   width: 5px;
   height: 9px;
-  transition: transform var(--t-fast) var(--ease-out);
+  transition: transform var(--t-med) var(--ease-out);
 }
 
 .tool-group:hover .tool-more,
@@ -2349,9 +2367,14 @@ body.light .wl-section:hover {
   color: var(--text);
 }
 
-.tool-more:hover:not(:disabled) svg,
-.tool-more.open svg {
+.tool-more:hover:not(:disabled) svg {
   transform: translateX(1px);
+}
+
+/* While its menu is open, the arrow turns to point back: a click closes it. */
+.tool-more.open svg,
+.tool-more.open:hover:not(:disabled) svg {
+  transform: rotate(180deg);
 }
 
 /* --- bar replay ---------------------------------------------------------------------- */
@@ -3166,7 +3189,7 @@ body.light .quick-search {
 
 @media (max-width: 1100px) {
   #timeframes button {
-    padding: 0 7px;
+    padding: 1px 7px 0;
   }
 }
 
