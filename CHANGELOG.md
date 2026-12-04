@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: cTrader showed no data in the desktop app since v0.7.0. The new security policy didn't
+  allow its connection, which uses its own port (5036); a test now checks every data source's
+  address against the policy.
 - Updated Tauri to 2.13 (the desktop app's framework) and Vite to 8.4; the desktop app now needs
   Rust 1.92 or later to build from source.
 
