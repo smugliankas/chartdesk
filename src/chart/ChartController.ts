@@ -204,6 +204,11 @@ export class ChartController {
     return this.interval;
   }
 
+  /** The bars' times, in order: for reading only, right away. */
+  barTimes(): readonly number[] {
+    return this.times;
+  }
+
   /** A copy of all bars on the chart. */
   allCandles(): Candle[] {
     return this.data.slice();

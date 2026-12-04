@@ -52,6 +52,8 @@ export interface DrawingSource {
   readonly measure: { p1: Point; p2: Point } | null;
   /** The chart's timeframe; drawings limited to other timeframes are not shown. */
   readonly timeframe: Timeframe | null;
+  /** Drawings hidden while a bar replay is on. */
+  readonly replayHidden: ReadonlySet<string> | null;
 }
 
 const LABEL_FONT = `11px ${APP_FONT}`;
@@ -122,22 +124,23 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
     drawings: readonly Drawing[];
     hidden: boolean;
     timeframe: Timeframe | null;
+    replayHidden: ReadonlySet<string> | null;
     lines: { d: Drawing; price: number }[];
   } | null = null;
 
   /** Drawings with a price label (horizontal lines and rays, cross lines). Worked out again only when the drawings change. */
   private levelLines(): { d: Drawing; price: number }[] {
-    const { drawings, hidden, timeframe } = this.source;
+    const { drawings, hidden, timeframe, replayHidden } = this.source;
     const c = this.levelCache;
-    if (c && c.drawings === drawings && c.hidden === hidden && c.timeframe === timeframe) return c.lines;
+    if (c && c.drawings === drawings && c.hidden === hidden && c.timeframe === timeframe && c.replayHidden === replayHidden) return c.lines;
     const lines = hidden
       ? []
       : drawings
-          .filter((d) => !d.hidden && shownOn(d, timeframe))
+          .filter((d) => !d.hidden && shownOn(d, timeframe) && !replayHidden?.has(d.id))
           .flatMap((d): { d: Drawing; price: number }[] =>
             d.type === 'hline' ? [{ d, price: d.price }] : d.type === 'hray' || d.type === 'cross' ? [{ d, price: d.p.price }] : [],
           );
-    this.levelCache = { drawings, hidden, timeframe, lines };
+    this.levelCache = { drawings, hidden, timeframe, replayHidden, lines };
     return lines;
   }
 
@@ -229,12 +232,12 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
 
   private draw(target: RenderTarget): void {
     target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
-      const { drawings, preview, selectedIds, editingId, measure, hidden, timeframe, selectBox } = this.source;
+      const { drawings, preview, selectedIds, editingId, measure, hidden, timeframe, selectBox, replayHidden } = this.source;
       const size = { w: mediaSize.width, h: mediaSize.height };
       const w = this.viewWindow();
       if (!hidden) {
         for (const d of drawings) {
-          if (d.id === editingId || d.hidden || !shownOn(d, timeframe)) continue;
+          if (d.id === editingId || d.hidden || !shownOn(d, timeframe) || replayHidden?.has(d.id)) continue;
           const selected = selectedIds.includes(d.id);
           if (!selected && w && !this.inView(d, w)) continue;
           this.drawOne(ctx, size, d, selected);

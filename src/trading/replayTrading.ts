@@ -1,7 +1,8 @@
-import { createSeriesMarkers, LineStyle, type IPriceLine, type ISeriesMarkersPluginApi, type SeriesMarker, type Time } from 'lightweight-charts';
+import { LineStyle, type IPriceLine } from 'lightweight-charts';
 import type { ChartController } from '../chart/ChartController';
 import { PaperAccount, rMultiple, type NewOrder, type Trade } from './engine';
 import { loadTrading, saveTrading, type TradingSession } from './sessions';
+import { TradeMarks } from './TradeMarks';
 
 interface Host {
   cc: ChartController;
@@ -36,11 +37,12 @@ export class ReplayTrading {
   private account: PaperAccount | null = null;
   private session: (TradingSession & { live?: boolean; lastPrice?: number }) | null = null;
   private lines: IPriceLine[] = [];
-  private readonly markers: ISeriesMarkersPluginApi<Time>;
+  private readonly marks: TradeMarks;
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly host: Host) {
-    this.markers = createSeriesMarkers(host.cc.candles, []);
+    this.marks = new TradeMarks(host.cc, () => this.trades);
+    host.cc.candles.attachPrimitive(this.marks);
     this.finishLeftOver();
     // Leaving the page ends the session properly (positions closed at the last price).
     window.addEventListener('pagehide', () => this.end());
@@ -226,48 +228,7 @@ export class ReplayTrading {
       }
     }
 
-    // Fills and exits, on the bar they happened in (at this timeframe) and at their price.
-    const times = cc.allCandles().map((c) => c.time);
-    const barOf = (time: number): number | null => {
-      let lo = 0;
-      let hi = times.length - 1;
-      if (hi < 0 || time < times[0]) return null;
-      while (lo < hi) {
-        const mid = (lo + hi + 1) >> 1;
-        if (times[mid] <= time) lo = mid;
-        else hi = mid - 1;
-      }
-      return times[lo];
-    };
-    const marks: SeriesMarker<Time>[] = [];
-    for (const t of trades) {
-      const long = t.side === 'buy';
-      if (t.entryTime !== undefined && t.entryPrice !== undefined) {
-        const at = barOf(t.entryTime);
-        if (at !== null)
-          marks.push({
-            time: at as Time,
-            position: long ? 'atPriceBottom' : 'atPriceTop',
-            price: t.entryPrice,
-            shape: long ? 'arrowUp' : 'arrowDown',
-            color: long ? up : down,
-          });
-      }
-      if (t.status === 'closed' && t.exitTime !== undefined && t.exitPrice !== undefined) {
-        const at = barOf(t.exitTime);
-        const r = rMultiple(t);
-        if (at !== null)
-          marks.push({
-            time: at as Time,
-            position: 'atPriceMiddle',
-            price: t.exitPrice,
-            shape: 'circle',
-            color: r >= 0 ? up : down,
-            text: formatR(r),
-          });
-      }
-    }
-    marks.sort((a, b) => (a.time as number) - (b.time as number));
-    this.markers.setMarkers(marks);
+    // Fills and exits, with the result of each closed trade (TradeMarks).
+    this.marks.requestUpdate();
   }
 }

@@ -131,6 +131,8 @@ replayButton.addEventListener('click', () => {
 
 function syncReplay(): void {
   replayButton.classList.toggle('active', replay.active || replay.isSelecting);
+  // The drawings already there could give away what happens next: hidden while replaying.
+  drawings.setReplay(replay.active);
   syncCountdown();
   if (!crosshairActive) showLegend(cc.lastCandle);
   if (replay.active) status.ready();

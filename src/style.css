@@ -3433,6 +3433,25 @@ dialog.licenses-dialog {
   display: none;
 }
 
+/* Folded: just "Order" and the chevron, small and out of the way. */
+#orderTicket.folded {
+  width: auto;
+  padding: 4px 4px 4px 10px;
+  cursor: pointer;
+}
+
+#orderTicket.folded .drag-grip {
+  top: 5px;
+}
+
+#orderTicket.folded .ot-head {
+  gap: 6px;
+}
+
+#orderTicket.folded .ot-title {
+  font-size: var(--text-base);
+}
+
 #orderTicket:not(.at-price) .ot-price {
   display: none;
 }

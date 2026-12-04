@@ -8,8 +8,14 @@
   You enter the dollars to risk; the size follows from the stop, so every result is in
   dollars and in R. Several positions can be open at once. A long or short position drawing
   becomes an order from its right-click menu (entry, stop and target from the drawing).
-  - The chart shows each order and position as lines (entry, stop, target) and the fills and
-    exits as marks with their R. Stops and targets can be moved in the Trades view.
+  - The ticket starts folded, as a small "Order" button; open it when you want it (it stays
+    the way you left it).
+  - The chart shows each order and position as lines (entry, stop, target). Each trade gets a
+    triangle where it got in and, once closed, a dashed line to where it got out with its
+    result on a green or red label (R and dollars). Stops and targets can be moved in the
+    Trades view.
+  - The drawings made before the replay are hidden while it runs (they could give away what
+    happens next) and come back when it ends; drawings made during the replay show.
   - Inside a bar, price is taken to reach the low first on a rising bar and the high first on
     a falling one; a gap fills at the open (better for a limit, worse for a stop).
   - The new Trades view (right panel) shows the session's result, win rate, average R, profit

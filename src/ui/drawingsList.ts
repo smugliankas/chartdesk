@@ -68,10 +68,20 @@ export function createDrawingsList({ drawings, formatPrice, symbol }: Options): 
 
   function render(): void {
     if (!visible) return;
-    const list = [...drawings.drawings].reverse(); // front first
+    // In a replay, the drawings from before it are hidden (they could give away what comes next).
+    const all = [...drawings.drawings].reverse(); // front first
+    const list = all.filter((d) => !drawings.hiddenForReplay(d));
+    const away = all.length - list.length;
     countEl.textContent = list.length ? `${symbol()} · ${list.length}` : symbol();
     rowsEl.replaceChildren();
+    if (away > 0) {
+      const note = document.createElement('p');
+      note.className = 'muted wl-empty';
+      note.textContent = `${away} drawing${away === 1 ? '' : 's'} from before the replay ${away === 1 ? 'is' : 'are'} hidden until it ends.`;
+      rowsEl.append(note);
+    }
     if (list.length === 0) {
+      if (away > 0) return;
       const empty = document.createElement('p');
       empty.className = 'muted wl-empty';
       empty.textContent = 'No drawings on this symbol yet.';

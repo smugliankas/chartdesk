@@ -90,6 +90,12 @@ export class DrawingManager implements DrawingSource {
   hidden = false;
   /** The chart's timeframe, for drawings shown only on some timeframes. */
   timeframe: Timeframe | null = null;
+  /**
+   * During a bar replay, the drawings that were there before it (they could give away what
+   * happens next): hidden until the replay ends. Drawings made during the replay show.
+   * Null outside replay.
+   */
+  replayHidden: ReadonlySet<string> | null = null;
 
   private tool: ToolId = 'cursor';
   private pending: Point | null = null;
@@ -209,7 +215,7 @@ export class DrawingManager implements DrawingSource {
   private pruneSelection(): void {
     this.sel = this.sel.filter((id) => {
       const d = this.drawings.find((x) => x.id === id);
-      return d && !d.hidden && shownOn(d, this.timeframe);
+      return d && this.shows(d);
     });
   }
 
@@ -367,6 +373,7 @@ export class DrawingManager implements DrawingSource {
       this.closeTextEditor(false);
       this.storageKey = key;
       this.drawings = loadDrawings(key);
+      if (this.replayHidden) this.replayHidden = new Set([...this.replayHidden, ...this.drawings.map((d) => d.id)]);
       this.selectedId = null;
       this.pending = null;
       this.channelBase = null;
@@ -481,7 +488,26 @@ export class DrawingManager implements DrawingSource {
 
   /** Whether a drawing shows on the chart right now (not hidden, and on this timeframe). */
   isShown(d: Drawing): boolean {
-    return !this.hidden && !d.hidden && shownOn(d, this.timeframe);
+    return !this.hidden && this.shows(d);
+  }
+
+  /** Whether a drawing shows, apart from "hide all": not hidden itself, on this timeframe, not hidden for a replay. */
+  private shows(d: Drawing): boolean {
+    return !d.hidden && shownOn(d, this.timeframe) && !this.replayHidden?.has(d.id);
+  }
+
+  /** Whether a drawing is hidden because a replay is on (it was there before the replay). */
+  hiddenForReplay(d: Drawing): boolean {
+    return !!this.replayHidden?.has(d.id);
+  }
+
+  /** A bar replay starts (the drawings there now are hidden) or ends (they show again). */
+  setReplay(on: boolean): void {
+    if (on === !!this.replayHidden) return;
+    this.closeTextEditor(true);
+    this.replayHidden = on ? new Set(this.drawings.map((d) => d.id)) : null;
+    this.pruneSelection();
+    this.changed();
   }
 
   /** Hides or shows one drawing. A hidden drawing can't be selected on the chart. */
@@ -500,7 +526,7 @@ export class DrawingManager implements DrawingSource {
   /** Selects a drawing by id (null to clear the selection). */
   select(id: string | null): void {
     const d = id ? this.drawings.find((x) => x.id === id) : null;
-    if (d && (d.hidden || !shownOn(d, this.timeframe))) return;
+    if (d && !this.shows(d)) return;
     if (d && this.tool !== 'cursor') this.setTool('cursor');
     this.selectedId = d ? d.id : null;
     this.changed();
@@ -886,7 +912,7 @@ export class DrawingManager implements DrawingSource {
     if (this.hidden) return null;
     // Selected drawings first, so their handles win over drawings underneath.
     const w = this.primitive.viewWindow();
-    const order = this.drawings.filter((d) => !d.hidden && shownOn(d, this.timeframe) && (this.sel.includes(d.id) || !w || this.primitive.inView(d, w))).reverse().sort((a, b) => Number(this.sel.includes(b.id)) - Number(this.sel.includes(a.id)));
+    const order = this.drawings.filter((d) => this.shows(d) && (this.sel.includes(d.id) || !w || this.primitive.inView(d, w))).reverse().sort((a, b) => Number(this.sel.includes(b.id)) - Number(this.sel.includes(a.id)));
     for (const d of order) {
       for (const h of d.locked ? [] : handlesOf(d)) {
         const p = this.xy(h.point);

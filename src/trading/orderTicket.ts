@@ -57,10 +57,19 @@ export function createOrderTicket(wrap: HTMLElement, chartEl: HTMLElement, cc: C
   const foldButton = el.querySelector<HTMLButtonElement>('.ot-fold')!;
   const kindButtons = [...el.querySelectorAll<HTMLButtonElement>('.ot-kind button')];
   for (const b of el.querySelectorAll<HTMLButtonElement>('.ot-pick')) b.innerHTML = ICONS.cross;
+  foldButton.innerHTML = ICONS.more;
   riskInput.value = String(trading.risk);
 
   let atPrice = false;
-  let folded = false;
+  // Folded until the person opens it (and then as they last left it).
+  const OPEN_KEY = 'chartdesk:orderTicketOpen';
+  let folded = true;
+  try {
+    folded = localStorage.getItem(OPEN_KEY) !== '1';
+  } catch {
+    /* unavailable */
+  }
+  el.classList.toggle('folded', folded);
   let error = '';
 
   const setKind = (price: boolean): void => {
@@ -73,10 +82,24 @@ export function createOrderTicket(wrap: HTMLElement, chartEl: HTMLElement, cc: C
   };
   for (const b of kindButtons) b.addEventListener('click', () => setKind(b.dataset.kind === 'price'));
 
-  foldButton.addEventListener('click', () => {
-    folded = !folded;
+  const setFolded = (f: boolean): void => {
+    folded = f;
     el.classList.toggle('folded', folded);
+    try {
+      localStorage.setItem(OPEN_KEY, folded ? '0' : '1');
+    } catch {
+      /* unavailable */
+    }
+    if (folded) stopPicking();
     sync();
+  };
+  foldButton.addEventListener('click', (e) => {
+    e.stopPropagation(); // not the ticket's own "click to open" below
+    setFolded(!folded);
+  });
+  // The folded ticket opens with a click anywhere on it (but the grip still moves it).
+  el.addEventListener('click', (e) => {
+    if (folded && !(e.target as HTMLElement).closest('.drag-grip, .ot-fold')) setFolded(false);
   });
 
   const order = (side: Side): NewOrder => ({
@@ -89,8 +112,8 @@ export function createOrderTicket(wrap: HTMLElement, chartEl: HTMLElement, cc: C
 
   /** The ticket's line under the fields: what the order would be, or what is missing. */
   function sync(): void {
-    foldButton.innerHTML = ICONS.more;
     foldButton.dataset.tip = folded ? 'Open the order ticket' : 'Fold';
+    el.title = folded ? 'Open the order ticket' : '';
     const market = trading.price;
     if (error) {
       note.textContent = error;

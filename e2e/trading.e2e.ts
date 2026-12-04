@@ -7,7 +7,11 @@ test('trades in a replay: an order, its stop, and the session kept afterwards', 
   await app.locator('#replay').click();
   await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * 0.5);
   const ticket = app.locator('#orderTicket');
-  await expect(ticket).toBeVisible();
+  // Folded at first: a click opens it.
+  await expect(ticket).toHaveClass(/folded/);
+  await expect(ticket.locator('.ot-buy')).toBeHidden();
+  await ticket.click();
+  await expect(ticket.locator('.ot-buy')).toBeVisible();
 
   // The market price: the last close (with the mouse off the chart, the legend shows it).
   await app.mouse.move(area.x + area.width / 2, area.y + area.height + 200);
@@ -37,6 +41,11 @@ test('trades in a replay: an order, its stop, and the session kept afterwards', 
   const closed = panel.locator('.tp-row:not(.live)');
   await expect(closed).toHaveCount(1);
   await expect(closed).toContainText(/−1R · −\$250|\+3R · \+\$750/);
+  // Its result is also on the chart (drawn on the canvas, so not checked here).
+
+  // The ticket folds away again.
+  await ticket.locator('.ot-fold').click();
+  await expect(ticket).toHaveClass(/folded/);
 
   // Leaving the replay keeps the session.
   await app.locator('#replayBar .rp-exit').click();

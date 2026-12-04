@@ -93,6 +93,27 @@ test('adds RSI in a pane of its own and removes it', async ({ app }) => {
   await expect(app.locator('.indicator-row')).toHaveCount(0);
 });
 
+test('bar replay hides the drawings made before it, and shows them again after', async ({ app }) => {
+  const area = await plotArea(app);
+  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.keyboard.press('Alt+H');
+  await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * 0.4);
+  await showDrawingsList(app);
+  await expect(app.locator('#drawingsList .dl-name')).toHaveCount(1);
+
+  await app.locator('#replay').click();
+  await app.mouse.click(area.x + area.width * 0.6, area.y + area.height * 0.5);
+  await expect(app.locator('#drawingsList .dl-name')).toHaveCount(0);
+  await expect(app.locator('#drawingsList')).toContainText('1 drawing from before the replay is hidden until it ends.');
+  // One made during the replay shows.
+  await app.keyboard.press('Alt+H');
+  await app.mouse.click(area.x + area.width * 0.3, area.y + area.height * 0.6);
+  await expect(app.locator('#drawingsList .dl-name')).toHaveCount(1);
+
+  await app.locator('#replayBar .rp-exit').click();
+  await expect(app.locator('#drawingsList .dl-name')).toHaveCount(2);
+});
+
 test('bar replay starts at a picked bar and steps forward', async ({ app }) => {
   const area = await plotArea(app);
   await app.locator('#replay').click();
