@@ -8,10 +8,12 @@ export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', '
 
 export const pad2 = (n: number) => String(n).padStart(2, '0');
 
-/** "25 Nov 2026  14:05" from UNIX seconds. */
+export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** "Wed 25 Nov 2026  14:05" from UNIX seconds: the weekday too, as traders go by it. */
 export function formatDateTime(seconds: number): string {
   const d = new Date(seconds * 1000);
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}  ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}  ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
 
 /** "14:05" from UNIX seconds. */

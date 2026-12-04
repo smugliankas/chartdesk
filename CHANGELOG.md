@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Dates show the weekday: "Wed 2 Dec 2026  04:00" under the crosshair, in bar replay and in
+  the Trades view.
 - **Chart tabs**, like TradingView's: a row of tabs above the top bar, each with its own
   symbol, source and timeframe. Picking a tab opens its chart (with that symbol's drawings);
   changing the symbol or timeframe changes the tab you are on. "+" opens a new tab with the
