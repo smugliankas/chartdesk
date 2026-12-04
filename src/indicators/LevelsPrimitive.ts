@@ -118,39 +118,34 @@ export class LevelsPrimitive implements ISeriesPrimitive<Time> {
         ctx.fillStyle = color;
         ctx.lineWidth = config.width;
         ctx.setLineDash(DASH[config.lineStyle ?? 'dashed']);
-        ctx.beginPath();
-        // Past periods (only when asked for): from each period's start to the next one's.
-        for (const s of config.history ? segments.slice(0, -1) : []) {
-          const a = this.cc.timeToX(s.from);
-          const b = s.to === undefined ? null : this.cc.timeToX(s.to);
-          if (a === null || b === null || b < 0 || a > mediaSize.width) continue;
-          for (const price of [s.high, s.low]) {
-            const y = yOf(price, config.width);
-            if (y === null) continue;
-            ctx.moveTo(Math.max(a, 0), y);
-            ctx.lineTo(Math.min(b, mediaSize.width), y);
-          }
-        }
-        // The running period: each line from the bar that made it to a little after the last bar.
-        const s = segments[segments.length - 1];
-        const dots: [number, number][] = [];
-        if (s && end !== null) {
+        // Each line from the bar that made the level to the end of the period it is the previous
+        // high or low of: the running period's a little after the last bar. Past periods (only
+        // when asked for) fainter.
+        const shown = config.history ? segments : segments.slice(-1);
+        shown.forEach((s, k) => {
+          const running = k === shown.length - 1 && s.to === undefined;
+          const b = running ? end : this.cc.timeToX(s.to!);
+          if (b === null || b < 0) return;
+          ctx.globalAlpha = running ? 1 : 0.45;
+          const dots: [number, number][] = [];
+          ctx.beginPath();
           for (const [price, at] of [[s.high, s.highAt], [s.low, s.lowAt]] as const) {
             const a = this.cc.timeToX(at ?? s.from);
             const y = yOf(price, config.width);
-            if (a === null || y === null || end < 0 || a > mediaSize.width) continue;
+            if (a === null || y === null || a > mediaSize.width) continue;
             ctx.moveTo(Math.max(a, 0), y);
-            ctx.lineTo(Math.min(end, mediaSize.width), y);
+            ctx.lineTo(Math.min(b, mediaSize.width), y);
             if (at !== undefined && a >= 0) dots.push([a, y]);
           }
-        }
-        ctx.stroke();
-        // A dot on the bar that made the level.
-        for (const [x, y] of dots) {
-          ctx.beginPath();
-          ctx.arc(x, y, 2.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
+          ctx.stroke();
+          // A dot on the bar that made the level.
+          for (const [x, y] of dots) {
+            ctx.beginPath();
+            ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+        ctx.globalAlpha = 1;
       }
       ctx.setLineDash([]);
 

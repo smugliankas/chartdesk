@@ -291,9 +291,9 @@ export class IndicatorManager {
         if (!kept || (periodBarsBehind(def.period, kept.bars, last) && Date.now() - kept.at >= REFETCH_EVERY_MS)) this.fetchPeriod(def.period);
         if (!kept) continue;
         const segments = levelSegments(kept.bars, last);
-        // The running period's lines start at the bars that made the high and the low.
-        const running = segments[segments.length - 1];
-        if (running) Object.assign(running, extremeBars(candles, running.prev, running.from));
+        // The lines start at the bars that made the high and the low: the running period's,
+        // and with "Past periods" the earlier ones' too.
+        for (const s of config.history ? segments : segments.slice(-1)) Object.assign(s, extremeBars(candles, s.prev, s.from));
         layers.push({ config, period: def.period, color: def.color, segments });
       }
     }

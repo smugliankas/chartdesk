@@ -24,8 +24,8 @@
   The levels come from the source's own daily, weekly and monthly bars, so they are right on a
   1-minute chart too and follow the broker's day (cTrader's often starts at 21:00 UTC). The day
   and week are on to start, the month can be turned on; each has its color, and the lines their
-  width and style. "Past periods" shows each earlier day or week with the levels of the one
-  before it. The legend shows the levels at the bar under the mouse. A period's levels hide on
+  width and style. "Past periods" shows the earlier days and weeks the same way, fainter: each
+  line from its bar to the end of the day or week it was the previous high or low of. The legend shows the levels at the bar under the mouse. A period's levels hide on
   its own timeframe and longer ones (no PDH on the daily chart). In a bar replay the levels are
   those of the replay's day, never later ones. When a new day starts, the levels move on.
 - Bar replay: the stop loss and take profit lines of a trade, and the price line of a pending
