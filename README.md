@@ -23,6 +23,8 @@ your machine.
 - Crypto, forex, gold, oil and stocks with no account: Binance, plus Bybit and Binance
   perpetual futures on traditional markets; one symbol search across all sources (picking
   a result switches the source), plain names, live updates
+- Chart tabs, like TradingView's: one symbol and timeframe each, in any order, back when you
+  reopen the app
 - Watchlist with live prices and 24h change, mixing symbols from several sources; click a
   symbol to open it
 - Price alerts with sound, desktop notification and on-screen message; set from the bell menu,
@@ -248,9 +250,8 @@ Done:
 
 Next, release by release (each one passes the security and license checks first):
 
-- **v0.7**: **tabs**, one symbol each (they come back when the app reopens) · **symbol
-  comparison** on the same chart, for SMT divergence (e.g. EURUSD with DXY, optionally
-  inverted) · ~~previous day/week/month high and low~~ · ~~Fibonacci extension~~ (done)
+- **v0.7** (done, to be released): chart tabs · previous day/week/month high and low ·
+  Fibonacci extension · dragging a replay trade's stop and target on the chart
 - **v0.8**: MACD · Stochastic · ATR · Supertrend · Volume Profile · **indicator alerts**
 - **v0.9**: more free data sources (only ones whose terms allow it) · a README showcase · launch
 - Later: Turkish · signed installers

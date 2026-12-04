@@ -348,6 +348,163 @@ button.icon.active:hover:not(:disabled) {
 
 /* --- layout -------------------------------------------------------------------- */
 
+/* --- chart tabs ------------------------------------------------------------------- */
+
+/* A row above the top bar, like TradingView's: the active tab has the top bar's color and a
+   short blue bar, the others are quiet. */
+#tabStrip {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 34px;
+  padding: 0 8px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.tab-list {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+  height: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tab-list::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  /* Narrower as tabs are added, down to where the symbol still reads; then the row scrolls. */
+  flex: 0 1 auto;
+  min-width: 136px;
+  max-width: 190px;
+  height: 28px;
+  padding: 0 6px 0 14px;
+  border-radius: var(--r-sm) var(--r-sm) 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.tab:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.tab.active {
+  background: var(--panel);
+  color: var(--text);
+}
+
+.tab.active::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 50%;
+  width: 3px;
+  height: 14px;
+  margin-top: -7px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.tab-symbol {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+
+.tab-symbol {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.tab-tf {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+/* Light theme: a gray row, so the white active tab stands out from it. */
+body.light #tabStrip {
+  background: var(--hover);
+}
+
+body.light .tab:hover:not(.active) {
+  background: var(--border);
+}
+
+.tab-close,
+.tab-add {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--muted);
+}
+
+.tab-close svg {
+  width: 13px;
+  height: 13px;
+}
+
+.tab-add {
+  align-self: center;
+  width: 26px;
+  height: 26px;
+  margin-left: 2px;
+}
+
+.tab-add svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* × shows on the active tab and on the one pointed at, keeping its place on the others. */
+.tab:not(.active):not(:hover) .tab-close {
+  visibility: hidden;
+}
+
+.tab-close:hover,
+.tab-add:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.tab.active .tab-close:hover {
+  background: var(--border);
+}
+
+#tabStrip.dragging .tab {
+  cursor: grabbing;
+}
+
+.tab.moving {
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+  z-index: 1;
+}
+
 #body {
   flex: 1;
   min-height: 0;

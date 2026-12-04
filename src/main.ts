@@ -14,6 +14,7 @@ import { setupPriceAlertButton } from './alerts/priceAlertButton';
 import { $, isTyping } from './app/dom';
 import { saveSettings, settings } from './app/settings';
 import { createStatusLine } from './app/status';
+import { activeTab, addTab, closeTab, loadTabs, moveTab, saveTabs, updateActive, type ChartTab, type TabsState } from './app/tabs';
 import { chooseAndRestoreBackup, downloadBackup } from './backup';
 import { contrastText, effectiveTextColor, loadAppearance, saveAppearance, withAlpha, type Appearance } from './chart/appearance';
 import { ChartController } from './chart/ChartController';
@@ -53,6 +54,7 @@ import { setupSnapshot } from './ui/snapshotMenu';
 import { createStyleBar } from './ui/styleBar';
 import { attachSymbolSearch } from './ui/symbolSearch';
 import { setupTelegramSettings } from './ui/telegramSettings';
+import { createTabStrip } from './ui/tabStrip';
 import { createTimeframeBar } from './ui/timeframes';
 import { installTooltips } from './ui/tooltips';
 import { ICONS, MOD, TOOLS } from './ui/tools';
@@ -79,6 +81,14 @@ const chartEl = $<HTMLDivElement>('chart');
 let provider: DataProvider = getProvider(settings.provider);
 let symbol = provider.freeSymbolInput ? (settings.symbols[provider.id] ?? provider.defaultSymbol ?? '') : '';
 let timeframe: Timeframe = TIMEFRAMES.includes(settings.timeframe) ? settings.timeframe : '1h';
+// The chart tabs; the chart opens on the active one (the first time, on the chart as it was).
+let tabs: TabsState = loadTabs({ provider: provider.id, symbol, timeframe });
+{
+  const tab = activeTab(tabs);
+  provider = getProvider(tab.provider);
+  symbol = tab.symbol;
+  timeframe = tab.timeframe;
+}
 let stopLive: (() => void) | null = null;
 let loadSeq = 0;
 let historyLoading = false;
@@ -233,14 +243,18 @@ providerSelect.addEventListener('change', () => {
   symbol = provider.freeSymbolInput ? (settings.symbols[provider.id] ?? provider.defaultSymbol ?? '') : '';
   syncProviderUi();
   if (provider.freeSymbolInput && symbol) void load();
-  else if (!provider.freeSymbolInput) {
-    stopLive?.();
-    stopLive = null;
-    liveTimeframe = null;
-    syncCountdown();
-    status.set('Open a CSV file to start.');
-  }
+  else if (!provider.freeSymbolInput) showNoChart();
 });
+
+/** A source with nothing to show yet (a CSV file not opened): no live prices, a hint. */
+function showNoChart(): void {
+  syncTab();
+  stopLive?.();
+  stopLive = null;
+  liveTimeframe = null;
+  syncCountdown();
+  status.set('Open a CSV file to start.');
+}
 
 // The symbol box searches every source; picking a result from another source switches to it.
 /** The "+" on search results: adds the symbol to the watchlist (the watchlist is made further down). */
@@ -470,6 +484,7 @@ function startLoading(): () => void {
 }
 
 async function load(): Promise<void> {
+  syncTab();
   if (!symbol) return;
   const seq = ++loadSeq;
   loadedKey = '';
@@ -694,11 +709,69 @@ const rightPanel = createRightPanel(
 
 setupAboutDialogs();
 
+// --- chart tabs -------------------------------------------------------------------------
+
+const renderTabs = createTabStrip(document.body, {
+  sourceName: shortSourceName,
+  onSelect: (id) => setTabs({ ...tabs, active: id }),
+  onAdd: () => {
+    // A copy of the chart on screen: nothing to load. Typing then picks its symbol.
+    setTabs(addTab(tabs, activeTab(tabs)));
+    if (!symbolInput.disabled) {
+      symbolInput.focus();
+      symbolInput.select();
+    }
+  },
+  onDuplicate: (id) => setTabs(addTab(tabs, tabs.tabs.find((t) => t.id === id)!)),
+  onClose: (id) => setTabs(closeTab(tabs, id)),
+  onCloseOthers: (id) => setTabs({ tabs: tabs.tabs.filter((t) => t.id === id), active: id }),
+  onMove: (id, index) => setTabs(moveTab(tabs, id, index)),
+});
+
+/** Saves and shows the tabs; when another chart is now active, opens it. */
+function setTabs(next: TabsState): void {
+  const before = activeTab(tabs);
+  tabs = next;
+  saveTabs(tabs);
+  renderTabs(tabs);
+  const now = activeTab(tabs);
+  if (now.provider !== before.provider || now.symbol !== before.symbol || now.timeframe !== before.timeframe || now.id !== before.id) showTab(now);
+}
+
+/** The active tab takes the chart now on screen (after a new symbol, source or timeframe). */
+function syncTab(): void {
+  const next = updateActive(tabs, { provider: provider.id, symbol, timeframe });
+  const was = activeTab(tabs);
+  if (was.provider === provider.id && was.symbol === symbol && was.timeframe === timeframe) return;
+  tabs = next;
+  saveTabs(tabs);
+  renderTabs(tabs);
+}
+
+/** Opens a tab's chart. A bar replay ends (it belongs to the chart it was started on). */
+function showTab(tab: ChartTab): void {
+  if (provider.id === tab.provider && symbol === tab.symbol && timeframe === tab.timeframe && loadedKey !== '') return;
+  provider = getProvider(tab.provider);
+  symbol = tab.symbol;
+  timeframe = tab.timeframe;
+  settings.provider = provider.id;
+  settings.timeframe = timeframe;
+  if (provider.freeSymbolInput && symbol) settings.symbols[provider.id] = symbol;
+  saveSettings();
+  syncProviderUi();
+  syncTimeframeUi(timeframe);
+  if (replay.isSelecting) replay.cancelSelecting();
+  if (replay.active) replay.exit(); // leaving the replay loads the chart
+  else if (symbol) void load();
+  else showNoChart();
+}
+
 // --- start ----------------------------------------------------------------------------
 
 openLinksInBrowser();
 installTooltips();
 
+renderTabs(tabs);
 syncProviderUi();
 syncTimeframeUi(timeframe);
 drawings.setTool('cursor');

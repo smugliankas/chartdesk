@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Chart tabs**, like TradingView's: a row of tabs above the top bar, each with its own
+  symbol, source and timeframe. Picking a tab opens its chart (with that symbol's drawings);
+  changing the symbol or timeframe changes the tab you are on. "+" opens a new tab with the
+  chart on screen and puts the cursor in the symbol box; × or a middle click closes one (the
+  last tab stays), and tabs can be dragged into any order. A right-click offers Duplicate,
+  Close and Close other tabs. The tabs and the one you were on come back when ChartDesk opens
+  again, and are in backups. A bar replay ends when you switch to another tab's chart.
 - New drawing tool, **Trend-based Fibonacci extension** (in the Fibonacci group of the
   toolbar): three clicks, for the move's start and end and the point the levels are measured
   from (a pullback). Level 0 is at the third point and each level that many moves from it, so
