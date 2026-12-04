@@ -4,8 +4,10 @@
 
 - Desktop app: **alerts keep working with the window closed.** With alerts waiting, closing
   the window leaves ChartDesk running in the menu bar (macOS) or the notification area
-  (Windows), so alerts still fire, sound and go to Telegram; its icon (or the Dock icon on
-  macOS) opens the window again, and has Quit. With no alert waiting, closing quits as before.
+  (Windows), so alerts still fire, sound and go to Telegram. On macOS its icon opens a menu
+  with Open and Quit (the Dock icon opens the window too); on Windows a click opens the window
+  and a right-click has Quit. With no alert waiting, closing quits as before. The computer
+  must stay awake and online for alerts to come in.
   Settings → Alerts turns it off.
 - Hovering an alert line shows its price (and × to delete it) in the middle of the chart, like
   TradingView's, instead of at the right edge behind the latest bars. The line can be dragged

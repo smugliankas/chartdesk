@@ -56,8 +56,12 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
-                show_window(tray.app_handle());
+            // Windows: a click on the icon opens the window (the menu is on a right-click).
+            // macOS: a click opens the menu, as menu bar icons do.
+            if cfg!(not(target_os = "macos")) {
+                if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                    show_window(tray.app_handle());
+                }
             }
         });
 
@@ -68,7 +72,7 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     let builder = builder
         .icon(tauri::image::Image::new(include_bytes!("../icons/tray.rgba"), 44, 44))
         .icon_as_template(true)
-        .show_menu_on_left_click(false);
+        .show_menu_on_left_click(true);
     #[cfg(not(target_os = "macos"))]
     let builder = match app.default_window_icon() {
         Some(icon) => builder.icon(icon.clone()),
