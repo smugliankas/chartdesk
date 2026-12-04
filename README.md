@@ -263,8 +263,8 @@ Windows releases are to be signed with free code signing provided by
 - Only the installers built by the [Desktop app](.github/workflows/desktop.yml) workflow on
   GitHub Actions, from this repository's own source code, are signed. Nothing built on a
   personal computer is.
-- Committers and reviewers: [Ömer Çolak](https://github.com/smugliankas)
-- Approvers: [Ömer Çolak](https://github.com/smugliankas)
+- Committers and reviewers: [smugliankas](https://github.com/smugliankas)
+- Approvers: [smugliankas](https://github.com/smugliankas)
 
 ## Privacy
 
@@ -279,7 +279,7 @@ the user.
 
 ## License
 
-Copyright © 2026 Ömer Çolak
+Copyright © 2026 smugliankas
 
 ChartDesk is free software, licensed under the **GNU Affero General Public License v3.0**
 (`AGPL-3.0-only`). See [LICENSE](LICENSE).
@@ -310,7 +310,7 @@ vulnerability) rather than in a public issue.
 
 ## Credits
 
-ChartDesk was designed and is maintained by Ömer Çolak, and built with the help of Claude
+ChartDesk was designed and is maintained by [smugliankas](https://github.com/smugliankas), and built with the help of Claude
 (Anthropic), an AI assistant.
 
 Charts are rendered with [TradingView Lightweight Charts™](https://www.tradingview.com/lightweight-charts/)

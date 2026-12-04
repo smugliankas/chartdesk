@@ -14,3 +14,6 @@ dist/
 # Playwright (npm run e2e)
 test-results/
 playwright-report/
+
+# Working notes for Claude sessions: kept on this computer only, not published.
+CLAUDE.md

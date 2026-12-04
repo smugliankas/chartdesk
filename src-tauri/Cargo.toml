@@ -2,7 +2,7 @@
 name = "chartdesk"
 version = "0.6.0"
 description = "ChartDesk: open-source, local-first charting app"
-authors = ["Ömer Çolak"]
+authors = ["smugliankas"]
 license = "AGPL-3.0-only"
 repository = "https://github.com/smugliankas/chartdesk"
 edition = "2021"

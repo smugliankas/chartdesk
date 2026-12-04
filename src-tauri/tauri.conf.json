@@ -34,7 +34,7 @@
     "category": "Finance",
     "shortDescription": "Charting app with unlimited drawings",
     "longDescription": "Open-source, local-first charting app with unlimited drawings. Crypto, forex, gold and stocks from public market data, or your own CSV files.",
-    "copyright": "© 2026 Ömer Çolak. AGPL-3.0.",
+    "copyright": "© 2026 smugliankas. AGPL-3.0.",
     "license": "AGPL-3.0-only",
     "icon": [
       "icons/32x32.png",
