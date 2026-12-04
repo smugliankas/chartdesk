@@ -1,27 +1,9 @@
 # Changelog
 
-## Unreleased
+## v0.6.0
 
-- A second click on a menu's button now closes the menu instead of opening it again: the
-  arrows of the drawing tool groups (which now turn to point back while their menu is open),
-  the chart image button and the alert bell.
-- Selected icon buttons (the right panel's views, replay) have the same soft blue look as the
-  selected timeframe; they were only outlined.
-- Text in the timeframe buttons and the other small pills sits in the middle: it was a pixel
-  high.
-- Clicking the timeframe that is already on the chart (or the symbol in the watchlist or
-  search) no longer loads it all again. After a failed load, clicking it tries again.
-- Desktop app: **alerts keep working with the window closed.** With alerts waiting, closing
-  the window leaves ChartDesk running in the menu bar (macOS) or the notification area
-  (Windows), so alerts still fire, sound and go to Telegram. On macOS its icon opens a menu
-  with Open and Quit (the Dock icon opens the window too); on Windows a click opens the window
-  and a right-click has Quit. With no alert waiting, closing quits as before. The computer
-  must stay awake and online for alerts to come in.
-  Settings → Alerts turns it off.
-- Hovering an alert line shows its price (and × to delete it) in the middle of the chart, like
-  TradingView's, instead of at the right edge behind the latest bars. The line can be dragged
-  from that price tag too: before, the tag got in the way and the line could not be moved
-  there.
+Trading in bar replay, alerts that keep working with the desktop window closed, and a round of polish.
+
 - **Trading in bar replay.** While the past plays, buy and sell from the order ticket on the
   chart: at the market, or at a price (it becomes a limit or a stop from where the price is),
   with a stop loss and an optional take profit, typed or picked with a click on the chart.
@@ -43,14 +25,34 @@
     trades. Each session is kept: leaving the replay, picking another start bar or another
     symbol ends it (positions closed at the last price), and past sessions are listed with
     their figures. They are in backups too.
-- The drawings list (right panel) had lost its look: rows are back to tidy lines with the
-  selected drawing marked, and hide/lock/delete buttons on hover.
+- Desktop app: **alerts keep working with the window closed.** With alerts waiting, closing
+  the window leaves ChartDesk running in the menu bar (macOS) or the notification area
+  (Windows), so alerts still fire, sound and go to Telegram. On macOS its icon opens a menu
+  with Open and Quit (the Dock icon opens the window too); on Windows a click opens the window
+  and a right-click has Quit. With no alert waiting, closing quits as before. The computer
+  must stay awake and online for alerts to come in.
+  Settings → Alerts turns it off.
+- Hovering an alert line shows its price (and × to delete it) in the middle of the chart, like
+  TradingView's, instead of at the right edge behind the latest bars. The line can be dragged
+  from that price tag too: before, the tag got in the way and the line could not be moved
+  there.
 - One scale of text sizes for the whole app (seven steps, from badges to dialog titles), so
   the same kind of text looks the same everywhere: group labels in Settings now match those in
   menus, and the Watchlist, Alerts and Search titles have one size.
+- Selected icon buttons (the right panel's views, replay) have the same soft blue look as the
+  selected timeframe; they were only outlined.
+- Text in the timeframe buttons and the other small pills sits in the middle: it was a pixel
+  high.
+- A second click on a menu's button now closes the menu instead of opening it again: the
+  arrows of the drawing tool groups (which now turn to point back while their menu is open),
+  the chart image button and the alert bell.
+- Clicking the timeframe that is already on the chart (or the symbol in the watchlist or
+  search) no longer loads it all again. After a failed load, clicking it tries again.
 - Drawings made just before closing or reloading the app are no longer lost now and then:
   changes not yet written to the browser's database when the page closes are kept and saved
   at the next start.
+- The drawings list (right panel) had lost its look: rows are back to tidy lines with the
+  selected drawing marked, and hide/lock/delete buttons on hover.
 - For developers: click-through tests (`npm run e2e`) open the app in a real browser with
   made-up market data and try the main things a person does: symbols, timeframes, drawings,
   undo, the watchlist, alerts, indicators, replay, settings. They run on every push, and the

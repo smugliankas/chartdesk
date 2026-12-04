@@ -241,12 +241,12 @@ Done:
 - [x] cTrader: your own broker's prices (desktop app)
 - [x] Desktop app (Tauri) for Windows and macOS, with automatic updates
 - [x] Alerts to Telegram, through your own bot
+- [x] Trading in bar replay, with results in R and dollars and every session kept (v0.6)
+- [x] Alerts that keep working with the desktop window closed (v0.6)
+- [x] Click-through tests on every push; one scale of text sizes (v0.6)
 
 Next, release by release (each one passes the security and license checks first):
 
-- **v0.6**: `main.ts` split into smaller parts · end-to-end tests that click through the app,
-  on every push · one scale of text sizes · **trading in replay**: buy and sell while replaying
-  the past, with profit/loss and statistics
 - **v0.7**: **tabs**, one symbol each (they come back when the app reopens) · **symbol
   comparison** on the same chart, for SMT divergence (e.g. EURUSD with DXY, optionally
   inverted) · **previous day/week/month high and low** (PDH/PDL) · **Fibonacci extension**
