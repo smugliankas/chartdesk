@@ -10,3 +10,7 @@ dist/
 
 # Local copy of the RustSec advisory database (scripts/audit-rust.py)
 .cache/
+
+# Playwright (npm run e2e)
+test-results/
+playwright-report/

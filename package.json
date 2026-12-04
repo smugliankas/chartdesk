@@ -16,7 +16,8 @@
     "desktop": "tauri dev",
     "desktop:build": "tauri build",
     "licenses": "node scripts/third-party-licenses.mjs",
-    "licenses:check": "node scripts/third-party-licenses.mjs --check"
+    "licenses:check": "node scripts/third-party-licenses.mjs --check",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource/roboto": "^5.3.0",
@@ -25,6 +26,7 @@
     "lightweight-charts": "^5.3.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tauri-apps/cli": "^2.12.6",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",

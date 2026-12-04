@@ -1,0 +1,36 @@
+/** The status line under the top bar. */
+export interface StatusLine {
+  /** Shows a message; `isError` shows it as an error. */
+  set(text: string, isError?: boolean): void;
+  /** Shows what went wrong. */
+  error(err: unknown): void;
+  /** The usual line once a chart is on screen (see `readyText`). */
+  ready(): void;
+  /** What the line says now. */
+  readonly text: string;
+}
+
+/** A failure as a sentence for the status line. */
+export function errorMessage(err: unknown): string {
+  if (err instanceof TypeError) return 'Network error. Check your connection.';
+  return err instanceof Error ? err.message : String(err);
+}
+
+/**
+ * `readyText` is what the line says once a chart has loaded: usually nothing (the legend already
+ * names the symbol and timeframe); the line speaks up for loading, errors and messages.
+ */
+export function createStatusLine(el: HTMLElement, readyText: () => string): StatusLine {
+  const set = (text: string, isError = false): void => {
+    el.textContent = text;
+    el.classList.toggle('error', isError);
+  };
+  return {
+    set,
+    error: (err) => set(errorMessage(err), true),
+    ready: () => set(readyText()),
+    get text() {
+      return el.textContent ?? '';
+    },
+  };
+}

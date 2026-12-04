@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Drawings made just before closing or reloading the app are no longer lost now and then:
+  changes not yet written to the browser's database when the page closes are kept and saved
+  at the next start.
+- For developers: click-through tests (`npm run e2e`) open the app in a real browser with
+  made-up market data and try the main things a person does: symbols, timeframes, drawings,
+  undo, the watchlist, alerts, indicators, replay, settings. They run on every push, and the
+  site is only published when they pass. `main.ts` is split into smaller parts (left toolbar,
+  alerts on the chart, the alert bell, crosshair, right-click menu, chart image, dialogs…).
+
 ## v0.5.2
 
 A new logo, and two everyday fixes: the price scale keeps still and the desktop window fits the screen.

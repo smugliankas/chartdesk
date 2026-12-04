@@ -1,0 +1,133 @@
+import type { Page } from '@playwright/test';
+import { expect, plotArea, test } from './market';
+
+/** Shows the drawings list in the right panel (the button closes it when it is already open). */
+async function showDrawingsList(app: Page): Promise<void> {
+  if (!(await app.locator('#drawingsList').isVisible())) await app.locator('#drawingsToggle').click();
+}
+
+// Drawings, the watchlist, alerts, indicators, replay and the app's dialogs.
+
+test('draws a trend line, undoes and redoes it, and keeps it after a reload', async ({ app }) => {
+  const area = await plotArea(app);
+  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.keyboard.press('Alt+T');
+  await app.mouse.click(area.x + area.width * 0.4, area.y + area.height * 0.6);
+  await app.mouse.click(area.x + area.width * 0.7, area.y + area.height * 0.3);
+
+  await showDrawingsList(app);
+  const rows = app.locator('#drawingsList .dl-name');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Trend line');
+
+  await app.locator('#undo').click();
+  await expect(rows).toHaveCount(0);
+  await app.locator('#redo').click();
+  await expect(rows).toHaveCount(1);
+
+  await app.reload();
+  await expect(app.locator('#legend')).toContainText('BTCUSDT');
+  await showDrawingsList(app);
+  await expect(app.locator('#drawingsList .dl-name')).toHaveCount(1);
+});
+
+test('removing all drawings asks first', async ({ app }) => {
+  const area = await plotArea(app);
+  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.keyboard.press('Alt+H');
+  await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * 0.5);
+  await showDrawingsList(app);
+  await expect(app.locator('#drawingsList .dl-name')).toHaveCount(1);
+
+  await app.locator('#sidebar button.danger').click();
+  const dialog = app.locator('dialog.confirm-dialog');
+  await expect(dialog).toContainText('Remove all drawings on BTCUSDT?');
+  await dialog.locator('button.confirm-danger').click();
+  await expect(app.locator('#drawingsList .dl-name')).toHaveCount(0);
+});
+
+test('the watchlist opens a symbol, and the search adds one to it', async ({ app }) => {
+  const list = app.locator('#watchlist');
+  // The watchlist is open on a first visit; the button would close it.
+  if (!(await list.isVisible())) await app.locator('#watchlistToggle').click();
+  await expect(list.locator('.wl-symbol')).toHaveText(['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT']);
+  await expect(list.locator('.wl-row.current .wl-symbol')).toHaveText('BTCUSDT');
+
+  await list.locator('.wl-row', { hasText: 'ETHUSDT' }).click();
+  await expect(app.locator('#legend')).toContainText('ETHUSDT');
+  await expect(list.locator('.wl-row.current .wl-symbol')).toHaveText('ETHUSDT');
+
+  // The "+" next to a search result adds it; then it shows a check.
+  await app.locator('#symbol').click();
+  await app.locator('#symbol').fill('doge');
+  const result = app.locator('.symbol-item', { hasText: 'DOGEUSDT' }).first();
+  await result.locator('.symbol-watch').click();
+  await expect(list.locator('.wl-symbol')).toContainText(['DOGEUSDT']);
+  await expect(result.locator('.symbol-watch')).toHaveClass(/\bin\b/);
+});
+
+test('an alert fires when the live price crosses it', async ({ app, market }) => {
+  await app.locator('#alerts').click();
+  const panel = app.locator('#alertsPanel');
+  await expect(panel).toBeVisible();
+  await panel.locator('.alert-add input').fill('150000');
+  await panel.locator('.alert-add button').click();
+  await expect(panel.locator('.alert-row')).toHaveCount(1);
+  await expect(panel.locator('.alert-row')).toContainText('Active');
+
+  market.sendPrice('BTCUSDT', '1h', 151_000);
+  await expect(app.locator('.toast')).toContainText('BTCUSDT crossed');
+  await app.locator('#alerts').click();
+  await expect(app.locator('#alertsPanel .alert-row')).toContainText('Fired');
+});
+
+test('adds RSI in a pane of its own and removes it', async ({ app }) => {
+  await app.locator('#indicatorsButton').click();
+  await app.locator('.indicator-item', { hasText: 'Relative Strength Index' }).click();
+  await app.keyboard.press('Escape');
+  const row = app.locator('.indicator-row', { hasText: 'RSI' });
+  await expect(row).toHaveCount(1);
+  await expect(row.locator('.indicator-values')).not.toBeEmpty();
+  await row.hover();
+  await row.locator('.ind-remove').click();
+  await expect(app.locator('.indicator-row')).toHaveCount(0);
+});
+
+test('bar replay starts at a picked bar and steps forward', async ({ app }) => {
+  const area = await plotArea(app);
+  await app.locator('#replay').click();
+  await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * 0.5);
+  await expect(app.locator('#status')).toHaveText(/^Replay/);
+  await expect(app.locator('#replayBar')).toBeVisible();
+  const before = await app.locator('#legend').textContent();
+  await app.keyboard.press('Shift+ArrowRight');
+  await expect(app.locator('#legend')).not.toHaveText(before ?? '');
+
+  await app.locator('#replayBar .rp-exit').click();
+  await expect(app.locator('#replayBar')).toBeHidden();
+  await expect(app.locator('#status')).toHaveText('');
+});
+
+test('the light theme applies and is remembered', async ({ app }) => {
+  await app.locator('#settings').click();
+  await app.locator('[data-field="theme"] button[value="light"]').click();
+  await expect(app.locator('body')).toHaveClass(/light/);
+  await app.keyboard.press('Escape');
+  await app.reload();
+  await expect(app.locator('#legend')).toContainText('BTCUSDT');
+  await expect(app.locator('body')).toHaveClass(/light/);
+});
+
+test('"?" lists the shortcuts; About shows the third-party licenses', async ({ app }) => {
+  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.keyboard.press('?');
+  const shortcuts = app.locator('#shortcutsDialog');
+  await expect(shortcuts).toBeVisible();
+  await expect(shortcuts).toContainText('Auto-fit the price scale on / off');
+  await app.keyboard.press('Escape');
+  await expect(shortcuts).toBeHidden();
+
+  await app.locator('#about').click();
+  await app.locator('#openLicenses').click();
+  await expect(app.locator('#licensesText')).toContainText('lightweight-charts');
+});

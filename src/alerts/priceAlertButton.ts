@@ -1,0 +1,181 @@
+import type { ChartController } from '../chart/ChartController';
+import type { DrawingManager } from '../drawings/DrawingManager';
+import { showContextMenu } from '../ui/contextMenu';
+import { ALT, ICONS } from '../ui/tools';
+import type { AlertManager } from './AlertManager';
+import type { AlertsPrimitive } from './AlertsPrimitive';
+import { attachAlertInteraction } from './alertInteraction';
+
+interface PriceAlertButtonOptions {
+  button: HTMLButtonElement;
+  wrap: HTMLElement;
+  chartEl: HTMLElement;
+  cc: ChartController;
+  drawings: DrawingManager;
+  alerts: AlertManager;
+  primitive: AlertsPrimitive;
+  /** Whether the chart has live prices (alerts need them). */
+  live: () => boolean;
+  addAlertAt: (price: number) => void;
+}
+
+export interface PriceAlertButton {
+  /** Puts the bell at the crosshair's height on the chart, or hides it (null). */
+  place(y: number | null): void;
+  /** Whether the mouse is over the bell. */
+  readonly hovered: boolean;
+}
+
+/**
+ * The bell next to the price scale that follows the cursor: click it for a small menu to add an
+ * alert (or a horizontal line) at that price. Also hovering and dragging the alert lines: hover
+ * one for its price and a × to delete it, drag it to move the alert.
+ */
+export function setupPriceAlertButton(o: PriceAlertButtonOptions): PriceAlertButton {
+  const { button, wrap, chartEl, cc, drawings } = o;
+  button.innerHTML = ICONS.bell;
+  let price: number | null = null;
+  let hover = false;
+  let hideTimer: ReturnType<typeof setTimeout> | undefined;
+  let hoveringAlertLine = false;
+  let lastY: number | null = null;
+
+  /** While its menu is open, the bell stays where it was clicked. */
+  const menuOpen = () => button.classList.contains('open');
+
+  const hideSoon = (): void => {
+    if (menuOpen()) return;
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => {
+      if (!hover) button.classList.add('hidden');
+    }, 400);
+  };
+
+  /** Gone at once, like TradingView's: the moment the mouse reaches the price scale. */
+  const hideNow = (): void => {
+    if (menuOpen()) return;
+    clearTimeout(hideTimer);
+    button.classList.add('hidden');
+  };
+
+  const place = (y: number | null): void => {
+    lastY = y;
+    if (menuOpen()) return;
+    // Only over the chart itself, not over an indicator pane below it.
+    const at = y === null || y >= cc.paneSize().height ? null : cc.yToPrice(y);
+    if (y === null || at === null || !o.live() || drawings.currentTool !== 'cursor' || hoveringAlertLine) {
+      hideSoon();
+      return;
+    }
+    clearTimeout(hideTimer);
+    price = at;
+    button.style.top = `${Math.round(y) - 11}px`;
+    button.style.right = `${cc.priceScaleWidth() + 4}px`;
+    button.setAttribute('aria-label', `Add alert at ${cc.formatPrice(at)}`);
+    button.classList.remove('hidden');
+  };
+
+  // The mouse passes through the bell (pointer-events: none in CSS), so the chart keeps getting
+  // every move: the bell and the crosshair glide with the mouse instead of the bell sitting still
+  // under it and jumping once the mouse comes out. Hover and clicks are worked out here instead.
+  const over = (e: MouseEvent): boolean => {
+    if (button.classList.contains('hidden')) return false;
+    const r = button.getBoundingClientRect();
+    return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top - 2 && e.clientY <= r.bottom + 2;
+  };
+  const setHover = (on: boolean): void => {
+    if (on === hover) return;
+    hover = on;
+    button.classList.toggle('hover', on);
+    wrap.classList.toggle('over-alert-button', on);
+    if (!on) hideSoon();
+  };
+
+  /**
+   * The bell opens a small menu rather than setting the alert at once, like TradingView's "+":
+   * a stray click near the last bars (where drawing clicks go) only opens the menu, and the alert
+   * takes a second, deliberate click. `Alt/⌥` + `A` still sets it straight away.
+   */
+  const openMenu = (): void => {
+    const at = price;
+    if (at === null) return;
+    const r = button.getBoundingClientRect();
+    const text = cc.formatPrice(at);
+    button.classList.add('open');
+    showContextMenu(
+      r.left,
+      r.bottom + 4,
+      [
+        { label: `Add alert at ${text}`, icon: ICONS.bell, shortcut: `${ALT}A`, disabled: !o.live(), action: () => o.addAlertAt(at) },
+        { label: `Horizontal line at ${text}`, icon: ICONS.hline, action: () => drawings.addHorizontalLine(at) },
+      ],
+      () => {
+        button.classList.remove('open');
+        hideSoon();
+      },
+    );
+  };
+
+  let press = false;
+  wrap.addEventListener(
+    'mousemove',
+    (e) => {
+      const x = e.clientX - chartEl.getBoundingClientRect().left;
+      if (x > cc.paneSize().width) {
+        setHover(false);
+        hideNow();
+        return;
+      }
+      setHover(over(e));
+    },
+    true,
+  );
+  wrap.addEventListener('mouseleave', () => setHover(false));
+  wrap.addEventListener(
+    'mousedown',
+    (e) => {
+      if (e.button !== 0 || !over(e)) return;
+      // Ours: the chart must not start a pan, a selection or a drawing, and the new alert line
+      // under the mouse must not start a drag (its handler sits on this same element).
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      press = true;
+      openMenu();
+    },
+    true,
+  );
+  wrap.addEventListener(
+    'click',
+    (e) => {
+      if (!press) return;
+      press = false;
+      e.stopImmediatePropagation();
+    },
+    true,
+  );
+  // Keyboard: Tab to the bell and press Enter.
+  button.addEventListener('click', (e) => {
+    if (e.detail === 0) openMenu();
+  });
+
+  attachAlertInteraction({
+    host: wrap,
+    chartEl,
+    cc,
+    manager: o.alerts,
+    primitive: o.primitive,
+    isCursor: () => drawings.currentTool === 'cursor',
+    onHoverChange: (h) => {
+      hoveringAlertLine = h;
+      if (h) button.classList.add('hidden');
+      else place(lastY); // the crosshair may have moved before this ran
+    },
+  });
+
+  return {
+    place,
+    get hovered() {
+      return hover;
+    },
+  };
+}

@@ -1,0 +1,62 @@
+import { saveSettings, settings } from '../app/settings';
+import type { ChartController } from '../chart/ChartController';
+import { AUTO_SCALE_KEYS } from './fullscreen';
+import { ICONS } from './tools';
+import { $ } from '../app/dom';
+
+export interface ChartControls {
+  /** Puts the controls in place and shows which are on. */
+  sync(): void;
+  /** Auto-fit of the price scale on or off (remembered). */
+  toggleAutoScale(): void;
+}
+
+/**
+ * The buttons at the bottom right of the chart: back to the latest bar, volume, log scale and
+ * auto-fit. `toggleVolume` turns the volume bars on or off (they are part of the appearance).
+ */
+export function setupChartControls(cc: ChartController, wrap: HTMLElement, toggleVolume: () => void): ChartControls {
+  const controls = $<HTMLDivElement>('chartControls');
+  const toLatest = $<HTMLButtonElement>('toLatest');
+  const log = $<HTMLButtonElement>('logScale');
+  const volume = $<HTMLButtonElement>('volume');
+  const auto = $<HTMLButtonElement>('autoScale');
+
+  const sync = (): void => {
+    controls.style.right = `${cc.priceScaleWidth() + 8}px`;
+    // At the bottom of the chart itself, above any indicator panes.
+    controls.style.bottom = `${cc.timeScaleHeight() + cc.panesHeight() - cc.paneSize().height + 8}px`;
+    toLatest.classList.toggle('hidden', cc.barCount === 0 || cc.isLastBarVisible());
+    log.classList.toggle('active', cc.isLogScale());
+    auto.classList.toggle('active', cc.isAutoScale());
+    volume.classList.toggle('active', cc.appearance.showVolume);
+  };
+
+  const toggleAutoScale = (): void => {
+    cc.setAutoScale(!cc.isAutoScale());
+    settings.autoScale = cc.isAutoScale();
+    saveSettings();
+    sync();
+  };
+
+  toLatest.innerHTML = ICONS.toLatest;
+  toLatest.addEventListener('click', () => cc.scrollToRealtime());
+  log.addEventListener('click', () => {
+    cc.setLogScale(!cc.isLogScale());
+    sync();
+  });
+  volume.addEventListener('click', () => {
+    toggleVolume();
+    sync();
+  });
+  auto.addEventListener('click', toggleAutoScale);
+  auto.title = `Auto-fit the price scale (${AUTO_SCALE_KEYS})`;
+
+  // Dragging or wheeling the price scale turns auto-scale off; refresh the button afterwards.
+  const syncSoon = () => requestAnimationFrame(sync);
+  wrap.addEventListener('mouseup', syncSoon);
+  wrap.addEventListener('wheel', syncSoon, { passive: true });
+  new ResizeObserver(syncSoon).observe(wrap);
+
+  return { sync, toggleAutoScale };
+}

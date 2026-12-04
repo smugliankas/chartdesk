@@ -13,10 +13,20 @@ const OLD_PREFIX = 'chart-app:drawings:';
  * instant and synchronous. Writes go out a moment after a change, so quick changes in a row
  * (dragging, arrow keys, undo) are written once; pending writes are flushed when the page is
  * hidden or closed. Without IndexedDB (rare), drawings fall back to localStorage.
+ *
+ * A database write started as the page closes may not finish before it is gone (a reload, or
+ * quitting the app right after drawing). So the unwritten changes are also put in localStorage
+ * then, which is written at once, and the next start applies them (see UNSAVED_KEY).
  */
 
 const DB_NAME = 'chartdesk';
 const STORE = 'drawings';
+
+/**
+ * Changes not yet in the database when the page closed, by symbol key. Not under
+ * "chartdesk:", so backups leave it out.
+ */
+const UNSAVED_KEY = 'chartdesk.unsavedDrawings';
 
 const cache = new Map<string, readonly Drawing[]>();
 const pending = new Map<string, readonly Drawing[]>();
@@ -88,6 +98,15 @@ export async function initDrawingStorage(): Promise<void> {
     for (const [key, list] of legacy) cache.set(key, list);
     return;
   }
+  // Changes that were not written when the page last closed.
+  const unsaved = readUnsaved();
+  if (unsaved.size > 0) {
+    for (const [key, list] of unsaved) {
+      cache.set(key, list);
+      pending.set(key, list);
+    }
+    await flushDrawings();
+  }
   // Move drawings from localStorage (older versions) into IndexedDB, once.
   if (legacy.size > 0) {
     try {
@@ -142,7 +161,10 @@ export function flushDrawings(): Promise<void> {
     if (list.length === 0) tx.objectStore(STORE).delete(key);
     else tx.objectStore(STORE).put(list, key);
   }
-  return done(tx).catch(() => {
+  tx.commit?.();
+  return done(tx).then(() => {
+    if (pending.size === 0) forgetUnsaved();
+  }, () => {
     // Keep them so the next change tries again.
     for (const [key, list] of batch) if (!pending.has(key)) pending.set(key, list);
   });
@@ -162,10 +184,42 @@ export async function replaceDrawings(entries: ReadonlyMap<string, readonly Draw
   await flushDrawings();
 }
 
+function readUnsaved(): Map<string, Drawing[]> {
+  const out = new Map<string, Drawing[]>();
+  try {
+    const raw = JSON.parse(localStorage.getItem(UNSAVED_KEY) ?? '{}') as Record<string, unknown>;
+    for (const [key, list] of Object.entries(raw)) if (Array.isArray(list)) out.set(key, list as Drawing[]);
+  } catch {
+    /* none, or unreadable */
+  }
+  return out;
+}
+
+function forgetUnsaved(): void {
+  try {
+    localStorage.removeItem(UNSAVED_KEY);
+  } catch {
+    /* unavailable */
+  }
+}
+
+/** As the page goes: keeps the unwritten changes in localStorage, then starts writing them. */
+function flushOnLeave(): void {
+  if (pending.size > 0 && db) {
+    try {
+      const all = { ...Object.fromEntries(readUnsaved()), ...Object.fromEntries(pending) };
+      localStorage.setItem(UNSAVED_KEY, JSON.stringify(all));
+    } catch {
+      /* full or unavailable: the database write below may still make it */
+    }
+  }
+  void flushDrawings();
+}
+
 if (typeof window !== 'undefined') {
-  window.addEventListener('pagehide', () => void flushDrawings());
+  window.addEventListener('pagehide', flushOnLeave);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') void flushDrawings();
+    if (document.visibilityState === 'hidden') flushOnLeave();
   });
 }
 

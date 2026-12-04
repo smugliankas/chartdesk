@@ -1,0 +1,75 @@
+import { ALERTABLE, type ChartAlerts } from '../alerts/chartAlerts';
+import type { ChartController } from '../chart/ChartController';
+import type { DrawingManager } from '../drawings/DrawingManager';
+import { showContextMenu, type MenuEntry } from './contextMenu';
+import { ALT, MOD } from './tools';
+
+interface ChartMenuOptions {
+  chartEl: HTMLElement;
+  cc: ChartController;
+  drawings: DrawingManager;
+  alerts: ChartAlerts;
+  /** Whether the chart has live prices (alerts need them). */
+  live: () => boolean;
+  confirmClearAll: () => Promise<void>;
+  /** After the view changed (the controls at the bottom right follow it). */
+  viewChanged: () => void;
+}
+
+/** The right-click menu: a drawing's own menu over a drawing, the chart's menu elsewhere. */
+export function setupChartMenu({ chartEl, cc, drawings, alerts, live, confirmClearAll, viewChanged }: ChartMenuOptions): void {
+  chartEl.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    const { clientX, clientY } = e;
+    const d = drawings.currentTool === 'cursor' ? drawings.selectAt(clientX, clientY) : null;
+
+    if (d) {
+      const entries: MenuEntry[] = [
+        { label: 'Duplicate', shortcut: `${MOD}D`, action: () => drawings.duplicateSelected() },
+        { label: 'Copy', shortcut: `${MOD}C`, action: () => drawings.copySelected() },
+        { label: d.locked ? 'Unlock' : 'Lock', action: () => drawings.toggleLock(d.id) },
+        null,
+        { label: 'Bring to front', action: () => drawings.bringToFront(d.id) },
+        { label: 'Send to back', action: () => drawings.sendToBack(d.id) },
+      ];
+      if (ALERTABLE.includes(d.type)) {
+        entries.push(null, {
+          label: alerts.hasActive(d.id) ? 'Remove alert' : 'Add alert on this line',
+          disabled: !live(),
+          action: () => alerts.toggleOnDrawing(d),
+        });
+      }
+      entries.push(null, { label: 'Delete', shortcut: 'Del', danger: true, action: () => drawings.deleteSelected() });
+      showContextMenu(clientX, clientY, entries);
+      return;
+    }
+
+    const rect = chartEl.getBoundingClientRect();
+    const price = cc.yToPrice(clientY - rect.top);
+    showContextMenu(clientX, clientY, [
+      {
+        label: price === null ? 'Add alert' : `Add alert at ${cc.formatPrice(price)}`,
+        shortcut: `${ALT}A`,
+        disabled: price === null || !live(),
+        action: () => price !== null && alerts.addAt(price),
+      },
+      { label: 'Paste', shortcut: `${MOD}V`, disabled: !drawings.canPaste, action: () => drawings.paste() },
+      null,
+      { label: drawings.hidden ? 'Show drawings' : 'Hide all drawings', action: () => drawings.setHidden(!drawings.hidden) },
+      {
+        label: 'Reset chart view',
+        action: () => {
+          cc.resetView();
+          viewChanged();
+        },
+      },
+      null,
+      {
+        label: 'Remove all drawings',
+        danger: true,
+        disabled: drawings.drawings.length === 0,
+        action: () => void confirmClearAll(),
+      },
+    ]);
+  });
+}

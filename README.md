@@ -125,8 +125,11 @@ To run the checks that also run on GitHub:
 
 ```bash
 npm run typecheck
-npm test
+npm test        # unit tests
+npm run e2e     # click-through tests in a real browser, with made-up market data (no network)
 ```
+
+The click-through tests need Playwright's browser once: `npx playwright install chromium`.
 
 ## Desktop app
 
@@ -207,13 +210,15 @@ run a server or redistribute anyone's market data.
 
 ```
 src/
-  main.ts                    UI wiring
+  main.ts                    puts the app together: chart, top bar, loading data
+  app/                       settings, status line, small DOM helpers
   chart/ChartController.ts   chart, series, time ↔ bar-index mapping
   drawings/                  drawing tools (model, geometry, rendering, mouse handling, storage)
   providers/                 data sources (Binance, Bybit, CSV)
   alerts/                    price alerts (checking, drawing on the chart, notifications)
   ui/                        toolbar, symbol search, watchlist, menus and dialogs
-tests/                       automated tests (npm test)
+tests/                       unit tests (npm test)
+e2e/                         click-through tests in a browser (npm run e2e)
 src-tauri/                   desktop app (Tauri): window, installers, save dialog
 ```
 
