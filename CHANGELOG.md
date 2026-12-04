@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- One scale of text sizes for the whole app (seven steps, from badges to dialog titles), so
+  the same kind of text looks the same everywhere: group labels in Settings now match those in
+  menus, and the Watchlist, Alerts and Search titles have one size.
 - Drawings made just before closing or reloading the app are no longer lost now and then:
   changes not yet written to the browser's database when the page closes are kept and saved
   at the next start.
