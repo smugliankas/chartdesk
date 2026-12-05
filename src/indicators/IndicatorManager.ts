@@ -1,4 +1,4 @@
-import { LineSeries, LineStyle, type IPriceLine, type ISeriesApi, type LineData, type Time, type UTCTimestamp, type WhitespaceData } from 'lightweight-charts';
+import { HistogramSeries, LineSeries, LineStyle, type HistogramData, type IPriceLine, type ISeriesApi, type LineData, type SeriesType, type Time, type UTCTimestamp, type WhitespaceData } from 'lightweight-charts';
 import type { ChartController } from '../chart/ChartController';
 import { withAlpha } from '../chart/appearance';
 import type { Candle, Timeframe } from '../types';
@@ -7,15 +7,20 @@ import { LevelsPrimitive, type LevelLayer } from './LevelsPrimitive';
 import { LiveIndicator } from './live';
 import { SessionsPrimitive } from './SessionsPrimitive';
 import { sessionBoxes } from './sessions';
-import { INDICATORS, loadIndicators, newIndicator, saveIndicators, type IndicatorConfig, type IndicatorKind } from './model';
+import { INDICATORS, loadIndicators, macdBarColor, newIndicator, saveIndicators, type IndicatorConfig, type IndicatorKind } from './model';
 
-/** Height of a new indicator pane (RSI), in pixels; the user can drag the border to change it. */
+/** Height of a new indicator pane (RSI, MACD…), in pixels; the user can drag the border to change it. */
 const PANE_HEIGHT = 130;
+/** The least the candles keep when indicator panes take the room. */
+const MIN_CANDLES_HEIGHT = 160;
+/** The time scale under the panes, roughly, for sizing them before the chart is laid out. */
+const TIME_AXIS_HEIGHT = 28;
 
 interface Drawn {
   config: IndicatorConfig;
-  series: ISeriesApi<'Line'>[];
-  /** RSI's 70, 50 and 30 levels. */
+  /** Its lines; MACD's first is the histogram. */
+  series: ISeriesApi<SeriesType>[];
+  /** Guide lines across its pane: RSI's 70, 50 and 30, MACD's zero. */
   priceLines: IPriceLine[];
   /** The values, one list per line (Bollinger Bands has three), kept up to date bar by bar. */
   live: LiveIndicator;
@@ -71,6 +76,12 @@ export class IndicatorManager {
     cc.candles.attachPrimitive(this.levels);
     this.build();
     cc.onData((change) => (change === 'all' ? this.recompute(true) : this.recompute(false)));
+    // The scales' text follows the theme.
+    cc.onAppearance(() => {
+      for (const d of this.drawn) {
+        if (INDICATORS[d.config.kind].pane === 'own') d.series[0]?.priceScale().applyOptions({ textColor: this.scaleText(d.config) });
+      }
+    });
   }
 
   get list(): readonly IndicatorConfig[] {
@@ -154,7 +165,7 @@ export class IndicatorManager {
 
   /** Number format for an indicator's values: like the prices, or two decimals for RSI. */
   format(config: IndicatorConfig, v: number): string {
-    return INDICATORS[config.kind].pane === 'own' ? v.toFixed(2) : v.toFixed(this.cc.pricePrecision);
+    return INDICATORS[config.kind].percent ? v.toFixed(2) : v.toFixed(this.cc.pricePrecision);
   }
 
   // --- drawing -------------------------------------------------------------------------
@@ -198,59 +209,82 @@ export class IndicatorManager {
   /** The lines of a new indicator, over the candles or in a new pane at the bottom. */
   private create(config: IndicatorConfig): Drawn {
     const chart = this.cc.chart;
-    const own = INDICATORS[config.kind].pane === 'own';
+    const info = INDICATORS[config.kind];
+    const own = info.pane === 'own';
     const paneIndex = own ? chart.panes().length : 0;
-    const series: ISeriesApi<'Line'>[] = [];
+    const precision = this.cc.pricePrecision;
+    const options = {
+      priceLineVisible: false,
+      ...(info.percent
+        ? {
+            priceFormat: { type: 'price' as const, precision: 2, minMove: 0.01 },
+            // RSI and the Stochastic always show 0 to 100, whatever the lines do.
+            autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }),
+          }
+        : // MACD and ATR are in price units: the prices' decimals.
+          { priceFormat: { type: 'price' as const, precision, minMove: 10 ** -precision } }),
+    };
+    // A new pane takes its room from the candles': the indicator panes already there keep their
+    // heights. Before the chart is laid out (opening with saved indicators) its element's
+    // height stands in for the panes'.
+    const laidOut = chart.panes().reduce((h, p) => h + p.getHeight(), 0);
+    const total = laidOut > 0 ? laidOut : chart.chartElement().clientHeight - TIME_AXIS_HEIGHT;
+    const kept = own ? chart.panes().slice(1).map((p) => [p, p.getHeight() || PANE_HEIGHT] as const) : [];
+    const series: ISeriesApi<SeriesType>[] = [];
     for (let k = 0; k < lineCount(config); k++) {
       series.push(
-        chart.addSeries(
-          LineSeries,
-          {
-            priceLineVisible: false,
-            crosshairMarkerVisible: false,
-            ...(own
-              ? {
-                  priceFormat: { type: 'price', precision: 2, minMove: 0.01 },
-                  // RSI always shows 0 to 100, whatever the line does.
-                  autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }),
-                }
-              : { priceFormat: { type: 'price', precision: this.cc.pricePrecision, minMove: 10 ** -this.cc.pricePrecision } }),
-          },
-          paneIndex,
-        ),
+        config.kind === 'macd' && k === 0
+          ? chart.addSeries(HistogramSeries, options, paneIndex)
+          : chart.addSeries(LineSeries, { ...options, crosshairMarkerVisible: false }, paneIndex),
       );
     }
     const priceLines: IPriceLine[] = [];
     if (own) {
-      // The scale shows the levels (70, 50, 30) instead of its own round numbers (80, 40, 0…).
-      series[0].priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.08 }, textColor: 'rgba(0, 0, 0, 0)' });
-      series[0].getPane().setHeight(PANE_HEIGHT);
+      series[0].priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.08 }, textColor: this.scaleText(config) });
+      // The panes share the height in proportion to their stretch factors: given in pixels here.
+      const panes = [...kept, [series[0].getPane(), PANE_HEIGHT] as const];
+      const rest = total - panes.reduce((h, [, x]) => h + x, 0);
+      chart.panes()[0].setStretchFactor(Math.max(rest, MIN_CANDLES_HEIGHT));
+      for (const [pane, height] of panes) pane.setStretchFactor(height);
     }
-    if (config.kind === 'rsi') {
-      for (const level of [70, 50, 30]) {
-        priceLines.push(
-          series[0].createPriceLine({
-            price: level,
-            color: '',
-            lineWidth: 1,
-            lineStyle: level === 50 ? LineStyle.Dotted : LineStyle.Dashed,
-            axisLabelVisible: true,
-            axisLabelColor: 'rgba(0, 0, 0, 0)',
-          }),
-        );
-      }
+    for (const level of info.guides ?? []) {
+      priceLines.push(
+        series[0].createPriceLine({
+          price: level,
+          color: '',
+          lineWidth: 1,
+          lineStyle: isMiddle(level) ? LineStyle.Dotted : LineStyle.Dashed,
+          axisLabelVisible: !!info.percent,
+          axisLabelColor: 'rgba(0, 0, 0, 0)',
+        }),
+      );
     }
     this.style(series, priceLines, config);
     return { config, series, priceLines, live: new LiveIndicator(config) };
   }
 
+  /**
+   * An indicator pane's scale text. A 0-to-100 scale shows its guide lines (70, 50, 30) instead
+   * of its own round numbers; the others show theirs. Set on every pane: the chart passes one
+   * pane's scale options on to the panes made after it.
+   */
+  private scaleText(config: IndicatorConfig): string {
+    return INDICATORS[config.kind].percent ? 'rgba(0, 0, 0, 0)' : this.cc.themeColors.text;
+  }
+
   /** Colors, widths and visibility from the settings. */
-  private style(series: ISeriesApi<'Line'>[], priceLines: IPriceLine[], config: IndicatorConfig): void {
+  private style(series: ISeriesApi<SeriesType>[], priceLines: IPriceLine[], config: IndicatorConfig): void {
     series.forEach((s, k) => {
       const band = config.kind === 'bb' && k > 0;
       const maLine = config.kind === 'ma' ? config.lines![k] : null;
+      if (config.kind === 'macd' && k === 0) {
+        // The histogram: each bar has its own color.
+        s.applyOptions({ visible: !config.hidden, lastValueVisible: false });
+        return;
+      }
+      const second = (config.kind === 'macd' && k === 2) || (config.kind === 'stoch' && k === 1);
       s.applyOptions({
-        color: maLine ? maLine.color : band ? withAlpha(config.color, 0.75) : config.color,
+        color: maLine ? maLine.color : band ? withAlpha(config.color, 0.75) : second ? (config.color2 ?? config.color) : config.color,
         lineWidth: config.width as 1 | 2 | 3 | 4,
         // A Moving Averages line turned off in the settings is not drawn.
         visible: !config.hidden && (!maLine || maLine.on),
@@ -259,7 +293,7 @@ export class IndicatorManager {
     });
     priceLines.forEach((line) => {
       const level = line.options().price;
-      line.applyOptions({ color: withAlpha(config.color, level === 50 ? 0.25 : 0.45), axisLabelTextColor: withAlpha(config.color, 0.85) });
+      line.applyOptions({ color: withAlpha(config.kind === 'rsi' ? config.color : '#8a8a8a', isMiddle(level) ? 0.25 : 0.45), axisLabelTextColor: withAlpha(config.kind === 'rsi' ? config.color : '#8a8a8a', 0.85) });
     });
   }
 
@@ -368,7 +402,7 @@ export class IndicatorManager {
     for (const d of this.drawn) {
       const lines = tail ? d.live.update(candles, from) : d.live.full(candles);
       // Over the candles, values show with the prices' decimals (known once bars are loaded).
-      if (!tail && INDICATORS[d.config.kind].pane === 'main') {
+      if (!tail && !INDICATORS[d.config.kind].percent) {
         for (const s of d.series) s.applyOptions({ priceFormat: { type: 'price', precision, minMove: 10 ** -precision } });
       }
       d.series.forEach((s, k) => {
@@ -377,16 +411,30 @@ export class IndicatorManager {
           if (!tail) s.setData([]); // a line turned off
           return;
         }
-        if (!tail) s.setData(values.map((v, i) => point(this.times[i], v)));
-        else for (let i = from; i < values.length; i++) s.update(point(this.times[i], values[i]));
+        // MACD's histogram: each bar colored by its side of zero and whether it grows.
+        const at = d.config.kind === 'macd' && k === 0 ? (i: number) => bar(this.times[i], values[i], values[i - 1] ?? null) : (i: number) => point(this.times[i], values[i]);
+        if (!tail) s.setData(values.map((_, i) => at(i)));
+        else for (let i = from; i < values.length; i++) s.update(at(i));
       });
     }
   }
 }
 
-/** How many lines an indicator draws (sessions draw boxes, no lines). */
+/** How many lines an indicator draws (sessions draw boxes, no lines; MACD's histogram counts). */
 function lineCount(c: IndicatorConfig): number {
-  return c.kind === 'bb' ? 3 : c.kind === 'ma' ? (c.lines ?? []).length : c.kind === 'sessions' || c.kind === 'killzones' || c.kind === 'levels' ? 0 : 1;
+  if (c.kind === 'bb' || c.kind === 'macd') return 3;
+  if (c.kind === 'stoch') return 2;
+  if (c.kind === 'ma') return (c.lines ?? []).length;
+  return c.kind === 'sessions' || c.kind === 'killzones' || c.kind === 'levels' ? 0 : 1;
+}
+
+/** The middle guide (RSI's and the Stochastic's 50, MACD's zero): fainter, dotted. */
+function isMiddle(level: number): boolean {
+  return level === 50 || level === 0;
+}
+
+function bar(time: number, value: number | null, previous: number | null): HistogramData<Time> | WhitespaceData<Time> {
+  return value === null ? { time: time as UTCTimestamp } : { time: time as UTCTimestamp, value, color: macdBarColor(value, previous) };
 }
 
 function point(time: number, value: number | null): LineData<Time> | WhitespaceData<Time> {

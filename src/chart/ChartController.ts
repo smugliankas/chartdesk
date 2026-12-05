@@ -89,6 +89,13 @@ export class ChartController {
     return { ...THEMES[this.look.theme], background: this.look.background, text: effectiveTextColor(this.look) };
   }
 
+  private readonly appearanceListeners: ((a: Appearance) => void)[] = [];
+
+  /** Called after the colors change (a theme, the scale text), for what sets its own. */
+  onAppearance(fn: (a: Appearance) => void): void {
+    this.appearanceListeners.push(fn);
+  }
+
   applyAppearance(a: Appearance): void {
     const volumeColorsChanged = a.upColor !== this.look.upColor || a.downColor !== this.look.downColor;
     this.look = a;
@@ -127,6 +134,7 @@ export class ChartController {
     });
     this.volume.applyOptions({ visible: a.showVolume });
     if (volumeColorsChanged && this.data.length) this.volume.setData(this.data.map((c) => this.toVolumeData(c)));
+    for (const fn of this.appearanceListeners) fn(a);
   }
 
   /**

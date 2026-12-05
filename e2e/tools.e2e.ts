@@ -93,6 +93,33 @@ test('adds RSI in a pane of its own and removes it', async ({ app }) => {
   await expect(app.locator('.indicator-row')).toHaveCount(0);
 });
 
+test('adds the Stochastic, MACD and ATR, each in a pane of its own', async ({ app }) => {
+  for (const [item, title, values] of [
+    ['Stochastic', 'Stoch 14 1 3', 2],
+    ['MACD', 'MACD 12 26 close 9', 3],
+    ['Average True Range', 'ATR 14', 1],
+  ] as const) {
+    await app.locator('#indicatorsButton').click();
+    await app.locator('.indicator-item', { hasText: item }).click();
+    await app.keyboard.press('Escape');
+    const row = app.locator('.indicator-legend.in-pane .indicator-row', { hasText: title });
+    await expect(row).toHaveCount(1);
+    // A value per line (MACD: histogram, MACD, signal), all worked out.
+    await app.mouse.move(700, 895);
+    await expect(row.locator('.indicator-values span')).toHaveCount(values);
+    await expect(row.locator('.indicator-values')).not.toContainText('–');
+  }
+  await expect(app.locator('.indicator-legend.in-pane')).toHaveCount(3);
+
+  // MACD's settings: the slow length changes its name.
+  const macdRow = app.locator('.indicator-row', { hasText: 'MACD' });
+  await macdRow.dblclick();
+  const slow = app.locator('.indicator-settings .indicator-field', { hasText: 'Slow length' }).locator('input');
+  await slow.fill('30');
+  await slow.press('Enter');
+  await expect(macdRow.locator('.indicator-title')).toHaveText('MACD 12 30 close 9');
+});
+
 test('bar replay hides the drawings made before it, and shows them again after', async ({ app }) => {
   const area = await plotArea(app);
   await app.locator('#chart').click({ position: { x: 300, y: 300 } });

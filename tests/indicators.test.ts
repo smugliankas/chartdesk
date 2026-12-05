@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bollinger, ema, rma, rsi, sma, sourceOf, stdev, vwap } from '../src/indicators/math';
+import { atr, bollinger, ema, macd, rma, rsi, sma, sourceOf, stdev, stochastic, trueRange, vwap } from '../src/indicators/math';
+import { indicatorTitle, macdBarColor, newIndicator } from '../src/indicators/model';
 import type { Candle } from '../src/types';
 
 const close = [44.34, 44.09, 44.15, 43.61, 44.33, 44.83, 45.1, 45.42, 45.84, 46.08, 45.89, 46.03, 45.61, 46.28, 46.28, 46.0, 46.03, 46.41, 46.22, 45.64];
@@ -56,6 +57,66 @@ describe('indicator math', () => {
     expect(sourceOf(c, 'hl2')).toEqual([3]);
     expect(sourceOf(c, 'hlc3')).toEqual([3]);
     expect(sourceOf(c, 'ohlc4')).toEqual([2.5]);
+  });
+});
+
+describe('oscillators', () => {
+  const hlc = (rows: [number, number, number][]): Candle[] => rows.map(([high, low, close], i) => ({ time: i * 60, open: close, high, low, close }));
+  const bars = hlc([
+    [10, 8, 9],
+    [12, 9, 11],
+    [11, 10, 10.5],
+    [13, 10, 12],
+  ]);
+
+  it("ATR: Wilder's average of the true range, which reaches back to a gap's previous close", () => {
+    expect(trueRange(bars)).toEqual([2, 3, 1, 3]);
+    // A gap up: from the previous close 9 to the high 15 is more than the bar's own range.
+    expect(trueRange(hlc([[10, 8, 9], [15, 14, 14.5]]))).toEqual([2, 6]);
+    expect(atr(bars, 2)).toEqual([null, 2.5, 1.75, 2.375]);
+  });
+
+  it('Stochastic: where the close sits in the recent range, %D its average', () => {
+    const { k, d } = stochastic(bars, 3, 1, 2);
+    // Bar 2: range 8 to 12, close 10.5. Bar 3: range 9 to 13, close 12.
+    expect(k).toEqual([null, null, 62.5, 75]);
+    expect(d).toEqual([null, null, null, 68.75]);
+    // %K smoothed over 2 bars.
+    expect(stochastic(bars, 3, 2, 1).k).toEqual([null, null, null, 68.75]);
+    // A flat stretch has no place in its range.
+    const flat = hlc([
+      [5, 5, 5],
+      [5, 5, 5],
+      [6, 4, 5],
+    ]);
+    expect(stochastic(flat, 2, 1, 1).k).toEqual([null, null, 50]);
+  });
+
+  it('MACD: fast EMA less slow EMA; the signal is an EMA of it from its first value', () => {
+    const values = Array.from({ length: 30 }, (_, i) => 100 + 10 * Math.sin(i / 3));
+    const m = macd(values, 3, 5, 2);
+    const fast = ema(values, 3);
+    const slow = ema(values, 5);
+    expect(m.macd.slice(0, 4)).toEqual([null, null, null, null]);
+    for (let i = 4; i < 30; i++) expect(m.macd[i]).toBeCloseTo(fast[i]! - slow[i]!, 10);
+    // The signal's first value is the mean of the first two MACD values, then the EMA.
+    expect(m.signal[4]).toBeNull();
+    expect(m.signal[5]).toBeCloseTo((m.macd[4]! + m.macd[5]!) / 2, 10);
+    expect(m.signal[6]).toBeCloseTo((2 / 3) * m.macd[6]! + (1 / 3) * m.signal[5]!, 10);
+    for (let i = 5; i < 30; i++) expect(m.histogram[i]).toBeCloseTo(m.macd[i]! - m.signal[i]!, 10);
+  });
+
+  it('MACD histogram colors: green above zero, red below, paler as bars shrink', () => {
+    expect(macdBarColor(2, 1)).toBe('#26a69a');
+    expect(macdBarColor(1, 2)).toBe('#b2dfdb');
+    expect(macdBarColor(-2, -1)).toBe('#ff5252');
+    expect(macdBarColor(-1, -2)).toBe('#ffcdd2');
+  });
+
+  it("start with TradingView's settings and name themselves like it", () => {
+    expect(indicatorTitle(newIndicator('macd', [], 'a'))).toBe('MACD 12 26 close 9');
+    expect(indicatorTitle(newIndicator('stoch', [], 'b'))).toBe('Stoch 14 1 3');
+    expect(indicatorTitle(newIndicator('atr', [], 'c'))).toBe('ATR 14');
   });
 });
 

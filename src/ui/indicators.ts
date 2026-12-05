@@ -3,7 +3,7 @@ import { SOURCES, type Source } from '../indicators/math';
 import { PERIOD_NAMES, type LevelDef, type LevelLineStyle } from '../indicators/levels';
 import { convertTime, sessionZones, type SessionDef } from '../indicators/sessions';
 import type { SessionLabelAlign, SessionLabelPlace } from '../indicators/model';
-import { INDICATOR_COLORS, INDICATOR_KINDS, INDICATORS, indicatorTitle, maLineName, type IndicatorConfig, type MaLine } from '../indicators/model';
+import { INDICATOR_COLORS, INDICATOR_KINDS, INDICATORS, indicatorTitle, macdBarColor, maLineName, NUMBER_DEFAULTS, type IndicatorConfig, type MaLine } from '../indicators/model';
 import { enhanceSelect } from './selectMenu';
 import { ICONS } from './tools';
 
@@ -164,7 +164,7 @@ export function setupIndicatorsUi(opts: {
         const line = config.kind === 'ma' ? config.lines?.[k] : undefined;
         if (config.kind === 'ma' && !line?.on) return;
         const span = document.createElement('span');
-        span.style.color = line?.color ?? config.color;
+        span.style.color = line?.color ?? lineColor(config, k, x);
         const value = x === null ? '–' : manager.format(config, x);
         // Moving Averages has several lines: each value says which one it is.
         span.textContent = line ? `${maLineName(line)} ${value}` : value;
@@ -172,6 +172,13 @@ export function setupIndicatorsUi(opts: {
       });
       r.values.replaceChildren(...spans);
     }
+  }
+
+  /** The color a value shows in: its line's, or a MACD histogram bar's (green or red by its side of zero). */
+  function lineColor(config: IndicatorConfig, k: number, value: number | null): string {
+    if (config.kind === 'macd' && k === 0) return value === null ? config.color : macdBarColor(value, null);
+    if ((config.kind === 'macd' && k === 2) || (config.kind === 'stoch' && k === 1)) return config.color2 ?? config.color;
+    return config.color;
   }
 
   manager.onChange(render);
@@ -247,31 +254,34 @@ export function setupIndicatorsUi(opts: {
     const current = () => manager.list.find((c) => c.id === id)!;
     const set = (patch: Partial<IndicatorConfig>) => manager.update(id, patch);
 
-    if (info.fields.includes('length')) {
-      const input = numberInput(config.length, 1, 500, 1);
-      input.addEventListener('change', () => {
-        const n = Math.round(Number(input.value));
-        if (n >= 1 && n <= 500) set({ length: n });
-        else input.value = String(current().length);
-      });
-      field('Length', input);
-    }
-    if (info.fields.includes('mult')) {
-      const input = numberInput(config.mult, 0.1, 10, 0.1);
-      input.addEventListener('change', () => {
-        const m = Number(input.value);
-        if (m > 0 && m <= 10) set({ mult: m });
-        else input.value = String(current().mult);
-      });
-      field('Std. deviations', input);
-    }
-    if (info.fields.includes('source')) {
-      const select = document.createElement('select');
-      for (const s of SOURCES) select.append(new Option(s, s));
-      select.value = config.source;
-      select.addEventListener('change', () => set({ source: select.value as Source }));
-      field('Source', select);
-      enhanceSelect(select);
+    // The settings in the order the indicator lists them (MACD: fast, slow, source, signal).
+    for (const f of info.fields) {
+      if (f === 'source') {
+        const select = document.createElement('select');
+        for (const x of SOURCES) select.append(new Option(x, x));
+        select.value = config.source;
+        select.addEventListener('change', () => set({ source: select.value as Source }));
+        field('Source', select);
+        enhanceSelect(select);
+      } else if (f === 'mult') {
+        const input = numberInput(config.mult, 0.1, 10, 0.1);
+        input.addEventListener('change', () => {
+          const m = Number(input.value);
+          if (m > 0 && m <= 10) set({ mult: m });
+          else input.value = String(current().mult);
+        });
+        field('Std. deviations', input);
+      } else {
+        // Lengths and the other whole numbers: from 1 to 500.
+        const value = (c: IndicatorConfig) => (f === 'length' ? c.length : (c[f] ?? NUMBER_DEFAULTS[f]));
+        const input = numberInput(value(config), 1, 500, 1);
+        input.addEventListener('change', () => {
+          const n = Math.round(Number(input.value));
+          if (n >= 1 && n <= 500) set({ [f]: n });
+          else input.value = String(value(current()));
+        });
+        field(info.labels?.[f] ?? 'Length', input);
+      }
     }
     if (config.kind === 'sessions' || config.kind === 'killzones') {
       panel.classList.add('wide');
@@ -282,11 +292,15 @@ export function setupIndicatorsUi(opts: {
     }
     panel.classList.remove('wide');
     if (config.kind !== 'ma' && config.kind !== 'levels') {
-      const color = document.createElement('input');
-      color.type = 'color';
-      color.value = config.color;
-      color.addEventListener('input', () => set({ color: color.value }));
-      field('Color', color);
+      // Two lines (MACD and its signal, %K and %D): a color each.
+      const names = config.kind === 'macd' ? ['MACD color', 'Signal color'] : config.kind === 'stoch' ? ['%K color', '%D color'] : ['Color'];
+      names.forEach((name, k) => {
+        const color = document.createElement('input');
+        color.type = 'color';
+        color.value = k === 0 ? config.color : (config.color2 ?? config.color);
+        color.addEventListener('input', () => set(k === 0 ? { color: color.value } : { color2: color.value }));
+        field(name, color);
+      });
     }
 
     // The periods first: they are what this one is about.

@@ -2,7 +2,7 @@ import type { Source } from './math';
 import { DEFAULT_LEVELS, type LevelDef, type LevelLineStyle } from './levels';
 import { DEFAULT_SESSION_ZONE, DEFAULT_SESSIONS, type SessionDef } from './sessions';
 
-export type IndicatorKind = 'ma' | 'bb' | 'vwap' | 'rsi' | 'sessions' | 'killzones' | 'levels';
+export type IndicatorKind = 'ma' | 'bb' | 'vwap' | 'rsi' | 'stoch' | 'macd' | 'atr' | 'sessions' | 'killzones' | 'levels';
 
 /** Where a session's name goes: above its box, inside at its top or bottom, or below it. */
 export type SessionLabelPlace = 'above' | 'top' | 'bottom' | 'below';
@@ -59,7 +59,18 @@ export interface IndicatorConfig {
   levels?: LevelDef[];
   lineStyle?: LevelLineStyle;
   history?: boolean;
+  /** MACD: the slow EMA's length (`length` is the fast one) and the signal line's. */
+  slow?: number;
+  signal?: number;
+  /** Stochastic: bars %K is averaged over (`length` is %K's own), and %D's. */
+  kSmooth?: number;
+  dSmooth?: number;
+  /** The second line's color: MACD's signal, the Stochastic's %D. */
+  color2?: string;
 }
+
+/** A number setting of an indicator besides its length. */
+export type NumberField = 'slow' | 'signal' | 'kSmooth' | 'dSmooth';
 
 export interface IndicatorInfo {
   name: string;
@@ -71,7 +82,13 @@ export interface IndicatorInfo {
   /** Lengths to start with: the first indicator of this kind gets the first one, the next the second… */
   lengths: number[];
   /** Which settings it has. */
-  fields: ('length' | 'source' | 'mult')[];
+  fields: ('length' | 'source' | 'mult' | NumberField)[];
+  /** What the settings call them, where not just "Length". */
+  labels?: Partial<Record<'length' | NumberField, string>>;
+  /** In its own pane: from 0 to 100 (RSI, Stochastic), its scale showing only its guide lines. */
+  percent?: boolean;
+  /** In its own pane: lines across it at these values (70 and 30 for the RSI). */
+  guides?: number[];
 }
 
 export const INDICATORS: Record<IndicatorKind, IndicatorInfo> = {
@@ -130,6 +147,37 @@ export const INDICATORS: Record<IndicatorKind, IndicatorInfo> = {
     pane: 'own',
     lengths: [14],
     fields: ['length', 'source'],
+    percent: true,
+    guides: [70, 50, 30],
+  },
+  stoch: {
+    name: 'Stochastic',
+    short: 'Stoch',
+    description: 'Where the close sits in the recent range, 0 to 100 (%K), with its average (%D); 80 and 20 mark the extremes.',
+    pane: 'own',
+    lengths: [14],
+    fields: ['length', 'kSmooth', 'dSmooth'],
+    labels: { length: '%K length', kSmooth: '%K smoothing', dSmooth: '%D smoothing' },
+    percent: true,
+    guides: [80, 50, 20],
+  },
+  macd: {
+    name: 'MACD',
+    short: 'MACD',
+    description: 'The fast EMA less the slow one, its signal line and the histogram between them, in its own pane.',
+    pane: 'own',
+    lengths: [12],
+    fields: ['length', 'slow', 'source', 'signal'],
+    labels: { length: 'Fast length', slow: 'Slow length', signal: 'Signal length' },
+    guides: [0],
+  },
+  atr: {
+    name: 'Average True Range',
+    short: 'ATR',
+    description: "How far price moves in a bar, on average (Wilder's average of the true range), in its own pane.",
+    pane: 'own',
+    lengths: [14],
+    fields: ['length'],
   },
 };
 
@@ -143,9 +191,8 @@ export function indicatorTitle(c: IndicatorConfig): string {
   const info = INDICATORS[c.kind];
   const parts = [c.kind === 'ma' || c.kind === 'sessions' || c.kind === 'killzones' ? info.name : info.short];
   if (c.kind === 'levels') return levelsTitle(c);
-  if (info.fields.includes('length')) parts.push(String(c.length));
-  if (info.fields.includes('source')) parts.push(c.source);
-  if (info.fields.includes('mult')) parts.push(String(c.mult));
+  // In the order of the settings, as TradingView writes them: "MACD 12 26 close 9", "Stoch 14 1 3".
+  for (const f of info.fields) parts.push(f === 'source' ? c.source : String(f === 'length' ? c.length : f === 'mult' ? c.mult : (c[f] ?? NUMBER_DEFAULTS[f])));
   return parts.join(' ');
 }
 
@@ -172,6 +219,9 @@ export function newIndicator(kind: IndicatorKind, existing: readonly IndicatorCo
   const color = INDICATOR_COLORS.find((c) => !used.has(c)) ?? INDICATOR_COLORS[existing.length % INDICATOR_COLORS.length];
   const config: IndicatorConfig = { id, kind, length, source: defaultSource(kind), mult: 2, color, width: kind === 'bb' ? 1 : 2 };
   if (kind === 'ma') config.lines = DEFAULT_MA_LINES.map((l) => ({ ...l }));
+  // Two lines, in TradingView's blue and orange.
+  if (kind === 'macd') Object.assign(config, { slow: NUMBER_DEFAULTS.slow, signal: NUMBER_DEFAULTS.signal, color: '#2962ff', color2: '#ff6d00', width: 1 });
+  if (kind === 'stoch') Object.assign(config, { kSmooth: NUMBER_DEFAULTS.kSmooth, dSmooth: NUMBER_DEFAULTS.dSmooth, color: '#2962ff', color2: '#ff6d00', width: 1 });
   if (kind === 'levels') Object.assign(config, { levels: DEFAULT_LEVELS.map((l) => ({ ...l })), lineStyle: 'dashed', history: false, showNames: true, width: 1 });
   if (kind === 'sessions' || kind === 'killzones') {
     const killzones = kind === 'killzones';
@@ -187,6 +237,18 @@ export function newIndicator(kind: IndicatorKind, existing: readonly IndicatorCo
   }
   return config;
 }
+
+/**
+ * A MACD histogram bar's color, as TradingView has them: green above zero, red below, each
+ * paler while the bars shrink back toward zero.
+ */
+export function macdBarColor(value: number, previous: number | null): string {
+  const growing = previous === null || Math.abs(value) >= Math.abs(previous);
+  return value >= 0 ? (growing ? '#26a69a' : '#b2dfdb') : growing ? '#ff5252' : '#ffcdd2';
+}
+
+/** The other numbers' usual values (TradingView's). */
+export const NUMBER_DEFAULTS: Record<NumberField, number> = { slow: 26, signal: 9, kSmooth: 1, dSmooth: 3 };
 
 /** Lengths traders often use, for when the usual ones of a kind are all on the chart. */
 const MORE_LENGTHS = [9, 10, 21, 30, 34, 55, 89, 144, 150, 233, 300];

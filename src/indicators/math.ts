@@ -137,3 +137,68 @@ export function vwap(candles: readonly Candle[], source: Source = 'hlc3'): (numb
   }
   return out;
 }
+
+/** True range (Pine's ta.tr): the bar's high to low, stretched to the previous close if it gapped. */
+export function trueRange(candles: readonly Candle[]): number[] {
+  return candles.map((c, i) => (i === 0 ? c.high - c.low : Math.max(c.high - c.low, Math.abs(c.high - candles[i - 1].close), Math.abs(c.low - candles[i - 1].close))));
+}
+
+/** Average true range (Pine's ta.atr): Wilder's average of the true range. */
+export function atr(candles: readonly Candle[], n: number): (number | null)[] {
+  return rma(trueRange(candles), n);
+}
+
+/** SMA of a series with gaps (nulls): null wherever the last n values include one, as in Pine. */
+function smaOfGaps(values: readonly (number | null)[], n: number): (number | null)[] {
+  const out: (number | null)[] = new Array(values.length).fill(null);
+  let sum = 0;
+  let gaps = 0;
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i];
+    if (v === null) gaps++;
+    else sum += v;
+    if (i >= n) {
+      const old = values[i - n];
+      if (old === null) gaps--;
+      else sum -= old;
+    }
+    if (i >= n - 1 && gaps === 0) out[i] = sum / n;
+  }
+  return out;
+}
+
+/**
+ * Stochastic (TradingView's "Stoch"): %K is where the close sits in the range of the last
+ * `kLength` bars (0 at the lowest low, 100 at the highest high), averaged over `kSmooth` bars;
+ * %D is %K averaged over `dSmooth` bars.
+ */
+export function stochastic(candles: readonly Candle[], kLength: number, kSmooth: number, dSmooth: number): { k: (number | null)[]; d: (number | null)[] } {
+  const raw: (number | null)[] = candles.map((c, i) => {
+    if (i < kLength - 1) return null;
+    let hi = -Infinity;
+    let lo = Infinity;
+    for (let j = i - kLength + 1; j <= i; j++) {
+      hi = Math.max(hi, candles[j].high);
+      lo = Math.min(lo, candles[j].low);
+    }
+    // A range of zero (a flat market) has no place in it: no value, as in Pine.
+    return hi === lo ? null : (100 * (c.close - lo)) / (hi - lo);
+  });
+  const k = smaOfGaps(raw, kSmooth);
+  const d = smaOfGaps(k, dSmooth);
+  return { k, d };
+}
+
+/**
+ * MACD (Pine's ta.macd): the fast EMA less the slow one, its signal line (an EMA of it), and
+ * the histogram between them.
+ */
+export function macd(values: readonly number[], fast: number, slow: number, signal: number): { macd: (number | null)[]; signal: (number | null)[]; histogram: (number | null)[] } {
+  const f = ema(values, fast);
+  const s = ema(values, slow);
+  const line = f.map((x, i) => (x === null || s[i] === null ? null : x - s[i]!));
+  // The signal starts once the MACD line has `signal` values (it is null until the slow EMA starts).
+  const first = line.findIndex((x) => x !== null);
+  const sig = first < 0 ? line.map(() => null) : [...new Array<null>(first).fill(null), ...ema(line.slice(first) as number[], signal)];
+  return { macd: line, signal: sig, histogram: line.map((x, i) => (x === null || sig[i] === null ? null : x - sig[i]!)) };
+}

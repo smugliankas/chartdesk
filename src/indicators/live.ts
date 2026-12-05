@@ -7,8 +7,8 @@
  */
 
 import type { Candle } from '../types';
-import { bollinger, ema, rma, rsi, sma, sourceOf, vwap, type Source } from './math';
-import type { IndicatorConfig } from './model';
+import { atr, bollinger, ema, macd, rma, rsi, sma, sourceOf, stochastic, vwap, type Source } from './math';
+import { NUMBER_DEFAULTS, type IndicatorConfig } from './model';
 
 type Line = (number | null)[];
 
@@ -99,6 +99,19 @@ export class LiveIndicator {
         this.lines = [b.basis, b.upper, b.lower];
         break;
       }
+      case 'macd': {
+        const m = macd(src, c.length, c.slow ?? NUMBER_DEFAULTS.slow, c.signal ?? NUMBER_DEFAULTS.signal);
+        this.lines = [m.histogram, m.macd, m.signal];
+        break;
+      }
+      case 'stoch': {
+        const st = stochastic(candles, c.length, c.kSmooth ?? NUMBER_DEFAULTS.kSmooth, c.dSmooth ?? NUMBER_DEFAULTS.dSmooth);
+        this.lines = [st.k, st.d];
+        break;
+      }
+      case 'atr':
+        this.lines = [atr(candles, c.length)];
+        break;
       default:
         this.lines = [];
     }
@@ -108,6 +121,9 @@ export class LiveIndicator {
   /** Works out bars `from` to the end again (the bars before it have not changed). */
   update(candles: readonly Candle[], from: number): Line[] {
     const c = this.config;
+    // These look back over averages of averages: a full pass (a few thousand steps) is quick
+    // enough for a live price, and can't drift from it.
+    if (c.kind === 'macd' || c.kind === 'stoch' || c.kind === 'atr') return this.full(candles);
     for (let i = Math.max(0, from); i < candles.length; i++) {
       this.src[i] = sourceAt(candles[i], c.source);
       switch (c.kind) {

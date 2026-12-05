@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- New indicators, each in a pane of its own, worked out like TradingView's: **MACD** (fast and
+  slow EMA, signal line, and a histogram green above zero and red below, paler as it shrinks),
+  **Stochastic** (%K and %D, with 80, 50 and 20 marked) and **Average True Range**. Each has
+  its own lengths and colors in its settings.
+- Indicator panes keep their heights when another one is added; the room comes from the
+  candles. MACD and ATR show their own scale numbers.
+
 ## v0.7.1
 
 Fixes cTrader in the desktop app, which got no data in v0.7.0; Tauri 2.13.
