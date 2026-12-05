@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Removing an indicator deletes the alerts set on it (they stayed in the Alerts list). Alerts
+  left from indicators removed earlier are cleared when the app opens.
+- The loading line over the chart no longer animates while it is hidden: it kept the page
+  redrawing all the time, which costs battery and could make text shimmer in the desktop app's
+  dialogs (seen in the indicator alert dialog).
+
 ## v0.8.0
 
 MACD, Stochastic, ATR, Supertrend and a volume profile; alerts on indicators (PDH/PDL too);

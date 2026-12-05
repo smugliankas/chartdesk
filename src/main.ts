@@ -205,6 +205,26 @@ function applyAppearance(a: Appearance): void {
 const alerts = new AlertManager();
 // Indicator alerts follow their own bars, whatever the chart shows.
 new IndicatorAlertWatcher(alerts);
+
+/**
+ * An indicator's alerts go with it: taking it off the chart deletes them (each keeps the
+ * indicator's id in its copy of the settings). Returns how many went.
+ */
+function dropAlertsOfRemovedIndicators(): number {
+  const ids = new Set(indicators.list.map((c) => c.id));
+  const gone = alerts.all.filter((a) => a.indicator && !ids.has(a.indicator.config.id));
+  for (const a of gone) alerts.remove(a.id);
+  return gone.length;
+}
+// Alerts left from indicators removed before this was so.
+dropAlertsOfRemovedIndicators();
+indicators.onChange(() => {
+  const n = dropAlertsOfRemovedIndicators();
+  if (!n) return;
+  const text = `Deleted the indicator's ${n === 1 ? 'alert' : `${n} alerts`} with it.`;
+  status.set(text);
+  setTimeout(() => status.text === text && status.ready(), 4000);
+});
 // Desktop app: alerts keep working after the window is closed (Settings → Alerts).
 const alertsInBackground = setupBackgroundAlerts(alerts);
 

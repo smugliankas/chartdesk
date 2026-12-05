@@ -171,6 +171,25 @@ test('an alert on an indicator fires when the price crosses its line', async ({ 
   await expect(app.locator('#alertsPanel .alert-row')).toContainText('Fired');
 });
 
+test("removing an indicator deletes its alerts", async ({ app }) => {
+  await app.keyboard.press('/');
+  await app.keyboard.type('rsi');
+  await app.keyboard.press('Enter');
+  await app.keyboard.press('Escape');
+  const row = app.locator('.indicator-row', { hasText: 'RSI' });
+  await row.hover();
+  await row.locator('.ind-alert').click();
+  await app.locator('.indicator-alert-dialog .create').click();
+  await app.locator('#alerts').click();
+  await expect(app.locator('#alertsPanel .alert-row')).toHaveCount(1);
+  await app.locator('#alerts').click();
+  await row.hover();
+  await row.locator('.ind-remove').click();
+  await expect(app.locator('#status')).toHaveText("Deleted the indicator's alert with it.");
+  await app.locator('#alerts').click();
+  await expect(app.locator('#alertsPanel .alert-row')).toHaveCount(0);
+});
+
 test('an alert on an oscillator is set against a value; not on a volume profile', async ({ app }) => {
   await app.keyboard.press('/');
   await app.keyboard.type('rsi');

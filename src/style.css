@@ -1374,17 +1374,24 @@ dialog[open]::backdrop {
   position: absolute;
   top: 0;
   bottom: 0;
+  left: 0;
   width: 35%;
   background: linear-gradient(90deg, transparent, var(--accent), transparent);
+}
+
+/* Only while it shows: running all the time, it had the page repaint every frame (in Safari's
+   engine, the desktop app's, text in a dialog over it shimmered). A transform needs no layout. */
+#loadingBar.active::before {
   animation: loading-slide 1s ease-in-out infinite;
 }
 
 @keyframes loading-slide {
   from {
-    left: -35%;
+    transform: translateX(-100%);
   }
+  /* The bar's full width: 100 / 35 of the slider's own. */
   to {
-    left: 100%;
+    transform: translateX(285.8%);
   }
 }
 
@@ -1476,10 +1483,12 @@ body.light #tooltip {
     transform: none;
   }
 
-  /* The loading line glows in place instead of sliding. */
+  /* The loading line glows in place instead of sliding (and only while it shows). */
   #loadingBar::before {
-    left: 0;
     width: 100%;
+  }
+
+  #loadingBar.active::before {
     animation: loading-glow 1.2s ease-in-out infinite alternate;
   }
 }
