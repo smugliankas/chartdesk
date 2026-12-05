@@ -23,6 +23,9 @@
   --active-border: rgba(80, 150, 255, 0.85);
   --active-text: #ffffff;
   --active-glow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 12px rgba(43, 127, 255, 0.22);
+  /* The thin outer line every pill button has (like the theme toggle), so none looks loose. */
+  --button-line: rgba(255, 255, 255, 0.12);
+  --primary-line: rgba(80, 150, 255, 0.85);
   --focus-ring: 0 0 0 3px rgba(43, 127, 255, 0.25);
   --shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
   --shadow-sm: 0 6px 18px rgba(0, 0, 0, 0.4);
@@ -74,6 +77,8 @@ body.light {
   --gain: #089981;
   --loss: #f23645;
   --active-glow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 2px 8px rgba(21, 93, 252, 0.1);
+  --button-line: rgba(0, 0, 0, 0.14);
+  --primary-line: #1447e6;
   --focus-ring: 0 0 0 3px rgba(21, 93, 252, 0.18);
   --shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
   --shadow-sm: 0 6px 18px rgba(0, 0, 0, 0.1);
@@ -130,6 +135,7 @@ button,
   align-items: center;
   justify-content: center;
   gap: 6px;
+  border-color: var(--button-line);
   cursor: pointer;
   user-select: none;
 }
@@ -142,6 +148,7 @@ button:hover:not(:disabled),
 /* The main action of a dialog or card (Rhea: solid blue pill). */
 button.primary,
 button.primary:hover:not(:disabled) {
+  border-color: var(--primary-line);
   background: var(--primary);
   color: var(--primary-text);
   font-weight: 500;
@@ -169,8 +176,23 @@ button.active:hover:not(:disabled) {
 button.icon {
   width: 28px;
   padding: 0;
+  border-color: transparent;
   border-radius: var(--r-sm);
   background: transparent;
+}
+
+/* Bare buttons drawn without a fill have no outer line either (selected ones keep theirs). */
+.tab-close,
+.tab-add,
+.tool,
+.tool-more,
+.wl-remove,
+.symbol-watch,
+.ot-fold,
+.ot-pick,
+.palette-swatch,
+.settings-tab {
+  border-color: transparent;
 }
 
 button.icon svg {
@@ -847,10 +869,12 @@ kbd {
   padding: 2px;
   border-radius: var(--r-pill);
   background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--button-line);
 }
 
 .segmented button {
   height: 24px;
+  border-color: transparent;
   border-radius: var(--r-pill);
   background: transparent;
   min-width: 70px;
@@ -2892,6 +2916,7 @@ body.light .wl-section:hover {
 
 .confirm-primary,
 .confirm-primary:hover:not(:disabled) {
+  border-color: var(--primary-line);
   background: var(--primary);
   color: var(--primary-text);
   font-weight: 500;

@@ -174,10 +174,11 @@ see [Code signing policy](#code-signing-policy)), so the system warns the first 
   in Terminal once.
 - **Windows:** on "Windows protected your PC", click **More info**, then **Run anyway**.
 
-**Updates:** the desktop app looks for a new version when it starts (and every few hours). When
+**Updates:** the desktop app looks for a new version when it starts (and every hour). When
 there is one, a card offers to install it; the app restarts with the new version, and your
-drawings and settings stay. Settings → Updates shows the version and checks by hand. Updates
-are signed, and the app installs only ones signed with ChartDesk's own key.
+drawings and settings stay. Settings → Updates shows the version, checks by hand and
+installs what it finds. Updates are signed, and the app installs only ones signed with
+ChartDesk's own key.
 
 **Alerts with the window closed:** ChartDesk checks alerts itself, on the live prices it
 receives, so they work while it runs. With alerts waiting, closing the window leaves the app

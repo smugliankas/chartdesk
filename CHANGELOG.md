@@ -1,7 +1,20 @@
 # Changelog
 
-## Unreleased
+## v0.9.1
 
+Fewer and calmer tooltips, updates installed right from Settings and found sooner, one look
+for every button.
+
+- Tooltips wait a moment (like TradingView) before they show, and the ones that only repeat
+  what is plain are gone: chart tabs, a tab's ×, the + for a new tab, the × of the Indicators
+  dialog and of notifications, the color names on the drawing palette.
+- Settings → Updates: when a newer version is found, "Update and restart" is right there, with
+  the download's progress; no need to close Settings and look for the card.
+- Updates are found sooner: the app looks every hour, counted by the clock, and again when you
+  come back to the window. Before, it looked every 6 hours by a timer that stops while the
+  computer sleeps, so a new version could show up a day or more late.
+- Every button has the same thin outer line as the theme toggle; filled ones (Done, Update and
+  restart) no longer look like they float.
 - README rewritten for traders: what ChartDesk does, grouped, with buttons at the top to open
   it in the browser or download it, and the privacy section naming GitHub (updates) and
   Telegram too. Running from source, building and adding a data source moved to

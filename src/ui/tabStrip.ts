@@ -35,7 +35,7 @@ export function createTabStrip(host: HTMLElement, o: Options): (state: TabsState
   add.type = 'button';
   add.className = 'tab-add';
   add.innerHTML = ICONS.add;
-  add.title = 'New tab';
+  add.setAttribute('aria-label', 'New tab');
   add.addEventListener('click', () => o.onAdd());
   strip.append(list, add);
   // More tabs than fit scroll sideways; a mouse wheel's up and down scrolls them too.
@@ -62,7 +62,7 @@ export function createTabStrip(host: HTMLElement, o: Options): (state: TabsState
     el.setAttribute('aria-selected', String(tab.id === state.active));
     el.tabIndex = tab.id === state.active ? 0 : -1;
     const tf = TF_LABELS[tab.timeframe];
-    el.title = `${tab.symbol || 'No symbol'} · ${tf} · ${o.sourceName(tab.provider)}`;
+    el.setAttribute('aria-label', `${tab.symbol || 'No symbol'} · ${tf} · ${o.sourceName(tab.provider)}`);
 
     const name = document.createElement('span');
     name.className = 'tab-symbol';
@@ -77,7 +77,7 @@ export function createTabStrip(host: HTMLElement, o: Options): (state: TabsState
       close.type = 'button';
       close.className = 'tab-close';
       close.innerHTML = ICONS.close;
-      close.title = 'Close tab';
+      close.setAttribute('aria-label', 'Close tab');
       close.addEventListener('pointerdown', (e) => e.stopPropagation());
       close.addEventListener('click', (e) => {
         e.stopPropagation();

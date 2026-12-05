@@ -127,7 +127,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     const s = document.createElement('button');
     s.className = 'palette-swatch';
     s.style.background = c;
-    s.title = c;
+    s.setAttribute('aria-label', c);
     s.addEventListener('click', () => {
       setColor(c);
       palette.classList.add('hidden');

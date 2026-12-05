@@ -37,7 +37,7 @@ export function setupIndicatorsUi(opts: {
     <div class="indicator-dialog-box" role="dialog" aria-label="Indicators">
       <div class="indicator-dialog-head">
         <span class="indicator-dialog-title">Indicators</span>
-        <button type="button" class="indicator-dialog-close" title="Close">${ICONS.close}</button>
+        <button type="button" class="indicator-dialog-close" aria-label="Close">${ICONS.close}</button>
       </div>
       <input class="indicator-search" type="text" spellcheck="false" autocomplete="off" placeholder="Search" />
       <div class="indicator-dialog-body">

@@ -91,7 +91,7 @@ export function showToast(title: string, body: string): void {
   text.append(strong, p);
   const close = document.createElement('button');
   close.className = 'icon';
-  close.title = 'Dismiss';
+  close.setAttribute('aria-label', 'Dismiss');
   close.textContent = '×';
   close.addEventListener('click', () => toast.remove());
   toast.append(text, close);
