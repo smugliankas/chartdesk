@@ -13,6 +13,9 @@
   longer history on small timeframes, follow it.
 - Removing an indicator deletes the alerts set on it (they stayed in the Alerts list). Alerts
   left from indicators removed earlier are cleared when the app opens.
+- The time scale marks a new day at midnight in your own time zone, as TradingView does. It
+  used UTC's midnight: in New York the day's date stood at 19:00 the evening before, in
+  Istanbul at 03:00; hours were counted from UTC too.
 - Drop-down buttons no longer shrink while pressed: the wide ones in the indicator alert
   dialog visibly jumped.
 - The loading line over the chart no longer animates while it is hidden: it kept the page

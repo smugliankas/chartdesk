@@ -1,7 +1,7 @@
 import { formatDateTime, MONTHS } from '../format';
 import {
   CandlestickSeries,
-  createChart,
+  createChartEx,
   CrosshairMode,
   HistogramSeries,
   LineStyle,
@@ -15,6 +15,7 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts';
 import type { Candle } from '../types';
+import { LocalTimeScaleBehavior } from './localTicks';
 import { APP_FONT, contrastText, defaultAppearance, effectiveTextColor, THEMES, withAlpha, type Appearance, type ThemeColors } from './appearance';
 
 /**
@@ -46,7 +47,8 @@ export class ChartController {
   private dataListeners: ((change: 'all' | 'last') => void)[] = [];
 
   constructor(container: HTMLElement) {
-    this.chart = createChart(container, {
+    // Labels on the time scale are placed by local time (a day's at local midnight): see localTicks.ts.
+    this.chart = createChartEx(container, new LocalTimeScaleBehavior(), {
       autoSize: true,
       layout: {
         // The license's attribution and link to tradingview.com are given in the About dialog instead (see index.html).
@@ -64,7 +66,7 @@ export class ChartController {
       localization: {
         timeFormatter: (time: Time) => formatFull(time as number),
       },
-    });
+    }) as IChartApi;
 
     this.candles = this.chart.addSeries(CandlestickSeries);
 
