@@ -7,6 +7,8 @@
   with live updates, the watchlist and symbol search. These are trade.xyz's perpetual futures,
   named the way brokers name them (XAUUSD, USOIL); "gold" or "nasdaq" finds them too.
   Hyperliquid keeps only the latest 5,000 bars of each timeframe.
+  It comes right after cTrader in the list of sources; Bybit and Binance TradFi, which keep
+  longer history on small timeframes, follow it.
 - Removing an indicator deletes the alerts set on it (they stayed in the Alerts list). Alerts
   left from indicators removed earlier are cleared when the app opens.
 - Drop-down buttons no longer shrink while pressed: the wide ones in the indicator alert

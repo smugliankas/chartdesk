@@ -18,7 +18,7 @@ export const cTrader = IS_DESKTOP
   : null;
 
 /** All available data sources, in the order they appear in the UI. Add new providers here. */
-export const PROVIDERS: readonly DataProvider[] = [binance, ...(cTrader ? [cTrader] : []), bybitTradFi, binanceTradFi, hyperliquid, csv];
+export const PROVIDERS: readonly DataProvider[] = [binance, ...(cTrader ? [cTrader] : []), hyperliquid, bybitTradFi, binanceTradFi, csv];
 
 export function getProvider(id: string): DataProvider {
   return PROVIDERS.find((p) => p.id === id) ?? PROVIDERS[0];
