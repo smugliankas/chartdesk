@@ -1,6 +1,6 @@
 [package]
 name = "chartdesk"
-version = "0.9.1"
+version = "0.10.0"
 description = "ChartDesk: open-source, local-first charting app"
 authors = ["smugliankas"]
 license = "AGPL-3.0-only"

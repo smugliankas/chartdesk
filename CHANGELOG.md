@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## v0.10.0
+
+Symbol icons everywhere a symbol is named (flags, coins, our own badges), and tabs from the
+keyboard in the desktop app.
 
 - Symbol icons in the symbol search, the watchlist, the chart tabs and the symbol box: a forex
   pair shows its two flags split along a diagonal (EUR/USD: the euro's flag top left, the
