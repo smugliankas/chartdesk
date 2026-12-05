@@ -1,6 +1,7 @@
 import { getProvider, type DataProvider, type Quote, type SymbolInfo } from '../providers';
 import { showContextMenu, type MenuEntry } from './contextMenu';
 import { attachSymbolSearch } from './symbolSearch';
+import { symbolIcon } from '../symbols/icon';
 import {
   addTo,
   blockEnd,
@@ -301,8 +302,11 @@ export function createWatchlist({ providerId, addProvider, search, current, onSe
       if (!consumeDragClick()) onSelect(item);
     });
 
+    const label = document.createElement('span');
+    label.className = 'wl-label';
     const name = document.createElement('span');
     name.className = 'wl-symbol';
+    label.append(symbolIcon(item.symbol, item.providerId), name);
     const code = document.createElement('span');
     code.textContent = item.symbol;
     name.append(code);
@@ -331,7 +335,7 @@ export function createWatchlist({ providerId, addProvider, search, current, onSe
       render();
     });
 
-    row.append(name, price, change, remove);
+    row.append(label, price, change, remove);
     const key = keyOf(item.providerId, item.symbol);
     rowEls.set(key, { row, price, change });
     const q = quotes.get(key);

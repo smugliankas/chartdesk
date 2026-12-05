@@ -6,6 +6,8 @@
 
 mod background;
 mod ctrader;
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod menu;
 mod telegram;
 mod updater;
 
@@ -84,7 +86,11 @@ fn fit_to_screen(window: &tauri::WebviewWindow) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // macOS: our own menu bar, so ⌘W closes a chart tab, not the window (menu.rs).
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(menu::app_menu).on_menu_event(|app, event| menu::on_menu_event(app, event.id.as_ref()));
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())

@@ -34,4 +34,9 @@ export default defineConfig({
   clearScreen: false,
   server: { port: 5173, strictPort: true },
   plugins: [contentSecurityPolicy()],
+  build: {
+    // Symbol icons (flags, coins: src/symbols/icon.ts) stay files next to the page, loaded when
+    // one is shown, instead of going into the app's script.
+    assetsInlineLimit: (file) => (/node_modules\/(flag-icons|cryptocurrency-icons)\//.test(file) ? false : undefined),
+  },
 });

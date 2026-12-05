@@ -24,6 +24,8 @@
     "@fontsource/roboto": "^5.3.0",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-opener": "^2.7.3",
+    "cryptocurrency-icons": "^0.18.1",
+    "flag-icons": "^7.6.0",
     "lightweight-charts": "^5.3.0"
   },
   "devDependencies": {

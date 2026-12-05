@@ -1,6 +1,7 @@
 import type { ChartTab, TabsState } from '../app/tabs';
 import { TF_LABELS } from '../types';
 import { showContextMenu } from './contextMenu';
+import { symbolIcon } from '../symbols/icon';
 import { ICONS } from './tools';
 
 interface Options {
@@ -70,7 +71,7 @@ export function createTabStrip(host: HTMLElement, o: Options): (state: TabsState
     const time = document.createElement('span');
     time.className = 'tab-tf';
     time.textContent = tf;
-    el.append(name, time);
+    el.append(...(tab.symbol ? [symbolIcon(tab.symbol, tab.provider)] : []), name, time);
 
     if (state.tabs.length > 1) {
       const close = document.createElement('button');

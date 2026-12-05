@@ -2,6 +2,8 @@ import { $, isTyping } from '../app/dom';
 import { REPLAY_STEP_KEYS } from '../replay';
 import { AUTO_SCALE_KEYS, FULLSCREEN_KEYS } from './fullscreen';
 import { SNAPSHOT_COPY_KEYS, SNAPSHOT_DOWNLOAD_KEYS } from './snapshotMenu';
+import { IS_DESKTOP } from '../desktop';
+import { tabShortcuts } from './tabKeys';
 import { ALT, HOLD, ICONS, MOD, TOOLS } from './tools';
 
 /** The keyboard shortcuts list ("?"), by group: [keys, what they do]. */
@@ -38,6 +40,8 @@ function shortcutGroups(): [string, [string, string][]][] {
         ['?', 'This list'],
       ],
     ],
+    // Desktop app only: in a browser these keys are the browser's own.
+    ...(IS_DESKTOP ? [['Tabs', tabShortcuts()] as [string, [string, string][]]] : []),
     [
       'Replay',
       [

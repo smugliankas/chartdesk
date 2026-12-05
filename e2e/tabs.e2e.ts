@@ -89,3 +89,73 @@ test('a tab of a source this app lacks opens on the first source; a CSV tab show
   await expect(legend).not.toContainText('ETHUSDT');
   await expect(app.locator('#status')).toContainText('Open a CSV file');
 });
+
+test('in a browser the tab shortcuts are left to the browser', async ({ app }) => {
+  const tabs = app.locator('#tabStrip .tab');
+  await app.locator('#tabStrip .tab-add').click();
+  await app.locator('#symbol').blur();
+  await expect(tabs.nth(1)).toHaveClass(/active/);
+  await app.keyboard.press('ControlOrMeta+Digit1');
+  await expect(tabs.nth(1)).toHaveClass(/active/);
+});
+
+test('desktop app: tab shortcuts (⌘ on a Mac, Ctrl elsewhere)', async ({ page, market }) => {
+  // As the desktop app looks to the page (src/desktop.ts IS_DESKTOP); its calls into Rust never answer.
+  await page.addInitScript(() => {
+    (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
+      invoke: () => new Promise(() => {}),
+      transformCallback: () => 0,
+      metadata: { currentWindow: { label: 'main' }, currentWebview: { windowLabel: 'main', label: 'main' } },
+    };
+  });
+  await page.goto('./');
+  const legend = page.locator('#legend');
+  await expect(legend).toContainText('BTCUSDT · 1H');
+  await market.waitForStream('BTCUSDT', '1h');
+  const tabs = page.locator('#tabStrip .tab');
+
+  // ⌘T: a new tab (the symbol box takes the focus, as with "+"); it gets ETHUSDT.
+  await page.keyboard.press('ControlOrMeta+KeyT');
+  await expect(tabs).toHaveCount(2);
+  await expect(page.locator('#symbol')).toBeFocused();
+  await page.locator('#symbol').fill('ETHUSDT');
+  await page.locator('#symbol').press('Enter');
+  await expect(legend).toContainText('ETHUSDT · 1H');
+  // A third tab, from the keyboard while the chart has the focus.
+  await page.keyboard.press('ControlOrMeta+KeyT');
+  await page.locator('#symbol').fill('SOLUSDT');
+  await page.locator('#symbol').press('Enter');
+  await expect(legend).toContainText('SOLUSDT · 1H');
+  await expect(tabs).toHaveCount(3);
+
+  // ⌘1 the first tab, ⌘9 the last; a number past the last tab does nothing.
+  await page.keyboard.press('ControlOrMeta+Digit1');
+  await expect(legend).toContainText('BTCUSDT · 1H');
+  await page.keyboard.press('ControlOrMeta+Digit9');
+  await expect(legend).toContainText('SOLUSDT · 1H');
+  await page.keyboard.press('ControlOrMeta+Digit2');
+  await expect(legend).toContainText('ETHUSDT · 1H');
+  await page.keyboard.press('ControlOrMeta+Digit5');
+  await expect(tabs.nth(1)).toHaveClass(/active/);
+
+  // Ctrl+Tab and Ctrl+Shift+Tab go round.
+  await page.keyboard.press('Control+Tab');
+  await expect(legend).toContainText('SOLUSDT · 1H');
+  await page.keyboard.press('Control+Tab');
+  await expect(legend).toContainText('BTCUSDT · 1H');
+  await page.keyboard.press('Control+Shift+Tab');
+  await expect(legend).toContainText('SOLUSDT · 1H');
+
+  // ⌘W closes the tab, down to the last one, which stays.
+  await page.keyboard.press('ControlOrMeta+KeyW');
+  await expect(tabs).toHaveCount(2);
+  await page.keyboard.press('ControlOrMeta+KeyW');
+  await expect(tabs).toHaveCount(1);
+  await page.keyboard.press('ControlOrMeta+KeyW');
+  await expect(tabs).toHaveCount(1);
+  await expect(legend).toContainText(/USDT · 1H/);
+
+  // Bare digits stay free.
+  await page.keyboard.press('Digit1');
+  await expect(tabs).toHaveCount(1);
+});

@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- Symbol icons in the symbol search, the watchlist, the chart tabs and the symbol box: a forex
+  pair shows its two flags split along a diagonal (EUR/USD: the euro's flag top left, the
+  dollar's bottom right), a coin its own icon, and gold, silver, platinum, palladium, indices
+  (with their country's flag in the corner), oil, gas, other commodities and stocks a badge of
+  our own. Names from every source are understood: EURUSD, EURUSDUSDT, XAUUSDT, GOLD, NAS100,
+  US30, GER40, USOIL, XTIUSD, AAPL.US, EURUSD.a, CSV file names like EURUSD_M1. A symbol it
+  can't tell gets a quiet letter. The icons come with the app (no download; flags from
+  flag-icons, MIT; coins from cryptocurrency-icons, CC0).
+- Desktop app: tabs from the keyboard. ⌘1…⌘8 go to that tab, ⌘9 to the last one, Ctrl+Tab /
+  Ctrl+Shift+Tab to the next and previous, ⌘T opens a new tab, ⌘W closes the tab (the last tab
+  stays; ⌘W never closes the window). On Windows, Ctrl instead of ⌘. On the Mac, "Close Window"
+  moved to ⇧⌘W in the menu. In the "?" list under Tabs. The web version leaves these keys to the
+  browser.
+
 ## v0.9.1
 
 Fewer and calmer tooltips, updates installed right from Settings and found sooner, one look

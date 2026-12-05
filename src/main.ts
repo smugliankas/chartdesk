@@ -20,7 +20,7 @@ import { chooseAndRestoreBackup, downloadBackup } from './backup';
 import { contrastText, effectiveTextColor, loadAppearance, saveAppearance, withAlpha, type Appearance } from './chart/appearance';
 import { ChartController } from './chart/ChartController';
 import { BarCountdown } from './chart/countdown';
-import { openLinksInBrowser } from './desktop';
+import { IS_DESKTOP, openLinksInBrowser } from './desktop';
 import { DrawingManager } from './drawings/DrawingManager';
 import { initDrawingStorage } from './drawings/storage';
 import { IndicatorManager } from './indicators/IndicatorManager';
@@ -57,6 +57,8 @@ import { createStyleBar } from './ui/styleBar';
 import { attachSymbolSearch } from './ui/symbolSearch';
 import { setupTelegramSettings } from './ui/telegramSettings';
 import { createTabStrip } from './ui/tabStrip';
+import { installTabKeys } from './ui/tabKeys';
+import { symbolIcon } from './symbols/icon';
 import { createTimeframeBar } from './ui/timeframes';
 import { installTooltips } from './ui/tooltips';
 import { ICONS, MOD, TOOLS } from './ui/tools';
@@ -756,19 +758,35 @@ setupAboutDialogs();
 const renderTabs = createTabStrip(document.body, {
   sourceName: shortSourceName,
   onSelect: (id) => setTabs({ ...tabs, active: id }),
-  onAdd: () => {
-    // A copy of the chart on screen: nothing to load. Typing then picks its symbol.
-    setTabs(addTab(tabs, activeTab(tabs)));
-    if (!symbolInput.disabled) {
-      symbolInput.focus();
-      symbolInput.select();
-    }
-  },
+  onAdd: () => newTab(),
   onDuplicate: (id) => setTabs(addTab(tabs, tabs.tabs.find((t) => t.id === id)!)),
   onClose: (id) => setTabs(closeTab(tabs, id)),
   onCloseOthers: (id) => setTabs({ tabs: tabs.tabs.filter((t) => t.id === id), active: id }),
   onMove: (id, index) => setTabs(moveTab(tabs, id, index)),
 });
+
+/** "+" in the tab row and ⌘T: a copy of the chart on screen, then typing picks its symbol. */
+function newTab(): void {
+  setTabs(addTab(tabs, activeTab(tabs)));
+  if (!symbolInput.disabled) {
+    symbolInput.focus();
+    symbolInput.select();
+  }
+}
+
+// ⌘1…⌘9, Ctrl+Tab, ⌘T, ⌘W: desktop app only (in a browser these keys are the browser's).
+if (IS_DESKTOP) {
+  installTabKeys({
+    count: () => tabs.tabs.length,
+    activeIndex: () => tabs.tabs.findIndex((t) => t.id === tabs.active),
+    select: (i) => {
+      const id = tabs.tabs[i]?.id;
+      if (id && id !== tabs.active) setTabs({ ...tabs, active: id });
+    },
+    add: newTab,
+    close: () => setTabs(closeTab(tabs, tabs.active)),
+  });
+}
 
 /** Saves and shows the tabs; when another chart is now active, opens it. */
 function setTabs(next: TabsState): void {
@@ -782,12 +800,24 @@ function setTabs(next: TabsState): void {
 
 /** The active tab takes the chart now on screen (after a new symbol, source or timeframe). */
 function syncTab(): void {
+  syncSymbolIcon();
   const next = updateActive(tabs, { provider: provider.id, symbol, timeframe });
   const was = activeTab(tabs);
   if (was.provider === provider.id && was.symbol === symbol && was.timeframe === timeframe) return;
   tabs = next;
   saveTabs(tabs);
   renderTabs(tabs);
+}
+
+/** The chart symbol's icon at the start of the symbol box. */
+let symbolIconKey = '';
+function syncSymbolIcon(): void {
+  const key = symbol ? `${provider.id}:${symbol}` : '';
+  if (key === symbolIconKey) return;
+  symbolIconKey = key;
+  symbolInput.parentElement!.querySelector('.sym-icon')?.remove();
+  symbolInput.classList.toggle('with-icon', !!symbol);
+  if (symbol) symbolInput.before(symbolIcon(symbol, provider.id));
 }
 
 /** Opens a tab's chart. A bar replay ends (it belongs to the chart it was started on). */

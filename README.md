@@ -34,6 +34,9 @@ gaps, liquidity), and it follows TradingView's habits, so it feels familiar from
 - One symbol search across every source, with plain names ("gold", "nasdaq").
 - Timeframes from 1 minute to 1 month; older history loads as you scroll left.
 - Chart tabs, and a watchlist with live prices and 24h change, in sections of your own.
+- Every symbol with a small icon: a forex pair's two flags, a coin's logo, and badges of our own
+  for gold, silver, indices, oil, gas and stocks.
+- In the desktop app, tabs from the keyboard: `⌘1`…`⌘9`, `Ctrl+Tab`, `⌘T`, `⌘W` (`Ctrl` on Windows).
 
 ### Drawing
 
@@ -129,6 +132,10 @@ Press `?` in the app for the list.
 | Double-click a text note | Edit it |
 | Type a letter or digit on the chart | Symbol search |
 | `?` | The list of shortcuts |
+| `⌘/Ctrl` + `1` … `8` | Desktop app: go to that tab |
+| `⌘/Ctrl` + `9` | Desktop app: the last tab |
+| `Ctrl` + `Tab`, `Ctrl` + `Shift` + `Tab` | Desktop app: next, previous tab |
+| `⌘/Ctrl` + `T`, `⌘/Ctrl` + `W` | Desktop app: new tab, close the tab (the last one stays) |
 
 </details>
 
@@ -263,7 +270,10 @@ TradingView Lightweight Charts™ Copyright © 2025 TradingView, Inc. https://ww
 The attribution and link are also shown in the app's **About** dialog (ⓘ button), as the library's license requires.
 
 Icons from [Remix Icon](https://remixicon.com/) 4.6.0 (Apache 2.0, see `LICENSES/RemixIcon.txt`);
-the [Roboto](https://fonts.google.com/specimen/Roboto) font (SIL Open Font License 1.1).
+the [Roboto](https://fonts.google.com/specimen/Roboto) font (SIL Open Font License 1.1);
+currency flags from [flag-icons](https://github.com/lipis/flag-icons) (MIT) and coin icons from
+[cryptocurrency-icons](https://github.com/spothq/cryptocurrency-icons) (CC0); the badges for
+metals, indices, energy and stocks are our own.
 Every other package and its license: `public/THIRD_PARTY_LICENSES.txt`.
 
 This project is not affiliated with or endorsed by TradingView.

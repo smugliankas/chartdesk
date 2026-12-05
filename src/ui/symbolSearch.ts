@@ -1,4 +1,5 @@
 import type { SymbolInfo } from '../providers';
+import { symbolIcon } from '../symbols/icon';
 
 interface Options {
   /**
@@ -48,6 +49,7 @@ export function attachSymbolSearch(input: HTMLInputElement, { search, onPick, hi
       ...items.map((it, i) => {
         const row = document.createElement('div');
         row.className = 'symbol-item' + (i === active ? ' active' : '');
+        row.append(symbolIcon(it.symbol, it.providerId));
         const name = document.createElement('span');
         name.className = 'symbol-name';
         appendHighlighted(name, it.symbol, input.value.trim());
