@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- README rewritten for traders: what ChartDesk does, grouped, with the download link at the top
+  and the privacy section naming GitHub (updates) and Telegram too. Running from source,
+  building and adding a data source moved to CONTRIBUTING.md.
+
 ## v0.9.0
 
 Hyperliquid as a data source: stock indices, gold and forex with no account; screenshots in

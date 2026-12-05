@@ -15,5 +15,5 @@ Fixes go into the newest release; the desktop app offers it as an update.
 
 Every release passes the checks in `.github/workflows/security.yml`: known security problems in
 the JavaScript packages (`npm audit`) and the desktop app's Rust crates (cargo-deny, RustSec
-advisories), and the licenses of everything the app is built with. See the README's
-"Security and licenses".
+advisories), and the licenses of everything the app is built with. See CONTRIBUTING.md,
+"Security and license checks".
