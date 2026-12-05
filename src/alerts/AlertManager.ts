@@ -1,7 +1,12 @@
 import type { Point } from '../drawings/model';
 import { getProvider } from '../providers';
+import { describeCondition, type IndicatorAlertSpec } from './indicatorAlerts';
 
-/** A price alert. It fires once, when the price crosses `price` in either direction. */
+/**
+ * An alert. A price alert fires once, when the price crosses `price` in either direction. An
+ * indicator alert (`indicator` set) fires once, when its condition is met; its price fields
+ * are unused.
+ */
 export interface PriceAlert {
   id: string;
   providerId: string;
@@ -16,6 +21,8 @@ export interface PriceAlert {
   drawingId?: string;
   /** For sloped lines: the line, so the alert level moves with time. */
   line?: AlertLine;
+  /** An alert on an indicator: its condition (checked by IndicatorAlertWatcher). */
+  indicator?: IndicatorAlertSpec;
 }
 
 export type AlertLineKind = 'trend' | 'ray' | 'extended' | 'arrow';
@@ -41,6 +48,12 @@ export function alertTarget(a: PriceAlert): string {
   return a.line ? LINE_NAMES[a.line.kind] : a.priceText;
 }
 
+/** What an alert waits for: "Crossing 92,000.00", "Crossing the trend line", "Price crossing up EMA 20 · 4H". */
+export function alertDescription(a: PriceAlert): string {
+  if (a.indicator) return describeCondition(a.indicator);
+  return `Crossing ${a.line ? 'the ' : ''}${alertTarget(a)}`;
+}
+
 export interface NewAlert {
   providerId: string;
   symbol: string;
@@ -50,6 +63,7 @@ export interface NewAlert {
   currentPrice?: number;
   drawingId?: string;
   line?: AlertLine;
+  indicator?: IndicatorAlertSpec;
 }
 
 const KEY = 'chartdesk:alerts';
@@ -94,8 +108,9 @@ export class AlertManager {
     return this.alerts.filter((a) => !a.triggeredAt).length;
   }
 
+  /** The price alerts of a symbol (the ones drawn on its chart; indicator alerts have no level). */
   forSymbol(providerId: string, symbol: string): PriceAlert[] {
-    return this.alerts.filter((a) => a.providerId === providerId && a.symbol === symbol);
+    return this.alerts.filter((a) => a.providerId === providerId && a.symbol === symbol && !a.indicator);
   }
 
   onChange(fn: () => void): void {
@@ -136,6 +151,15 @@ export class AlertManager {
     this.changed();
   }
 
+  /** An indicator alert's condition was met: it fires (`value` is its left side's value now). */
+  fire(id: string, value: number): void {
+    const a = this.alerts.find((x) => x.id === id);
+    if (!a || a.triggeredAt) return;
+    a.triggeredAt = Date.now();
+    this.triggerListeners.forEach((fn) => fn(a, value));
+    this.changed();
+  }
+
   /** Feeds a price seen elsewhere (e.g. the chart's own live updates). */
   observe(providerId: string, symbol: string, price: number): void {
     this.check(symbolKey(providerId, symbol), price);
@@ -161,7 +185,7 @@ export class AlertManager {
     let fired = false;
     const now = Date.now() / 1000;
     for (const a of this.alerts) {
-      if (a.triggeredAt || symbolKey(a.providerId, a.symbol) !== key) continue;
+      if (a.triggeredAt || a.indicator || symbolKey(a.providerId, a.symbol) !== key) continue;
       const level = alertPriceAt(a, now);
       const crossedUp = prev < level && price >= level;
       const crossedDown = prev > level && price <= level;
@@ -177,7 +201,8 @@ export class AlertManager {
   /** One live subscription per symbol with an active alert. */
   private syncSubscriptions(): void {
     const needed = new Map<string, PriceAlert>();
-    for (const a of this.alerts) if (!a.triggeredAt) needed.set(symbolKey(a.providerId, a.symbol), a);
+    // Indicator alerts follow their own timeframe's bars (IndicatorAlertWatcher).
+    for (const a of this.alerts) if (!a.triggeredAt && !a.indicator) needed.set(symbolKey(a.providerId, a.symbol), a);
 
     for (const [key, stop] of this.subscriptions) {
       if (!needed.has(key)) {

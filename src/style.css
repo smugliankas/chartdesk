@@ -2807,6 +2807,65 @@ body.light .wl-section:hover {
   width: 380px;
 }
 
+/* --- Alert on an indicator ---------------------------------------------------------- */
+
+.indicator-alert-dialog {
+  width: 420px;
+}
+
+.indicator-alert-dialog .muted {
+  color: var(--muted);
+}
+
+.alert-fields {
+  margin-top: 14px;
+}
+
+.alert-controls,
+.alert-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* One column of controls, each as wide as the column. */
+.indicator-alert-dialog .alert-controls {
+  width: 250px;
+}
+
+.indicator-alert-dialog .alert-controls > .select-box,
+.indicator-alert-dialog .alert-right,
+.indicator-alert-dialog .alert-right .select-box {
+  flex: 1;
+  min-width: 0;
+}
+
+.indicator-alert-dialog .select-box .select-button {
+  width: 100%;
+  min-width: 0;
+  justify-content: space-between;
+}
+
+.indicator-alert-dialog .alert-right input[type='number'] {
+  width: 100px;
+}
+
+.indicator-alert-dialog .alert-right input[hidden] {
+  display: none;
+}
+
+.alert-preview {
+  margin-top: 12px;
+  padding: 8px 10px;
+  border-radius: var(--r-md);
+  background: var(--hover);
+  font-size: var(--text-sm);
+}
+
+.indicator-alert-dialog .dialog-actions {
+  gap: 8px;
+}
+
 .confirm-dialog p {
   color: var(--muted);
   line-height: 1.45;

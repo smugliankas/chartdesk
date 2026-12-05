@@ -1,5 +1,5 @@
 import { formatClockTime } from '../format';
-import { alertTarget, type AlertManager, type PriceAlert } from '../alerts/AlertManager';
+import { alertDescription, type AlertManager, type PriceAlert } from '../alerts/AlertManager';
 import { notificationPermission, requestNotificationPermission } from '../alerts/notify';
 import { ICONS } from './tools';
 
@@ -103,7 +103,7 @@ export function createAlertsPanel({ button, manager, context, onAdd, onSelect }:
       const info = el('button', 'alert-info');
       info.type = 'button';
       info.title = `Show ${a.symbol}`;
-      info.append(el('strong', undefined, a.symbol), el('span', undefined, `Crossing ${a.line ? 'the ' : ''}${alertTarget(a)}`));
+      info.append(el('strong', undefined, a.symbol), el('span', undefined, alertDescription(a)));
       info.addEventListener('click', () => {
         panel.classList.add('hidden');
         onSelect(a);

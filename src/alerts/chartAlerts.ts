@@ -4,6 +4,7 @@ import type { DrawingManager } from '../drawings/DrawingManager';
 import type { Drawing } from '../drawings/model';
 import { getProvider } from '../providers';
 import { alertTarget, type AlertManager, type PriceAlert } from './AlertManager';
+import { describeCondition, formatValue, operandName, type IndicatorAlertSpec } from './indicatorAlerts';
 import { flashTitle, playAlertSound, requestNotificationPermission, showBrowserNotification, showToast } from './notify';
 import { notifyTelegram } from './telegram';
 
@@ -40,6 +41,8 @@ export interface ChartAlerts {
   canAlert(): boolean;
   /** Alert at a fixed price. */
   addAt(price: number, drawingId?: string): void;
+  /** Alert on an indicator of the chart. */
+  addOnIndicator(spec: IndicatorAlertSpec): void;
   /** Turns the alert on a drawing on or off. */
   toggleOnDrawing(d: Drawing): void;
   /** Whether a drawing has an alert that has not fired yet. */
@@ -113,6 +116,14 @@ export function setupChartAlerts({ alerts, cc, drawings, status, chart }: ChartA
     noteSet(a, `Alert set: ${symbol} crossing the ${alertTarget(a)}`);
   };
 
+  const addOnIndicator = (spec: IndicatorAlertSpec): void => {
+    if (!canAlert()) return;
+    const { providerId, symbol } = chart();
+    const a = alerts.add({ providerId, symbol, price: 0, priceText: '', indicator: spec });
+    void requestNotificationPermission();
+    noteSet(a, `Alert set: ${symbol} ${describeCondition(spec)}`);
+  };
+
   const hasActive = (drawingId: string) => alerts.all.some((a) => a.drawingId === drawingId && !a.triggeredAt);
 
   const toggleOnDrawing = (d: Drawing): void => {
@@ -142,10 +153,19 @@ export function setupChartAlerts({ alerts, cc, drawings, status, chart }: ChartA
     }
   };
 
-  alerts.onTrigger((a, price) => {
-    const decimals = a.priceText.split('.')[1]?.length ?? 2;
-    const title = `${a.symbol} crossed ${a.line ? 'the ' : ''}${alertTarget(a)}`;
-    const body = `Price is now ${price.toFixed(decimals)}`;
+  alerts.onTrigger((a, value) => {
+    let title: string;
+    let body: string;
+    if (a.indicator) {
+      // "NAS100: Price crossed up EMA 20 · 4H", "RSI 14 is now 29.85".
+      const spec = a.indicator;
+      title = `${a.symbol}: ${describeCondition(spec, true)}`;
+      body = `${operandName(spec, spec.left)} is now ${spec.left.kind === 'price' ? value.toFixed(spec.decimals) : formatValue(spec, value)}`;
+    } else {
+      const decimals = a.priceText.split('.')[1]?.length ?? 2;
+      title = `${a.symbol} crossed ${a.line ? 'the ' : ''}${alertTarget(a)}`;
+      body = `Price is now ${value.toFixed(decimals)}`;
+    }
     playAlertSound();
     showToast(title, body);
     showBrowserNotification(title, body);
@@ -156,5 +176,5 @@ export function setupChartAlerts({ alerts, cc, drawings, status, chart }: ChartA
     );
   });
 
-  return { canAlert, addAt, toggleOnDrawing, hasActive, syncWithDrawings };
+  return { canAlert, addAt, addOnIndicator, toggleOnDrawing, hasActive, syncWithDrawings };
 }

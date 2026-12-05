@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## v0.8.0
+
+MACD, Stochastic, ATR, Supertrend and a volume profile; alerts on indicators (PDH/PDL too);
+indicators picked from a dialog with search and groups.
 
 - New indicators, each in a pane of its own, worked out like TradingView's: **MACD** (fast and
   slow EMA, signal line, and a histogram green above zero and red below, paler as it shrinks),
@@ -15,6 +18,12 @@
   price on the scale; the value area (70% of the volume) is drawn stronger, and the legend shows
   POC, VAH and VAL. Rows, value area, width and colors in its settings. Each bar's volume is
   spread over its own range (TradingView reads finer bars for this).
+- **Alerts on indicators**: the bell on an indicator's row sets one, like TradingView's. The
+  price crossing a line (an EMA, VWAP, a Bollinger band, Supertrend, PDH/PDL, PWH/PWL…), a
+  line crossing a value (RSI 70 or 30, MACD 0) or one line crossing another (MACD and its
+  signal, %K and %D); up, down or either way; as it happens or when the bar closes. An alert
+  keeps its own copy of the indicator on the chart's symbol and timeframe, so it keeps working
+  when the chart shows something else, the indicator changes, or the window is closed (desktop).
 - Indicators open in a dialog in the middle of the screen, like the symbol search: a search
   box, groups (Trend, Oscillators, Volatility, Volume, Sessions & levels) and the list, which
   no longer runs off the screen. `/` opens it, as in TradingView; arrow keys and Enter pick one.

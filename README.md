@@ -30,6 +30,8 @@ your machine.
 - Price alerts with sound, desktop notification and on-screen message; set from the bell menu,
   the bell next to the price scale (it opens a small menu, so a stray click sets nothing),
   `Alt/⌥` + `A`, or on a horizontal or sloped line. Watched for all symbols while ChartDesk is open
+- Indicator alerts from the bell on an indicator's row: price crossing an EMA, VWAP, Supertrend
+  or PDH/PDL, RSI crossing 70 or 30, MACD crossing its signal…, as it happens or at bar close
 - Alerts to Telegram too, through a bot of your own (Settings → Telegram)
 - Countdown to bar close in the last-price label (can be turned off in the settings)
 - Drawing tools: trend line, ray, extended line, arrow, horizontal line and ray, vertical line,
@@ -229,7 +231,7 @@ src/
   chart/ChartController.ts   chart, series, time ↔ bar-index mapping
   drawings/                  drawing tools (model, geometry, rendering, mouse handling, storage)
   providers/                 data sources (Binance, Bybit, CSV)
-  alerts/                    price alerts (checking, drawing on the chart, notifications)
+  alerts/                    price and indicator alerts (checking, drawing on the chart, notifications)
   ui/                        toolbar, symbol search, watchlist, menus and dialogs
 tests/                       unit tests (npm test)
 e2e/                         click-through tests in a browser (npm run e2e)
@@ -253,7 +255,7 @@ Next, release by release (each one passes the security and license checks first)
 
 - **v0.7** (released): chart tabs · previous day/week/month high and low ·
   Fibonacci extension · dragging a replay trade's stop and target on the chart
-- **v0.8**: MACD · Stochastic · ATR · Supertrend · Volume Profile · **indicator alerts**
+- **v0.8** (released): MACD · Stochastic · ATR · Supertrend · Volume Profile · indicator alerts
 - **v0.9**: more free data sources (only ones whose terms allow it) · a README showcase · launch
 - Later: Turkish · signed installers
 

@@ -143,6 +143,59 @@ test('adds Supertrend over the candles, with its ATR length and factor', async (
   await expect(row.locator('.indicator-title')).toHaveText('Supertrend 10 2');
 });
 
+test('an alert on an indicator fires when the price crosses its line', async ({ app, market }) => {
+  await app.keyboard.press('/');
+  await app.keyboard.type('moving averages');
+  await app.keyboard.press('Enter');
+  await app.keyboard.press('Escape');
+  const row = app.locator('.indicator-row', { hasText: 'Moving Averages' });
+  await row.hover();
+  await row.locator('.ind-alert').click();
+  const dialog = app.locator('.indicator-alert-dialog');
+  await expect(dialog).toContainText('BTCUSDT · 1H · Moving Averages close');
+  await expect(dialog.locator('.alert-preview')).toHaveText('Price crossing EMA 20 · 1H');
+  await dialog.locator('.create').click();
+  await expect(dialog).toHaveCount(0);
+  await app.locator('#alerts').click();
+  await expect(app.locator('#alertsPanel .alert-row')).toContainText('Price crossing EMA 20 · 1H');
+  await expect(app.locator('#alertsPanel .alert-row')).toContainText('Active');
+  await app.locator('#alerts').click();
+  // The alert follows its own stream of the bars: once it is open, a price far under the line.
+  const toast = app.locator('.toast');
+  await expect(async () => {
+    market.sendPrice('BTCUSDT', '1h', 50_000);
+    await expect(toast).toContainText('BTCUSDT: Price crossed EMA 20 · 1H', { timeout: 500 });
+  }).toPass();
+  await expect(toast).toContainText('Price is now 50000.00');
+  await app.locator('#alerts').click();
+  await expect(app.locator('#alertsPanel .alert-row')).toContainText('Fired');
+});
+
+test('an alert on an oscillator is set against a value; not on a volume profile', async ({ app }) => {
+  await app.keyboard.press('/');
+  await app.keyboard.type('rsi');
+  await app.keyboard.press('Enter');
+  await app.keyboard.press('Escape');
+  const row = app.locator('.indicator-row', { hasText: 'RSI' });
+  await row.hover();
+  await row.locator('.ind-alert').click();
+  const dialog = app.locator('.indicator-alert-dialog');
+  const value = dialog.locator('.alert-right input');
+  await expect(value).toHaveValue('70');
+  await value.fill('');
+  await expect(dialog.locator('.create')).toBeDisabled();
+  await value.fill('30');
+  await expect(dialog.locator('.alert-preview')).toHaveText('RSI 14 close crossing 30 · 1H');
+  await dialog.locator('.cancel').click();
+  await expect(dialog).toHaveCount(0);
+  // Sessions and the volume profile have no lines to set one on.
+  await app.keyboard.press('/');
+  await app.keyboard.type('volume profile');
+  await app.keyboard.press('Enter');
+  await app.keyboard.press('Escape');
+  await expect(app.locator('.indicator-row', { hasText: 'VRVP' }).locator('.ind-alert')).toHaveCount(0);
+});
+
 test('adds a volume profile of the bars on screen, which follows the view', async ({ app }) => {
   await app.keyboard.press('/');
   await app.keyboard.type('volume profile');

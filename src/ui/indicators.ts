@@ -1,3 +1,4 @@
+import { ALERT_KINDS } from '../alerts/indicatorAlerts';
 import type { IndicatorManager } from '../indicators/IndicatorManager';
 import { SOURCES, type Source } from '../indicators/math';
 import { PERIOD_NAMES, type LevelDef, type LevelLineStyle } from '../indicators/levels';
@@ -22,6 +23,8 @@ export function setupIndicatorsUi(opts: {
   legend: HTMLElement;
   chart: HTMLElement;
   manager: IndicatorManager;
+  /** The bell on an indicator's row: an alert on it. */
+  onAlert: (config: IndicatorConfig) => void;
 }): { showValues: (time?: number) => void } {
   const { button, host, legend, chart, manager } = opts;
 
@@ -193,6 +196,7 @@ export function setupIndicatorsUi(opts: {
         <span class="indicator-values"></span>
         <span class="indicator-actions">
           <button type="button" class="ind-eye">${config.hidden ? ICONS.eyeOff : ICONS.eye}</button>
+          ${ALERT_KINDS.includes(config.kind) ? `<button type="button" class="ind-alert">${ICONS.bell}</button>` : ''}
           <button type="button" class="ind-settings">${ICONS.settings}</button>
           <button type="button" class="ind-remove">${ICONS.close}</button>
         </span>`;
@@ -200,6 +204,11 @@ export function setupIndicatorsUi(opts: {
       const eye = row.querySelector<HTMLButtonElement>('.ind-eye')!;
       eye.title = config.hidden ? 'Show' : 'Hide';
       eye.addEventListener('click', () => manager.update(config.id, { hidden: !config.hidden }));
+      const bell = row.querySelector<HTMLButtonElement>('.ind-alert');
+      if (bell) {
+        bell.title = 'Add alert';
+        bell.addEventListener('click', () => opts.onAlert(config));
+      }
       const gear = row.querySelector<HTMLButtonElement>('.ind-settings')!;
       gear.title = 'Settings';
       gear.addEventListener('click', () => openSettings(config.id));

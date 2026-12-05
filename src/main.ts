@@ -10,6 +10,7 @@ import { AlertManager } from './alerts/AlertManager';
 import { AlertsPrimitive } from './alerts/AlertsPrimitive';
 import { ALERTABLE, setupChartAlerts, shortSourceName } from './alerts/chartAlerts';
 import { unlockAudioOnFirstInteraction } from './alerts/notify';
+import { IndicatorAlertWatcher } from './alerts/IndicatorAlertWatcher';
 import { setupPriceAlertButton } from './alerts/priceAlertButton';
 import { $, isTyping } from './app/dom';
 import { saveSettings, settings } from './app/settings';
@@ -37,6 +38,7 @@ import { setupAboutDialogs } from './ui/aboutDialogs';
 import { setupBackgroundAlerts } from './ui/backgroundSettings';
 import { setupAccountButton } from './ui/accountButton';
 import { createAlertsPanel } from './ui/alertsPanel';
+import { openIndicatorAlertDialog } from './ui/indicatorAlertDialog';
 import { setupChartControls } from './ui/chartControls';
 import { setupChartMenu } from './ui/chartMenu';
 import { setupCrosshair } from './ui/crosshair';
@@ -95,7 +97,26 @@ const cc = new ChartController(chartEl);
 cc.setAutoScale(settings.autoScale);
 const drawings = new DrawingManager(cc, chartEl);
 const indicators = new IndicatorManager(cc);
-const indicatorsUi = setupIndicatorsUi({ button: $<HTMLButtonElement>('indicatorsButton'), host: chartWrap, legend: legendEl, chart: chartEl, manager: indicators });
+const indicatorsUi = setupIndicatorsUi({
+  button: $<HTMLButtonElement>('indicatorsButton'),
+  host: chartWrap,
+  legend: legendEl,
+  chart: chartEl,
+  manager: indicators,
+  onAlert: (config) => {
+    // A replay's bars are the past: an alert on them would never see a live price.
+    if (replay.active) return status.set('Alerts are not set during a bar replay.', true);
+    if (!chartAlerts.canAlert() || cc.barCount === 0) return;
+    openIndicatorAlertDialog({
+      config,
+      symbol,
+      timeframe,
+      decimals: cc.pricePrecision,
+      candles: cc.candlesView(),
+      onCreate: (spec) => chartAlerts.addOnIndicator(spec),
+    });
+  },
+});
 const countdown = new BarCountdown(cc);
 cc.candles.attachPrimitive(countdown);
 
@@ -182,6 +203,8 @@ function applyAppearance(a: Appearance): void {
 }
 
 const alerts = new AlertManager();
+// Indicator alerts follow their own bars, whatever the chart shows.
+new IndicatorAlertWatcher(alerts);
 // Desktop app: alerts keep working after the window is closed (Settings → Alerts).
 const alertsInBackground = setupBackgroundAlerts(alerts);
 
