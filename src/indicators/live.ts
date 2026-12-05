@@ -7,7 +7,7 @@
  */
 
 import type { Candle } from '../types';
-import { atr, bollinger, ema, macd, rma, rsi, sma, sourceOf, stochastic, vwap, type Source } from './math';
+import { atr, bollinger, ema, macd, rma, rsi, sma, sourceOf, stochastic, supertrend, vwap, type Source } from './math';
 import { NUMBER_DEFAULTS, type IndicatorConfig } from './model';
 
 type Line = (number | null)[];
@@ -112,6 +112,11 @@ export class LiveIndicator {
       case 'atr':
         this.lines = [atr(candles, c.length)];
         break;
+      case 'supertrend': {
+        const st = supertrend(candles, c.length, c.mult);
+        this.lines = [st.up, st.down];
+        break;
+      }
       default:
         this.lines = [];
     }
@@ -123,7 +128,7 @@ export class LiveIndicator {
     const c = this.config;
     // These look back over averages of averages: a full pass (a few thousand steps) is quick
     // enough for a live price, and can't drift from it.
-    if (c.kind === 'macd' || c.kind === 'stoch' || c.kind === 'atr') return this.full(candles);
+    if (c.kind === 'macd' || c.kind === 'stoch' || c.kind === 'atr' || c.kind === 'supertrend') return this.full(candles);
     for (let i = Math.max(0, from); i < candles.length; i++) {
       this.src[i] = sourceAt(candles[i], c.source);
       switch (c.kind) {

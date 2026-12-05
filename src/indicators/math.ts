@@ -202,3 +202,42 @@ export function macd(values: readonly number[], fast: number, slow: number, sign
   const sig = first < 0 ? line.map(() => null) : [...new Array<null>(first).fill(null), ...ema(line.slice(first) as number[], signal)];
   return { macd: line, signal: sig, histogram: line.map((x, i) => (x === null || sig[i] === null ? null : x - sig[i]!)) };
 }
+
+/**
+ * Supertrend (Pine's ta.supertrend): bands `factor` ATRs above and below the bar's middle
+ * (hl2), each only allowed to tighten while price stays on its side. The line follows the lower
+ * band in an uptrend and the upper one in a downtrend, and switches when a close crosses it.
+ * `up` has the line's values in uptrends, `down` in downtrends (null elsewhere), so each can be
+ * drawn in its own color with a break where the trend turns.
+ */
+export function supertrend(candles: readonly Candle[], n: number, factor: number): { up: (number | null)[]; down: (number | null)[] } {
+  const range = atr(candles, n);
+  const up: (number | null)[] = new Array(candles.length).fill(null);
+  const down: (number | null)[] = new Array(candles.length).fill(null);
+  // Pine's nz(): a band before the first ATR counts as 0.
+  let prevLower = 0;
+  let prevUpper = 0;
+  let prevLine: number | null = null;
+  for (let i = 0; i < candles.length; i++) {
+    const a = range[i];
+    if (a === null) continue;
+    const c = candles[i];
+    const mid = (c.high + c.low) / 2;
+    const prevClose = i > 0 ? candles[i - 1].close : c.close;
+    let lower = mid - factor * a;
+    let upper = mid + factor * a;
+    lower = lower > prevLower || prevClose < prevLower ? lower : prevLower;
+    upper = upper < prevUpper || prevClose > prevUpper ? upper : prevUpper;
+    let direction: 1 | -1;
+    if (i === 0 || range[i - 1] === null) direction = 1;
+    else if (prevLine === prevUpper) direction = c.close > upper ? -1 : 1;
+    else direction = c.close < lower ? 1 : -1;
+    const line = direction === -1 ? lower : upper;
+    if (direction === -1) up[i] = line;
+    else down[i] = line;
+    prevLower = lower;
+    prevUpper = upper;
+    prevLine = line;
+  }
+  return { up, down };
+}

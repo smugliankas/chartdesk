@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atr, bollinger, ema, macd, rma, rsi, sma, sourceOf, stdev, stochastic, trueRange, vwap } from '../src/indicators/math';
+import { atr, bollinger, ema, macd, rma, rsi, sma, sourceOf, stdev, stochastic, supertrend, trueRange, vwap } from '../src/indicators/math';
 import { indicatorTitle, macdBarColor, newIndicator } from '../src/indicators/model';
 import type { Candle } from '../src/types';
 
@@ -106,6 +106,23 @@ describe('oscillators', () => {
     for (let i = 5; i < 30; i++) expect(m.histogram[i]).toBeCloseTo(m.macd[i]! - m.signal[i]!, 10);
   });
 
+  it('Supertrend: starts down, turns up on a close over the upper band, holds its band, turns back down', () => {
+    const st = supertrend(
+      hlc([
+        [11, 9, 10],
+        [13, 11, 12.5],
+        [12, 10, 10.5],
+        [10, 7, 7.5],
+      ]),
+      1,
+      1,
+    );
+    // Bar 0: down at the upper band 12. Bar 1 closes over it (12.5): up, at the lower band 9.
+    // Bar 2's lower band (8.5) would loosen: it stays at 9. Bar 3 closes under 9: down at 12.
+    expect(st.up).toEqual([null, 9, 9, null]);
+    expect(st.down).toEqual([12, null, null, 12]);
+  });
+
   it('MACD histogram colors: green above zero, red below, paler as bars shrink', () => {
     expect(macdBarColor(2, 1)).toBe('#26a69a');
     expect(macdBarColor(1, 2)).toBe('#b2dfdb');
@@ -117,6 +134,7 @@ describe('oscillators', () => {
     expect(indicatorTitle(newIndicator('macd', [], 'a'))).toBe('MACD 12 26 close 9');
     expect(indicatorTitle(newIndicator('stoch', [], 'b'))).toBe('Stoch 14 1 3');
     expect(indicatorTitle(newIndicator('atr', [], 'c'))).toBe('ATR 14');
+    expect(indicatorTitle(newIndicator('supertrend', [], 'd'))).toBe('Supertrend 10 3');
   });
 });
 

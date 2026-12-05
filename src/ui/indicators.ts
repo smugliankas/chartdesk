@@ -3,7 +3,7 @@ import { SOURCES, type Source } from '../indicators/math';
 import { PERIOD_NAMES, type LevelDef, type LevelLineStyle } from '../indicators/levels';
 import { convertTime, sessionZones, type SessionDef } from '../indicators/sessions';
 import type { SessionLabelAlign, SessionLabelPlace } from '../indicators/model';
-import { INDICATOR_COLORS, INDICATOR_GROUPS, INDICATOR_KINDS, INDICATORS, type IndicatorGroup, type IndicatorKind, indicatorTitle, macdBarColor, maLineName, NUMBER_DEFAULTS, type IndicatorConfig, type MaLine } from '../indicators/model';
+import { INDICATOR_COLORS, INDICATOR_GROUPS, INDICATOR_KINDS, INDICATORS, type IndicatorGroup, type IndicatorKind, indicatorTitle, macdBarColor, maLineName, NUMBER_DEFAULTS, NUMBER_RANGES, type IndicatorConfig, type MaLine } from '../indicators/model';
 import { enhanceSelect } from './selectMenu';
 import { ICONS } from './tools';
 
@@ -249,9 +249,10 @@ export function setupIndicatorsUi(opts: {
       if (!r) continue;
       const v = values.get(config.id) ?? [];
       const spans: HTMLElement[] = [];
-      // Previous highs and lows: each value with its name, in its period's color.
-      if (config.kind === 'levels') {
-        for (const l of manager.levelValuesAt(config.id, time)) {
+      // Previous highs and lows: each value with its name, in its period's color. The volume
+      // profile: its POC, VAH and VAL (of the bars on screen, whatever the crosshair is on).
+      if (config.kind === 'levels' || config.kind === 'vp') {
+        for (const l of config.kind === 'vp' ? manager.profileValues(config.id) : manager.levelValuesAt(config.id, time)) {
           const span = document.createElement('span');
           span.style.color = l.color;
           span.textContent = `${l.name} ${manager.format(config, l.value)}`;
@@ -261,6 +262,8 @@ export function setupIndicatorsUi(opts: {
       v.forEach((x, k) => {
         const line = config.kind === 'ma' ? config.lines?.[k] : undefined;
         if (config.kind === 'ma' && !line?.on) return;
+        // Supertrend: only the line of the trend at that bar (the other is empty there).
+        if (config.kind === 'supertrend' && x === null && v.some((y) => y !== null)) return;
         const span = document.createElement('span');
         span.style.color = line?.color ?? lineColor(config, k, x);
         const value = x === null ? '–' : manager.format(config, x);
@@ -275,11 +278,12 @@ export function setupIndicatorsUi(opts: {
   /** The color a value shows in: its line's, or a MACD histogram bar's (green or red by its side of zero). */
   function lineColor(config: IndicatorConfig, k: number, value: number | null): string {
     if (config.kind === 'macd' && k === 0) return value === null ? config.color : macdBarColor(value, null);
-    if ((config.kind === 'macd' && k === 2) || (config.kind === 'stoch' && k === 1)) return config.color2 ?? config.color;
+    if ((config.kind === 'macd' && k === 2) || ((config.kind === 'stoch' || config.kind === 'supertrend') && k === 1)) return config.color2 ?? config.color;
     return config.color;
   }
 
   manager.onChange(render);
+  manager.onProfiles(() => showValues(shownTime));
   manager.onChange(syncCounts);
   // The chart lays its panes out a frame later: place the rows again then, and whenever the
   // bars change (a new symbol can change the price scale's width and the panes with it).
@@ -368,14 +372,15 @@ export function setupIndicatorsUi(opts: {
           if (m > 0 && m <= 10) set({ mult: m });
           else input.value = String(current().mult);
         });
-        field('Std. deviations', input);
+        field(info.labels?.mult ?? 'Std. deviations', input);
       } else {
-        // Lengths and the other whole numbers: from 1 to 500.
+        // Lengths and the other whole numbers: from 1 to 500, or their own range (percentages).
         const value = (c: IndicatorConfig) => (f === 'length' ? c.length : (c[f] ?? NUMBER_DEFAULTS[f]));
-        const input = numberInput(value(config), 1, 500, 1);
+        const [min, max] = (f !== 'length' && NUMBER_RANGES[f]) || [1, 500];
+        const input = numberInput(value(config), min, max, 1);
         input.addEventListener('change', () => {
           const n = Math.round(Number(input.value));
-          if (n >= 1 && n <= 500) set({ [f]: n });
+          if (n >= min && n <= max) set({ [f]: n });
           else input.value = String(value(current()));
         });
         field(info.labels?.[f] ?? 'Length', input);
@@ -391,12 +396,22 @@ export function setupIndicatorsUi(opts: {
     panel.classList.remove('wide');
     if (config.kind !== 'ma' && config.kind !== 'levels') {
       // Two lines (MACD and its signal, %K and %D): a color each.
-      const names = config.kind === 'macd' ? ['MACD color', 'Signal color'] : config.kind === 'stoch' ? ['%K color', '%D color'] : ['Color'];
+      const names =
+        config.kind === 'macd'
+          ? ['MACD color', 'Signal color']
+          : config.kind === 'stoch'
+            ? ['%K color', '%D color']
+            : config.kind === 'supertrend'
+              ? ['Uptrend color', 'Downtrend color']
+              : config.kind === 'vp'
+                ? ['Up volume', 'Down volume', 'POC color']
+                : ['Color'];
+      const keys = ['color', 'color2', 'color3'] as const;
       names.forEach((name, k) => {
         const color = document.createElement('input');
         color.type = 'color';
-        color.value = k === 0 ? config.color : (config.color2 ?? config.color);
-        color.addEventListener('input', () => set(k === 0 ? { color: color.value } : { color2: color.value }));
+        color.value = config[keys[k]] ?? config.color;
+        color.addEventListener('input', () => set({ [keys[k]]: color.value }));
         field(name, color);
       });
     }
@@ -418,7 +433,7 @@ export function setupIndicatorsUi(opts: {
       });
       widths.append(b);
     }
-    field('Line width', widths);
+    field(config.kind === 'vp' ? 'POC width' : 'Line width', widths);
 
     if (config.kind === 'ma') panel.append(maLinesEditor(id));
     if (config.kind === 'levels') panel.append(levelsOptions(id));

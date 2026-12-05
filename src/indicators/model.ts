@@ -2,7 +2,7 @@ import type { Source } from './math';
 import { DEFAULT_LEVELS, type LevelDef, type LevelLineStyle } from './levels';
 import { DEFAULT_SESSION_ZONE, DEFAULT_SESSIONS, type SessionDef } from './sessions';
 
-export type IndicatorKind = 'ma' | 'bb' | 'vwap' | 'rsi' | 'stoch' | 'macd' | 'atr' | 'sessions' | 'killzones' | 'levels';
+export type IndicatorKind = 'ma' | 'bb' | 'vwap' | 'vp' | 'supertrend' | 'rsi' | 'stoch' | 'macd' | 'atr' | 'sessions' | 'killzones' | 'levels';
 
 /** Where a session's name goes: above its box, inside at its top or bottom, or below it. */
 export type SessionLabelPlace = 'above' | 'top' | 'bottom' | 'below';
@@ -65,12 +65,17 @@ export interface IndicatorConfig {
   /** Stochastic: bars %K is averaged over (`length` is %K's own), and %D's. */
   kSmooth?: number;
   dSmooth?: number;
-  /** The second line's color: MACD's signal, the Stochastic's %D. */
+  /** The second line's color: MACD's signal, the Stochastic's %D, Supertrend's downtrend, the volume profile's down volume. */
   color2?: string;
+  /** The volume profile's point of control line. */
+  color3?: string;
+  /** Volume profile (`length` is its number of rows): the value area's share of the volume, and the profile's width, in percent. */
+  valueArea?: number;
+  widthPct?: number;
 }
 
 /** A number setting of an indicator besides its length. */
-export type NumberField = 'slow' | 'signal' | 'kSmooth' | 'dSmooth';
+export type NumberField = 'slow' | 'signal' | 'kSmooth' | 'dSmooth' | 'valueArea' | 'widthPct';
 
 /** The groups the Indicators dialog lists them under. */
 export const INDICATOR_GROUPS = ['Trend', 'Oscillators', 'Volatility', 'Volume', 'Sessions & levels'] as const;
@@ -89,7 +94,7 @@ export interface IndicatorInfo {
   /** Which settings it has. */
   fields: ('length' | 'source' | 'mult' | NumberField)[];
   /** What the settings call them, where not just "Length". */
-  labels?: Partial<Record<'length' | NumberField, string>>;
+  labels?: Partial<Record<'length' | 'mult' | NumberField, string>>;
   /** In its own pane: from 0 to 100 (RSI, Stochastic), its scale showing only its guide lines. */
   percent?: boolean;
   /** In its own pane: lines across it at these values (70 and 30 for the RSI). */
@@ -123,6 +128,26 @@ export const INDICATORS: Record<IndicatorKind, IndicatorInfo> = {
     pane: 'main',
     lengths: [1],
     fields: ['source'],
+  },
+  vp: {
+    name: 'Volume Profile (Visible Range)',
+    group: 'Volume',
+    short: 'VRVP',
+    description: 'Volume at each price over the bars on screen, as bars from the right edge: the point of control (POC) and the value area (VAH, VAL) marked.',
+    pane: 'main',
+    lengths: [24],
+    fields: ['length', 'valueArea', 'widthPct'],
+    labels: { length: 'Rows', valueArea: 'Value area %', widthPct: 'Width %' },
+  },
+  supertrend: {
+    name: 'Supertrend',
+    group: 'Trend',
+    short: 'Supertrend',
+    description: 'A line a few ATRs from price that follows the trend: under it, green, while it rises; over it, red, while it falls.',
+    pane: 'main',
+    lengths: [10],
+    fields: ['length', 'mult'],
+    labels: { length: 'ATR length', mult: 'Factor' },
   },
   sessions: {
     name: 'Sessions',
@@ -236,6 +261,9 @@ export function newIndicator(kind: IndicatorKind, existing: readonly IndicatorCo
   if (kind === 'ma') config.lines = DEFAULT_MA_LINES.map((l) => ({ ...l }));
   // Two lines, in TradingView's blue and orange.
   if (kind === 'macd') Object.assign(config, { slow: NUMBER_DEFAULTS.slow, signal: NUMBER_DEFAULTS.signal, color: '#2962ff', color2: '#ff6d00', width: 1 });
+  if (kind === 'supertrend') Object.assign(config, { mult: 3, color: '#4caf50', color2: '#ff5252', width: 2 });
+  // TradingView's look: up volume blue, down volume yellow, the point of control red.
+  if (kind === 'vp') Object.assign(config, { valueArea: NUMBER_DEFAULTS.valueArea, widthPct: NUMBER_DEFAULTS.widthPct, color: '#2962ff', color2: '#fbc02d', color3: '#ff5252', width: 1 });
   if (kind === 'stoch') Object.assign(config, { kSmooth: NUMBER_DEFAULTS.kSmooth, dSmooth: NUMBER_DEFAULTS.dSmooth, color: '#2962ff', color2: '#ff6d00', width: 1 });
   if (kind === 'levels') Object.assign(config, { levels: DEFAULT_LEVELS.map((l) => ({ ...l })), lineStyle: 'dashed', history: false, showNames: true, width: 1 });
   if (kind === 'sessions' || kind === 'killzones') {
@@ -263,7 +291,10 @@ export function macdBarColor(value: number, previous: number | null): string {
 }
 
 /** The other numbers' usual values (TradingView's). */
-export const NUMBER_DEFAULTS: Record<NumberField, number> = { slow: 26, signal: 9, kSmooth: 1, dSmooth: 3 };
+export const NUMBER_DEFAULTS: Record<NumberField, number> = { slow: 26, signal: 9, kSmooth: 1, dSmooth: 3, valueArea: 70, widthPct: 30 };
+
+/** The values a number setting can take, where not 1 to 500. */
+export const NUMBER_RANGES: Partial<Record<NumberField, [number, number]>> = { valueArea: [1, 100], widthPct: [5, 100] };
 
 /** Lengths traders often use, for when the usual ones of a kind are all on the chart. */
 const MORE_LENGTHS = [9, 10, 21, 30, 34, 55, 89, 144, 150, 233, 300];

@@ -6,6 +6,15 @@
   slow EMA, signal line, and a histogram green above zero and red below, paler as it shrinks),
   **Stochastic** (%K and %D, with 80, 50 and 20 marked) and **Average True Range**. Each has
   its own lengths and colors in its settings.
+- **Supertrend** over the candles, like TradingView's: green under the price in an uptrend,
+  red over it in a downtrend, the line breaking where the trend turns. ATR length and factor
+  (10 and 3 to start with) in its settings.
+- **Volume Profile (Visible Range)**, like TradingView's VRVP: the volume traded at each price
+  over the bars on screen, as bars from the chart's right edge (up volume blue, down volume
+  yellow), worked out again as you scroll and zoom. The point of control is a red line with its
+  price on the scale; the value area (70% of the volume) is drawn stronger, and the legend shows
+  POC, VAH and VAL. Rows, value area, width and colors in its settings. Each bar's volume is
+  spread over its own range (TradingView reads finer bars for this).
 - Indicators open in a dialog in the middle of the screen, like the symbol search: a search
   box, groups (Trend, Oscillators, Volatility, Volume, Sessions & levels) and the list, which
   no longer runs off the screen. `/` opens it, as in TradingView; arrow keys and Enter pick one.

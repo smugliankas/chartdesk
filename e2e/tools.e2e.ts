@@ -124,6 +124,54 @@ test('the Indicators dialog: opened with /, searched, grouped, picked with Enter
   await expect(dialog).toBeHidden();
 });
 
+test('adds Supertrend over the candles, with its ATR length and factor', async ({ app }) => {
+  await app.keyboard.press('/');
+  await app.keyboard.type('supertrend');
+  await app.keyboard.press('Enter');
+  await app.keyboard.press('Escape');
+  const row = app.locator('.indicator-legend:not(.in-pane) .indicator-row', { hasText: 'Supertrend' });
+  await expect(row).toHaveCount(1);
+  await expect(row.locator('.indicator-title')).toHaveText('Supertrend 10 3');
+  await app.mouse.move(700, 895);
+  // One value: the line of the trend at the last bar.
+  await expect(row.locator('.indicator-values span')).toHaveCount(1);
+  await expect(row.locator('.indicator-values')).not.toContainText('–');
+  await row.dblclick();
+  const factor = app.locator('.indicator-settings .indicator-field', { hasText: 'Factor' }).locator('input');
+  await factor.fill('2');
+  await factor.press('Enter');
+  await expect(row.locator('.indicator-title')).toHaveText('Supertrend 10 2');
+});
+
+test('adds a volume profile of the bars on screen, which follows the view', async ({ app }) => {
+  await app.keyboard.press('/');
+  await app.keyboard.type('volume profile');
+  await app.keyboard.press('Enter');
+  await app.keyboard.press('Escape');
+  const row = app.locator('.indicator-legend:not(.in-pane) .indicator-row', { hasText: 'VRVP' });
+  await expect(row.locator('.indicator-title')).toHaveText('VRVP 24 70 30');
+  const values = row.locator('.indicator-values');
+  await expect(values.locator('span')).toHaveText([/^POC \d/, /^VAH \d/, /^VAL \d/]);
+  // Moving the chart: other bars on screen, another profile.
+  const before = await values.textContent();
+  const area = await plotArea(app);
+  await app.mouse.move(area.x + area.width * 0.3, area.y + area.height / 2);
+  await app.mouse.down();
+  await app.mouse.move(area.x + area.width * 0.9, area.y + area.height / 2, { steps: 8 });
+  await app.mouse.up();
+  await expect(values).not.toHaveText(before!);
+  await row.dblclick();
+  const rows = app.locator('.indicator-settings .indicator-field', { hasText: 'Rows' }).locator('input');
+  await rows.fill('12');
+  await rows.press('Enter');
+  await expect(row.locator('.indicator-title')).toHaveText('VRVP 12 70 30');
+  // A value area of more than 100% is not taken.
+  const area2 = app.locator('.indicator-settings .indicator-field', { hasText: 'Value area' }).locator('input');
+  await area2.fill('150');
+  await area2.press('Enter');
+  await expect(row.locator('.indicator-title')).toHaveText('VRVP 12 70 30');
+});
+
 test('adds the Stochastic, MACD and ATR, each in a pane of its own', async ({ app }) => {
   for (const [item, title, values] of [
     ['Stochastic', 'Stoch 14 1 3', 2],

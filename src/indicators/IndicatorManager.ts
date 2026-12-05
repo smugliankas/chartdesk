@@ -6,8 +6,10 @@ import { extremeBars, levelSegments, PERIOD_NAMES, PERIOD_TIMEFRAME, periodBarsB
 import { LevelsPrimitive, type LevelLayer } from './LevelsPrimitive';
 import { LiveIndicator } from './live';
 import { SessionsPrimitive } from './SessionsPrimitive';
+import { volumeProfile } from './volumeProfile';
+import { VolumeProfilePrimitive, type ProfileLayer } from './VolumeProfilePrimitive';
 import { sessionBoxes } from './sessions';
-import { INDICATORS, loadIndicators, macdBarColor, newIndicator, saveIndicators, type IndicatorConfig, type IndicatorKind } from './model';
+import { INDICATORS, loadIndicators, macdBarColor, newIndicator, NUMBER_DEFAULTS, saveIndicators, type IndicatorConfig, type IndicatorKind } from './model';
 
 /** Height of a new indicator pane (RSI, MACD…), in pixels; the user can drag the border to change it. */
 const PANE_HEIGHT = 130;
@@ -69,11 +71,20 @@ export class IndicatorManager {
   private fetching = new Set<LevelPeriod>();
   private levelLayers: LevelLayer[] = [];
 
+  /** Volume profiles of the bars on screen: worked out again when the view or the bars change. */
+  private readonly profiles: VolumeProfilePrimitive;
+  private profileLayers: ProfileLayer[] = [];
+  private profileFrame = 0;
+  private profileListeners: (() => void)[] = [];
+
   constructor(private readonly cc: ChartController) {
+    this.profiles = new VolumeProfilePrimitive(cc);
+    cc.candles.attachPrimitive(this.profiles);
     this.sessions = new SessionsPrimitive(cc);
     cc.candles.attachPrimitive(this.sessions);
     this.levels = new LevelsPrimitive(cc);
     cc.candles.attachPrimitive(this.levels);
+    cc.chart.timeScale().subscribeVisibleLogicalRangeChange(() => this.scheduleProfiles());
     this.build();
     cc.onData((change) => (change === 'all' ? this.recompute(true) : this.recompute(false)));
     // The scales' text follows the theme.
@@ -161,6 +172,25 @@ export class IndicatorManager {
       out.push({ name: names.high, color: layer.color, value: s.high }, { name: names.low, color: layer.color, value: s.low });
     }
     return out;
+  }
+
+  /** A volume profile's POC, VAH and VAL, for the legend. */
+  profileValues(id: string): LevelValue[] {
+    const layer = this.profileLayers.find((l) => l.config.id === id);
+    if (!layer) return [];
+    const { config, profile } = layer;
+    const poc = profile.rows[profile.poc];
+    const area = withAlpha(config.color, 0.9);
+    return [
+      { name: 'POC', color: config.color3 ?? config.color, value: (poc.low + poc.high) / 2 },
+      { name: 'VAH', color: area, value: profile.rows[profile.vaHigh].high },
+      { name: 'VAL', color: area, value: profile.rows[profile.vaLow].low },
+    ];
+  }
+
+  /** Called when a volume profile changes with the view (for the legend's values). */
+  onProfiles(fn: () => void): void {
+    this.profileListeners.push(fn);
   }
 
   /** Number format for an indicator's values: like the prices, or two decimals for RSI. */
@@ -282,13 +312,13 @@ export class IndicatorManager {
         s.applyOptions({ visible: !config.hidden, lastValueVisible: false });
         return;
       }
-      const second = (config.kind === 'macd' && k === 2) || (config.kind === 'stoch' && k === 1);
+      const second = (config.kind === 'macd' && k === 2) || ((config.kind === 'stoch' || config.kind === 'supertrend') && k === 1);
       s.applyOptions({
         color: maLine ? maLine.color : band ? withAlpha(config.color, 0.75) : second ? (config.color2 ?? config.color) : config.color,
         lineWidth: config.width as 1 | 2 | 3 | 4,
         // A Moving Averages line turned off in the settings is not drawn.
         visible: !config.hidden && (!maLine || maLine.on),
-        lastValueVisible: !band && this.valueLabels,
+        lastValueVisible: !band && this.labelShown(config, k),
       });
     });
     priceLines.forEach((line) => {
@@ -338,6 +368,31 @@ export class IndicatorManager {
     this.levels.set(layers, last);
   }
 
+  /** Works the volume profiles out once in the next frame, however often the view moves before it. */
+  private scheduleProfiles(): void {
+    if (this.profileFrame) return;
+    this.profileFrame = requestAnimationFrame(() => {
+      this.profileFrame = 0;
+      this.updateProfiles();
+    });
+  }
+
+  private updateProfiles(): void {
+    const range = this.cc.chart.timeScale().getVisibleLogicalRange();
+    const candles = this.cc.candlesView();
+    const layers: ProfileLayer[] = [];
+    for (const config of this.configs) {
+      if (config.kind !== 'vp' || config.hidden || !range) continue;
+      const profile = volumeProfile(candles, range.from, range.to, config.length, config.valueArea ?? NUMBER_DEFAULTS.valueArea);
+      if (profile) layers.push({ config, profile });
+    }
+    const key = (list: ProfileLayer[]) => list.map((l) => `${l.config.id} ${l.profile.poc} ${l.profile.vaLow} ${l.profile.vaHigh} ${l.profile.rows[0]?.low} ${l.profile.rows[l.profile.rows.length - 1]?.high}`).join();
+    const changed = key(layers) !== key(this.profileLayers);
+    this.profileLayers = layers;
+    this.profiles.set(layers);
+    if (changed) for (const fn of this.profileListeners) fn();
+  }
+
   private fetchPeriod(period: LevelPeriod): void {
     const source = this.periodSource;
     if (!source || this.fetching.has(period)) return;
@@ -359,11 +414,23 @@ export class IndicatorManager {
   private sessionsAt = 0;
   private valueLabels = true;
 
+  /**
+   * Whether a line's last value shows on the price scale. Supertrend's two lines take turns:
+   * only the one in effect at the last bar shows its price.
+   */
+  private labelShown(config: IndicatorConfig, k: number): boolean {
+    if (!this.valueLabels) return false;
+    if (config.kind !== 'supertrend') return true;
+    const line = this.drawn.find((d) => d.config.id === config.id)?.live.lines[k];
+    return !line || line.length === 0 || line[line.length - 1] !== null;
+  }
+
   /** Shows or hides the indicators' value labels on the price scale. */
   setValueLabels(on: boolean): void {
     if (on === this.valueLabels) return;
     this.valueLabels = on;
     this.levels.setValueLabels(on);
+    this.profiles.setValueLabels(on);
     for (const d of this.drawn) this.style(d.series, d.priceLines, d.config);
   }
 
@@ -397,6 +464,7 @@ export class IndicatorManager {
       this.sessionsAt = now;
       this.updateSessions(candles);
     }
+    this.scheduleProfiles();
 
     const precision = this.cc.pricePrecision;
     for (const d of this.drawn) {
@@ -412,9 +480,20 @@ export class IndicatorManager {
           return;
         }
         // MACD's histogram: each bar colored by its side of zero and whether it grows.
-        const at = d.config.kind === 'macd' && k === 0 ? (i: number) => bar(this.times[i], values[i], values[i - 1] ?? null) : (i: number) => point(this.times[i], values[i]);
+        // Supertrend's lines break where the trend turns: the chart would join a line across its
+        // gap, so the point before a gap is transparent (a segment takes its first point's color).
+        const breaks = d.config.kind === 'supertrend';
+        const at =
+          d.config.kind === 'macd' && k === 0
+            ? (i: number) => bar(this.times[i], values[i], values[i - 1] ?? null)
+            : (i: number) => point(this.times[i], values[i], breaks && values[i + 1] === null);
         if (!tail) s.setData(values.map((_, i) => at(i)));
-        else for (let i = from; i < values.length; i++) s.update(at(i));
+        else {
+          // A turn on the last bar changes the bar before it too.
+          const start = breaks ? Math.max(0, from - 1) : from;
+          for (let i = start; i < values.length; i++) s.update(at(i), i < before - 1);
+        }
+        if (breaks) s.applyOptions({ lastValueVisible: this.labelShown(d.config, k) });
       });
     }
   }
@@ -423,9 +502,9 @@ export class IndicatorManager {
 /** How many lines an indicator draws (sessions draw boxes, no lines; MACD's histogram counts). */
 function lineCount(c: IndicatorConfig): number {
   if (c.kind === 'bb' || c.kind === 'macd') return 3;
-  if (c.kind === 'stoch') return 2;
+  if (c.kind === 'stoch' || c.kind === 'supertrend') return 2;
   if (c.kind === 'ma') return (c.lines ?? []).length;
-  return c.kind === 'sessions' || c.kind === 'killzones' || c.kind === 'levels' ? 0 : 1;
+  return c.kind === 'sessions' || c.kind === 'killzones' || c.kind === 'levels' || c.kind === 'vp' ? 0 : 1;
 }
 
 /** The middle guide (RSI's and the Stochastic's 50, MACD's zero): fainter, dotted. */
@@ -437,8 +516,9 @@ function bar(time: number, value: number | null, previous: number | null): Histo
   return value === null ? { time: time as UTCTimestamp } : { time: time as UTCTimestamp, value, color: macdBarColor(value, previous) };
 }
 
-function point(time: number, value: number | null): LineData<Time> | WhitespaceData<Time> {
-  return value === null ? { time: time as UTCTimestamp } : { time: time as UTCTimestamp, value };
+function point(time: number, value: number | null, beforeGap = false): LineData<Time> | WhitespaceData<Time> {
+  if (value === null) return { time: time as UTCTimestamp };
+  return beforeGap ? { time: time as UTCTimestamp, value, color: 'transparent' } : { time: time as UTCTimestamp, value };
 }
 
 /** Index of a bar's time in a sorted list, or -1. */
