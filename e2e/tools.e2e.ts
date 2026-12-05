@@ -154,17 +154,24 @@ test('an alert on an indicator fires when the price crosses its line', async ({ 
   const dialog = app.locator('.indicator-alert-dialog');
   await expect(dialog).toContainText('BTCUSDT · 1H · Moving Averages close');
   await expect(dialog.locator('.alert-preview')).toHaveText('Price crossing EMA 20 · 1H');
+  // Crossing down: whichever side of the line the made-up price is on today (it moves with the
+  // clock), a price far over the line and then one far under it is one crossing down.
+  await dialog.locator('.select-button', { hasText: 'Crossing' }).click();
+  await dialog.locator('.select-item', { hasText: 'Crossing down' }).click();
+  await expect(dialog.locator('.alert-preview')).toHaveText('Price crossing down EMA 20 · 1H');
   await dialog.locator('.create').click();
   await expect(dialog).toHaveCount(0);
   await app.locator('#alerts').click();
-  await expect(app.locator('#alertsPanel .alert-row')).toContainText('Price crossing EMA 20 · 1H');
+  await expect(app.locator('#alertsPanel .alert-row')).toContainText('Price crossing down EMA 20 · 1H');
   await expect(app.locator('#alertsPanel .alert-row')).toContainText('Active');
   await app.locator('#alerts').click();
-  // The alert follows its own stream of the bars: once it is open, a price far under the line.
+  // The alert follows its own stream of the bars: once it is open, over the line, then under.
   const toast = app.locator('.toast');
   await expect(async () => {
+    market.sendPrice('BTCUSDT', '1h', 200_000);
+    await app.waitForTimeout(100);
     market.sendPrice('BTCUSDT', '1h', 50_000);
-    await expect(toast).toContainText('BTCUSDT: Price crossed EMA 20 · 1H', { timeout: 500 });
+    await expect(toast).toContainText('BTCUSDT: Price crossed down EMA 20 · 1H', { timeout: 500 });
   }).toPass();
   await expect(toast).toContainText('Price is now 50000.00');
   await app.locator('#alerts').click();
