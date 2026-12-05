@@ -64,6 +64,7 @@ your machine.
 | --- | --- |
 | `Alt/⌥` + `T` `H` `J` `V` `C` | Trend line, horizontal line, horizontal ray, vertical line, cross line |
 | `Alt/⌥` + `R` `F` `L` `S` `N` `M` `B` | Rectangle, Fibonacci, long, short, text, measure, brush |
+| `/` | Indicators: search and add one |
 | `Alt/⌥` + `A` | Alert at the cursor price |
 | Hold `⌘` (Mac) / `Ctrl` | Magnet while drawing: drawing points snap to open/high/low/close |
 | `⌘/Ctrl` + click | Add a drawing to the selection, or take it out |

@@ -6,6 +6,9 @@
   slow EMA, signal line, and a histogram green above zero and red below, paler as it shrinks),
   **Stochastic** (%K and %D, with 80, 50 and 20 marked) and **Average True Range**. Each has
   its own lengths and colors in its settings.
+- Indicators open in a dialog in the middle of the screen, like the symbol search: a search
+  box, groups (Trend, Oscillators, Volatility, Volume, Sessions & levels) and the list, which
+  no longer runs off the screen. `/` opens it, as in TradingView; arrow keys and Enter pick one.
 - Indicator panes keep their heights when another one is added; the room comes from the
   candles. MACD and ATR show their own scale numbers.
 

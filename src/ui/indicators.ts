@@ -3,7 +3,7 @@ import { SOURCES, type Source } from '../indicators/math';
 import { PERIOD_NAMES, type LevelDef, type LevelLineStyle } from '../indicators/levels';
 import { convertTime, sessionZones, type SessionDef } from '../indicators/sessions';
 import type { SessionLabelAlign, SessionLabelPlace } from '../indicators/model';
-import { INDICATOR_COLORS, INDICATOR_KINDS, INDICATORS, indicatorTitle, macdBarColor, maLineName, NUMBER_DEFAULTS, type IndicatorConfig, type MaLine } from '../indicators/model';
+import { INDICATOR_COLORS, INDICATOR_GROUPS, INDICATOR_KINDS, INDICATORS, type IndicatorGroup, type IndicatorKind, indicatorTitle, macdBarColor, maLineName, NUMBER_DEFAULTS, type IndicatorConfig, type MaLine } from '../indicators/model';
 import { enhanceSelect } from './selectMenu';
 import { ICONS } from './tools';
 
@@ -25,13 +25,52 @@ export function setupIndicatorsUi(opts: {
 }): { showValues: (time?: number) => void } {
   const { button, host, legend, chart, manager } = opts;
 
-  // --- the "Indicators" button and its list ---------------------------------------------
+  // --- the "Indicators" button and its dialog ---------------------------------------------
   button.innerHTML = `${ICONS.indicators}<span>Indicators</span>`;
-  const menu = document.createElement('div');
-  menu.className = 'indicator-menu hidden';
-  menu.innerHTML = `<div class="indicator-menu-title">Add an indicator</div>`;
-  // The list stays open, so several can be added in a row; an item already on the chart says so.
-  const counts = new Map<string, HTMLElement>();
+  button.title = 'Indicators (/)';
+  const dialog = document.createElement('div');
+  dialog.className = 'indicator-dialog hidden';
+  dialog.innerHTML = `
+    <div class="indicator-dialog-box" role="dialog" aria-label="Indicators">
+      <div class="indicator-dialog-head">
+        <span class="indicator-dialog-title">Indicators</span>
+        <button type="button" class="indicator-dialog-close" title="Close">${ICONS.close}</button>
+      </div>
+      <input class="indicator-search" type="text" spellcheck="false" autocomplete="off" placeholder="Search" />
+      <div class="indicator-dialog-body">
+        <nav class="indicator-groups"></nav>
+        <div class="indicator-list"></div>
+      </div>
+    </div>`;
+  document.body.append(dialog);
+  const search = dialog.querySelector<HTMLInputElement>('.indicator-search')!;
+  const groupsNav = dialog.querySelector<HTMLElement>('.indicator-groups')!;
+  const list = dialog.querySelector<HTMLElement>('.indicator-list')!;
+  dialog.querySelector('.indicator-dialog-close')!.addEventListener('click', () => closeMenu());
+
+  /** The group shown; "All" also while searching. */
+  let group: IndicatorGroup | 'All' = 'All';
+  /** The row Enter would pick (moved with the arrow keys). */
+  let highlighted = 0;
+  const counts = new Map<IndicatorKind, HTMLElement>();
+  const items: { kind: IndicatorKind; el: HTMLButtonElement }[] = [];
+
+  for (const g of ['All', ...INDICATOR_GROUPS] as const) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'indicator-group';
+    b.textContent = g;
+    b.dataset.group = g;
+    b.addEventListener('click', () => {
+      group = g;
+      search.value = '';
+      filter();
+      search.focus();
+    });
+    groupsNav.append(b);
+  }
+
+  // The dialog stays open, so several can be added in a row; one already on the chart says so.
   for (const kind of INDICATOR_KINDS) {
     const info = INDICATORS[kind];
     const item = document.createElement('button');
@@ -40,37 +79,96 @@ export function setupIndicatorsUi(opts: {
     item.innerHTML = `<span class="indicator-item-head"><span class="indicator-item-name"></span><span class="indicator-item-count"></span></span><span class="indicator-item-text"></span>`;
     item.querySelector('.indicator-item-name')!.textContent = info.name;
     item.querySelector('.indicator-item-text')!.textContent = info.description;
-    item.addEventListener('click', () => {
-      // One of each: picking one that is already on the chart opens its settings instead
-      // (Moving Averages has its lines to turn on, the others their length and source).
-      const existing = manager.list.find((c) => c.kind === kind);
-      if (existing) {
-        closeMenu();
-        openSettings(existing.id);
-      } else manager.add(kind);
-    });
+    item.addEventListener('click', () => pick(kind));
+    item.addEventListener('mousemove', () => highlight(items.filter((x) => !x.el.hidden).findIndex((x) => x.kind === kind)));
     counts.set(kind, item.querySelector('.indicator-item-count')!);
-    menu.append(item);
+    items.push({ kind, el: item });
+    list.append(item);
   }
+  const empty = document.createElement('div');
+  empty.className = 'indicator-empty hidden';
+  empty.textContent = 'No indicator by that name.';
+  list.append(empty);
+
+  /** One of each: picking one that is already on the chart opens its settings instead. */
+  function pick(kind: IndicatorKind): void {
+    const existing = manager.list.find((c) => c.kind === kind);
+    if (existing) {
+      closeMenu();
+      openSettings(existing.id);
+    } else manager.add(kind);
+  }
+
+  /** Shows the indicators of the group, or those whose name or short name has the search's words. */
+  function filter(): void {
+    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const shown = words.length ? 'All' : group;
+    for (const b of groupsNav.querySelectorAll<HTMLElement>('.indicator-group')) b.classList.toggle('selected', b.dataset.group === shown);
+    let n = 0;
+    for (const { kind, el } of items) {
+      const info = INDICATORS[kind];
+      const text = `${info.name} ${info.short} ${info.group}`.toLowerCase();
+      el.hidden = words.length ? !words.every((w) => text.includes(w)) : group !== 'All' && info.group !== group;
+      if (!el.hidden) n++;
+    }
+    empty.classList.toggle('hidden', n > 0);
+    highlight(0);
+  }
+
+  function highlight(i: number): void {
+    const visible = items.filter((x) => !x.el.hidden);
+    highlighted = Math.max(0, Math.min(i, visible.length - 1));
+    visible.forEach((x, k) => x.el.classList.toggle('highlight', k === highlighted));
+    visible[highlighted]?.el.scrollIntoView({ block: 'nearest' });
+  }
+
+  search.addEventListener('input', filter);
+  search.addEventListener('keydown', (e) => {
+    const visible = items.filter((x) => !x.el.hidden);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      highlight(highlighted + (e.key === 'ArrowDown' ? 1 : -1));
+    } else if (e.key === 'Enter' && visible[highlighted]) {
+      e.preventDefault();
+      pick(visible[highlighted].kind);
+    }
+  });
+  dialog.addEventListener('mousedown', (e) => {
+    if (e.target === dialog) closeMenu();
+  });
+
   const syncCounts = () => {
     for (const [kind, el] of counts) {
       const n = manager.list.filter((c) => c.kind === kind).length;
       el.textContent = n ? 'On chart' : '';
     }
   };
-  document.body.append(menu);
 
+  const isOpen = () => !dialog.classList.contains('hidden');
   const closeMenu = () => {
-    menu.classList.add('hidden');
+    if (!isOpen()) return;
+    dialog.classList.add('hidden');
     button.classList.remove('active');
+    search.blur();
   };
-  button.addEventListener('click', () => {
-    if (!menu.classList.contains('hidden')) return closeMenu();
-    const r = button.getBoundingClientRect();
-    menu.style.left = `${r.left}px`;
-    menu.style.top = `${r.bottom + 6}px`;
-    menu.classList.remove('hidden');
+  const openMenu = () => {
+    closeSettings();
+    group = 'All';
+    search.value = '';
+    filter();
+    dialog.classList.remove('hidden');
     button.classList.add('active');
+    search.focus();
+  };
+  button.addEventListener('click', () => (isOpen() ? closeMenu() : openMenu()));
+  // "/" opens it, as in TradingView (not while typing somewhere, or with another dialog open).
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== '/' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || isOpen()) return;
+    const target = e.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
+    if (document.querySelector('.quick-search:not(.hidden), .modal:not(.hidden), dialog[open]')) return;
+    e.preventDefault();
+    openMenu();
   });
 
   // --- legend rows ------------------------------------------------------------------------
@@ -656,7 +754,6 @@ export function setupIndicatorsUi(opts: {
   // --- closing ----------------------------------------------------------------------------
   document.addEventListener('pointerdown', (e) => {
     const t = e.target as Node;
-    if (!menu.contains(t) && !button.contains(t)) closeMenu();
     // The select's own list is outside the panel, in the page.
     if (settingsFor && !panel.contains(t) && !(t as Element).closest?.('.select-menu, .indicator-row')) closeSettings();
   });

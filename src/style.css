@@ -2952,25 +2952,137 @@ button.with-label svg {
   height: 17px;
 }
 
-.indicator-menu {
+/* The Indicators dialog (ui/indicators.ts): search, groups on the left, the list on the right. */
+.indicator-dialog {
   position: fixed;
-  z-index: 70;
-  width: 300px;
-  padding: 6px;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 10vh;
+  background: rgba(0, 0, 0, 0.35);
+  animation: fade-in var(--t-fast) ease-out;
+}
+
+body.light .indicator-dialog {
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.indicator-dialog-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(720px, calc(100vw - 32px));
+  height: min(540px, 80vh);
+  padding: 14px;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-xl);
   box-shadow: var(--shadow);
   animation: pop-in var(--t-med) var(--ease-out);
 }
 
-.indicator-menu-title {
-  padding: 6px 8px 8px;
-  color: var(--muted);
-  font-size: var(--text-xs);
+.indicator-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px 0 4px;
+}
+
+.indicator-dialog-title {
+  font-size: var(--text-md);
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+}
+
+.indicator-dialog-close {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+.indicator-dialog-close svg {
+  width: 16px;
+  height: 16px;
+}
+
+.indicator-search {
+  width: 100%;
+  height: 38px;
+  padding: 0 14px;
+  font-size: var(--text-lg);
+}
+
+.indicator-dialog-body {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: 10px;
+  min-height: 0;
+  flex: 1;
+}
+
+.indicator-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 10px;
+  border-right: 1px solid var(--border);
+}
+
+/* The group shown: a quiet fill with a short blue bar, as selections in lists are. */
+.indicator-group {
+  position: relative;
+  justify-content: flex-start;
+  width: 100%;
+  height: 32px;
+  padding: 0 12px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+}
+
+.indicator-group:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--hover);
+  color: var(--text);
+}
+
+.indicator-group.selected {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.indicator-group.selected::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.indicator-list {
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.indicator-item[hidden] {
+  display: none;
+}
+
+.indicator-item.highlight {
+  background: var(--hover);
+}
+
+.indicator-empty {
+  padding: 24px 10px;
+  color: var(--muted);
+  text-align: center;
 }
 
 .indicator-item {

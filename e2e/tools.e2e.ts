@@ -93,6 +93,33 @@ test('adds RSI in a pane of its own and removes it', async ({ app }) => {
   await expect(app.locator('.indicator-row')).toHaveCount(0);
 });
 
+test('the Indicators dialog: opened with /, searched, grouped, picked with Enter', async ({ app }) => {
+  const dialog = app.locator('.indicator-dialog');
+  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.keyboard.press('/');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.indicator-search')).toBeFocused();
+  // A search goes over every group.
+  await app.keyboard.type('macd');
+  await expect(dialog.locator('.indicator-item:visible')).toHaveCount(1);
+  await app.keyboard.press('Enter');
+  await expect(app.locator('.indicator-row', { hasText: 'MACD 12 26 close 9' })).toHaveCount(1);
+  await expect(dialog.locator('.indicator-item', { hasText: 'MACD' })).toContainText('On chart');
+  // A group shows only its own.
+  await app.locator('.indicator-search').fill('');
+  await dialog.locator('.indicator-group', { hasText: 'Oscillators' }).click();
+  await expect(dialog.locator('.indicator-item:visible')).toHaveText([/Relative Strength/, /Stochastic/, /MACD/]);
+  await app.locator('.indicator-search').fill('nothing like it');
+  await expect(dialog.locator('.indicator-empty')).toBeVisible();
+  await app.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  // The button opens and closes it too.
+  await app.locator('#indicatorsButton').click();
+  await expect(dialog).toBeVisible();
+  await dialog.locator('.indicator-dialog-close').click();
+  await expect(dialog).toBeHidden();
+});
+
 test('adds the Stochastic, MACD and ATR, each in a pane of its own', async ({ app }) => {
   for (const [item, title, values] of [
     ['Stochastic', 'Stoch 14 1 3', 2],

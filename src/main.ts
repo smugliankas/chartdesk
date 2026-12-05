@@ -279,7 +279,7 @@ setupQuickSearch({
   canOpen: () =>
     !!provider.searchSymbols &&
     !replay.isSelecting &&
-    !document.querySelector('dialog[open], .context-menu, .select-menu:not(.hidden), .palette:not(.hidden), .levels-menu:not(.hidden), .indicator-menu:not(.hidden), .indicator-settings:not(.hidden)'),
+    !document.querySelector('dialog[open], .context-menu, .select-menu:not(.hidden), .palette:not(.hidden), .levels-menu:not(.hidden), .indicator-dialog:not(.hidden), .indicator-settings:not(.hidden)'),
 });
 
 csvFile.addEventListener('change', async () => {

@@ -72,8 +72,13 @@ export interface IndicatorConfig {
 /** A number setting of an indicator besides its length. */
 export type NumberField = 'slow' | 'signal' | 'kSmooth' | 'dSmooth';
 
+/** The groups the Indicators dialog lists them under. */
+export const INDICATOR_GROUPS = ['Trend', 'Oscillators', 'Volatility', 'Volume', 'Sessions & levels'] as const;
+export type IndicatorGroup = (typeof INDICATOR_GROUPS)[number];
+
 export interface IndicatorInfo {
   name: string;
+  group: IndicatorGroup;
   /** Short name in the legend. */
   short: string;
   description: string;
@@ -94,6 +99,7 @@ export interface IndicatorInfo {
 export const INDICATORS: Record<IndicatorKind, IndicatorInfo> = {
   ma: {
     name: 'Moving Averages',
+    group: 'Trend',
     short: 'MA',
     description: 'MA and EMA lines in one indicator: EMA 20, MA 20 and MA 50 to start; turn others on in its settings.',
     pane: 'main',
@@ -102,6 +108,7 @@ export const INDICATORS: Record<IndicatorKind, IndicatorInfo> = {
   },
   bb: {
     name: 'Bollinger Bands',
+    group: 'Volatility',
     short: 'BB',
     description: 'A moving average with bands two standard deviations above and below it.',
     pane: 'main',
@@ -110,6 +117,7 @@ export const INDICATORS: Record<IndicatorKind, IndicatorInfo> = {
   },
   vwap: {
     name: 'VWAP',
+    group: 'Volume',
     short: 'VWAP',
     description: 'The average price weighted by volume, starting over each day.',
     pane: 'main',
@@ -118,6 +126,7 @@ export const INDICATORS: Record<IndicatorKind, IndicatorInfo> = {
   },
   sessions: {
     name: 'Sessions',
+    group: 'Sessions & levels',
     short: 'Sessions',
     description: 'Asia, London and New York as boxes over their hours, in the time zone you choose.',
     pane: 'main',
@@ -126,6 +135,7 @@ export const INDICATORS: Record<IndicatorKind, IndicatorInfo> = {
   },
   killzones: {
     name: 'ICT Killzones',
+    group: 'Sessions & levels',
     short: 'Killzones',
     description: "The hours ICT watches: Asia, London and New York AM, with London Close and NY PM to turn on.",
     pane: 'main',
@@ -134,6 +144,7 @@ export const INDICATORS: Record<IndicatorKind, IndicatorInfo> = {
   },
   levels: {
     name: 'Previous Day/Week/Month High & Low',
+    group: 'Sessions & levels',
     short: 'PDH/PDL',
     description: "Yesterday's, last week's and last month's high and low (PDH, PDL, PWH, PWL…), from the source's own daily, weekly and monthly bars.",
     pane: 'main',
@@ -142,6 +153,7 @@ export const INDICATORS: Record<IndicatorKind, IndicatorInfo> = {
   },
   rsi: {
     name: 'Relative Strength Index',
+    group: 'Oscillators',
     short: 'RSI',
     description: 'Momentum from 0 to 100, in its own pane; 70 and 30 mark the usual extremes.',
     pane: 'own',
@@ -152,6 +164,7 @@ export const INDICATORS: Record<IndicatorKind, IndicatorInfo> = {
   },
   stoch: {
     name: 'Stochastic',
+    group: 'Oscillators',
     short: 'Stoch',
     description: 'Where the close sits in the recent range, 0 to 100 (%K), with its average (%D); 80 and 20 mark the extremes.',
     pane: 'own',
@@ -163,6 +176,7 @@ export const INDICATORS: Record<IndicatorKind, IndicatorInfo> = {
   },
   macd: {
     name: 'MACD',
+    group: 'Oscillators',
     short: 'MACD',
     description: 'The fast EMA less the slow one, its signal line and the histogram between them, in its own pane.',
     pane: 'own',
@@ -173,6 +187,7 @@ export const INDICATORS: Record<IndicatorKind, IndicatorInfo> = {
   },
   atr: {
     name: 'Average True Range',
+    group: 'Volatility',
     short: 'ATR',
     description: "How far price moves in a bar, on average (Wilder's average of the true range), in its own pane.",
     pane: 'own',

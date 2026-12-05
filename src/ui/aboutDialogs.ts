@@ -28,6 +28,7 @@ function shortcutGroups(): [string, [string, string][]][] {
       'Chart',
       [
         ['Type a letter', 'Search for a symbol'],
+        ['/', 'Indicators'],
         [`${ALT}A`, 'Alert at the cursor price'],
         [AUTO_SCALE_KEYS, 'Auto-fit the price scale on / off'],
         [FULLSCREEN_KEYS, 'Full screen'],
