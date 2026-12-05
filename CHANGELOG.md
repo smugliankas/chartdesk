@@ -4,9 +4,10 @@
 
 - Removing an indicator deletes the alerts set on it (they stayed in the Alerts list). Alerts
   left from indicators removed earlier are cleared when the app opens.
+- Drop-down buttons no longer shrink while pressed: the wide ones in the indicator alert
+  dialog visibly jumped.
 - The loading line over the chart no longer animates while it is hidden: it kept the page
-  redrawing all the time, which costs battery and could make text shimmer in the desktop app's
-  dialogs (seen in the indicator alert dialog).
+  redrawing all the time, costing battery.
 
 ## v0.8.0
 

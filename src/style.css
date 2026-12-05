@@ -1269,6 +1269,11 @@ button:active:not(:disabled),
   transform: scale(0.95);
 }
 
+/* A drop-down's button stays still: wide ones (the alert dialog's) visibly jumped when pressed. */
+.select-button:active:not(:disabled) {
+  transform: none;
+}
+
 .palette-swatch:hover:not(:disabled) {
   transform: scale(1.12);
 }
