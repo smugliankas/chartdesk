@@ -51,17 +51,21 @@ export function liveSocket(
  * fetch(), but when the request never gets an answer (offline, or a school or office network
  * blocking the exchange) the error says which site could not be reached.
  */
-export async function reach(url: string, source: string): Promise<Response> {
+export async function reach(url: string, source: string, init?: RequestInit): Promise<Response> {
   try {
-    return await fetch(url);
+    return await (init ? fetch(url, init) : fetch(url));
   } catch {
     throw new Error(`Can't reach ${source} (${new URL(url).host}). This network may be blocking it.`);
   }
 }
 
-/** GET a JSON document; errors carry the source's name and its own message when it has one. */
-export async function getJson<T>(url: string, source: string): Promise<T> {
-  const res = await reach(url, source);
+/**
+ * GET a JSON document (or POST `body` as JSON, for APIs like Hyperliquid's that take queries
+ * that way); errors carry the source's name and its own message when it has one.
+ */
+export async function getJson<T>(url: string, source: string, body?: unknown): Promise<T> {
+  const init = body === undefined ? undefined : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+  const res = await reach(url, source, init);
   if (!res.ok) {
     let detail = res.statusText || `HTTP ${res.status}`;
     try {

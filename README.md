@@ -20,8 +20,8 @@ your machine.
   ICT Killzones, in a time zone of your choice, and the previous day's, week's and month's high
   and low (PDH/PDL, PWH/PWL, PMH/PML), each with its own settings. Values show next
   to the chart and follow the crosshair; worked out like TradingView's, so they match side by side
-- Crypto, forex, gold, oil and stocks with no account: Binance, plus Bybit and Binance
-  perpetual futures on traditional markets; one symbol search across all sources (picking
+- Crypto, forex, gold, oil, stock indices (Nasdaq-100, S&P 500) and stocks with no account:
+  Binance, plus Bybit, Binance and Hyperliquid perpetual futures on traditional markets; one symbol search across all sources (picking
   a result switches the source), plain names, live updates
 - Chart tabs, like TradingView's: one symbol and timeframe each, in any order, back when you
   reopen the app
@@ -98,10 +98,11 @@ your machine.
 | **cTrader** (desktop app) | Whatever your broker offers: forex, metals, indices, commodities | Your own broker's prices, live. Sign in with your cTrader ID (a free demo account works). Read-only. |
 | **Bybit TradFi** | Forex (EUR/USD, GBP/USD, USD/JPY…), gold, silver, oil, US stocks and ETFs | Perpetual futures. Public data, no account. Live updates. |
 | **Binance TradFi** | Gold, silver, oil, US, Hong Kong and Korean stocks | Perpetual futures. Public data, no account. Live updates. |
+| **Hyperliquid** | Nasdaq-100, S&P 500, Nikkei 225, gold, silver, oil, forex (EUR/USD, GBP/USD, USD/JPY), US and Asian stocks, crypto | Perpetual futures, including the trade.xyz markets (symbols starting `XYZ:`). Public data, no account. Live updates. Only the latest 5,000 bars of each timeframe (1 minute: about 3½ days; 1 hour: about 7 months). |
 | **CSV file** | Anything | MetaTrader 5 exports and most generic OHLC CSVs. Higher timeframes are built from the file. |
 | FOREX.com | Forex, indices, metals | Planned (needs your own FOREX.com account). |
 
-The two TradFi sources show perpetual futures that follow the real market, not the market
+The TradFi sources and Hyperliquid show perpetual futures that follow the real market, not the market
 itself. They trade around the clock, so there are candles at night and on weekends when the
 real market is closed, and the price can be a little off the broker quote (for EUR/USD,
 about 10 to 20 pips while we tested).
@@ -230,7 +231,7 @@ src/
   app/                       settings, status line, small DOM helpers
   chart/ChartController.ts   chart, series, time ↔ bar-index mapping
   drawings/                  drawing tools (model, geometry, rendering, mouse handling, storage)
-  providers/                 data sources (Binance, Bybit, CSV)
+  providers/                 data sources (Binance, Bybit, Hyperliquid, cTrader, CSV)
   alerts/                    price and indicator alerts (checking, drawing on the chart, notifications)
   ui/                        toolbar, symbol search, watchlist, menus and dialogs
 tests/                       unit tests (npm test)
@@ -243,6 +244,7 @@ src-tauri/                   desktop app (Tauri): window, installers, save dialo
 Done:
 
 - [x] Forex, gold and stocks without an account (Bybit and Binance perpetual futures)
+- [x] Stock indices (Nasdaq-100, S&P 500) without an account (Hyperliquid, v0.9)
 - [x] Export/import drawings (Settings → Backup)
 - [x] cTrader: your own broker's prices (desktop app)
 - [x] Desktop app (Tauri) for Windows and macOS, with automatic updates
@@ -277,7 +279,7 @@ ChartDesk has no server and collects no data about you. Your drawings, alerts, w
 settings stay on your own computer.
 
 The app talks only to the market data services you choose to use, to load prices: Binance,
-Bybit and, in the desktop app, cTrader. Signing in to cTrader happens on cTrader's own page;
+Bybit, Hyperliquid and, in the desktop app, cTrader. Signing in to cTrader happens on cTrader's own page;
 the sign-in token is kept on your computer and sent only to cTrader. This program will not
 transfer any other information to other networked systems unless specifically requested by
 the user.

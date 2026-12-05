@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- New data source: **Hyperliquid**, public data with no account. Stock indices for the first
+  time (Nasdaq-100, S&P 500, Nikkei 225), plus gold, silver, oil, EUR/USD, GBP/USD, USD/JPY,
+  stocks and crypto, with live updates, the watchlist and symbol search. These are the
+  trade.xyz perpetual futures (symbols starting `XYZ:`); Hyperliquid keeps only the latest
+  5,000 bars of each timeframe.
 - Removing an indicator deletes the alerts set on it (they stayed in the Alerts list). Alerts
   left from indicators removed earlier are cleared when the app opens.
 - Drop-down buttons no longer shrink while pressed: the wide ones in the indicator alert
