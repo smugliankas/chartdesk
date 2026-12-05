@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## v0.9.0
+
+Hyperliquid as a data source: stock indices, gold and forex with no account; screenshots in
+the README; day labels on the time scale at your own midnight.
 
 - README: screenshots of an ICT setup on gold, trading in bar replay and the indicators, made
   with made-up prices by `npm run showcase` (showcase/), so they can be made again after a change.

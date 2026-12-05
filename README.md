@@ -272,7 +272,8 @@ Next, release by release (each one passes the security and license checks first)
 - **v0.7** (released): chart tabs · previous day/week/month high and low ·
   Fibonacci extension · dragging a replay trade's stop and target on the chart
 - **v0.8** (released): MACD · Stochastic · ATR · Supertrend · Volume Profile · indicator alerts
-- **v0.9**: more free data sources (only ones whose terms allow it) · a README showcase (done) · launch
+- **v0.9** (released): Hyperliquid (indices, gold, forex with no account) · a README showcase
+- **Launch**: telling traders about ChartDesk
 - Later: Turkish · signed installers
 
 ## Code signing policy
