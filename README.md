@@ -7,6 +7,8 @@
 
 **[Open ChartDesk in your browser →](https://smugliankas.github.io/chartdesk/)** Nothing to install.
 
+![ChartDesk: gold on 15 minutes with ICT killzones, the previous day's high and low, a fair value gap and a long position, next to a watchlist](docs/showcase/ict-gold.png)
+
 Tired of drawing limits, indicator caps and paywalls on your charting platform? This app
 gives you candlestick charts and drawing tools with no limits, and your drawings stay on
 your machine.
@@ -59,6 +61,18 @@ your machine.
 - Chart settings: dark and light themes, candle colors, borders and wicks, background, grid lines,
   scale text color and size
 - Times shown in your local time zone
+
+### Screenshots
+
+Trading in bar replay, with results in R and dollars:
+
+![Bar replay on NAS100 with four closed trades, one open with its stop and target on the chart, and the Trades view](docs/showcase/replay-trading.png)
+
+Supertrend and Volume Profile on the chart, RSI and MACD in their own panes:
+
+![NAS100 hourly chart with Supertrend, Volume Profile, RSI and MACD](docs/showcase/indicators.png)
+
+The prices in these pictures are made up (`npm run showcase` makes them again).
 
 ### Keyboard shortcuts
 
@@ -258,7 +272,7 @@ Next, release by release (each one passes the security and license checks first)
 - **v0.7** (released): chart tabs · previous day/week/month high and low ·
   Fibonacci extension · dragging a replay trade's stop and target on the chart
 - **v0.8** (released): MACD · Stochastic · ATR · Supertrend · Volume Profile · indicator alerts
-- **v0.9**: more free data sources (only ones whose terms allow it) · a README showcase · launch
+- **v0.9**: more free data sources (only ones whose terms allow it) · a README showcase (done) · launch
 - Later: Turkish · signed installers
 
 ## Code signing policy

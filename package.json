@@ -17,7 +17,8 @@
     "desktop:build": "tauri build",
     "licenses": "node scripts/third-party-licenses.mjs",
     "licenses:check": "node scripts/third-party-licenses.mjs --check",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "showcase": "playwright test -c playwright.showcase.config.ts"
   },
   "dependencies": {
     "@fontsource/roboto": "^5.3.0",

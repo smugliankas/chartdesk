@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- README: screenshots of an ICT setup on gold, trading in bar replay and the indicators, made
+  with made-up prices by `npm run showcase` (showcase/), so they can be made again after a change.
 - New data source: **Hyperliquid**, public data with no account. Stock indices for the first
   time (NAS100, US500, JPN225), plus EURUSD, GBPUSD, USDJPY, gold, silver, oil and stocks,
   with live updates, the watchlist and symbol search. These are trade.xyz's perpetual futures,
