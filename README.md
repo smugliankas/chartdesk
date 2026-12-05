@@ -6,8 +6,13 @@
 > Free, open-source charts for traders: **unlimited drawings**, ICT tools, and a bar replay
 > you can trade in. No account, no subscription, no server: everything stays on your computer.
 
-**[Open ChartDesk in your browser →](https://smugliankas.github.io/chartdesk/)** Nothing to install.
-&nbsp;·&nbsp; **[Download for macOS and Windows](https://github.com/smugliankas/chartdesk/releases/latest)**
+<p>
+  <a href="https://smugliankas.github.io/chartdesk/"><img src="docs/buttons/open-in-browser.svg" alt="Open in your browser" height="44"></a>
+  &nbsp;
+  <a href="https://github.com/smugliankas/chartdesk/releases/latest"><img src="docs/buttons/download.svg" alt="Download for macOS and Windows" height="44"></a>
+</p>
+
+Nothing to install in the browser; the desktop app adds cTrader and alerts with the window closed.
 
 ![ChartDesk: gold on 15 minutes with ICT killzones, the previous day's high and low, a fair value gap and a long position, next to a watchlist](docs/showcase/ict-gold.png)
 

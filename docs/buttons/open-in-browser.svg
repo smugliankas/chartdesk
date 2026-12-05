@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="226" height="44" viewBox="0 0 226 44" role="img" aria-label="Open in your browser">
+  <title>Open in your browser</title>
+  <rect width="226" height="44" rx="10" fill="#1447e6"/>
+  <rect x="0.5" y="0.5" width="225" height="43" rx="9.5" fill="none" stroke="#ffffff" stroke-opacity="0.18"/>
+  <g fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" transform="translate(20 13)">
+    <circle cx="9" cy="9" r="8"/>
+    <ellipse cx="9" cy="9" rx="3.4" ry="8"/>
+    <path d="M1.4 6.3h15.2M1.4 11.7h15.2"/>
+  </g>
+  <text x="48" y="27.5" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="600">Open in your browser</text>
+</svg>
