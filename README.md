@@ -98,7 +98,7 @@ your machine.
 | **cTrader** (desktop app) | Whatever your broker offers: forex, metals, indices, commodities | Your own broker's prices, live. Sign in with your cTrader ID (a free demo account works). Read-only. |
 | **Bybit TradFi** | Forex (EUR/USD, GBP/USD, USD/JPY…), gold, silver, oil, US stocks and ETFs | Perpetual futures. Public data, no account. Live updates. |
 | **Binance TradFi** | Gold, silver, oil, US, Hong Kong and Korean stocks | Perpetual futures. Public data, no account. Live updates. |
-| **Hyperliquid** | Nasdaq-100, S&P 500, Nikkei 225, gold, silver, oil, forex (EUR/USD, GBP/USD, USD/JPY), US and Asian stocks, crypto | Perpetual futures, including the trade.xyz markets (symbols starting `XYZ:`). Public data, no account. Live updates. Only the latest 5,000 bars of each timeframe (1 minute: about 3½ days; 1 hour: about 7 months). |
+| **Hyperliquid** | Indices (NAS100, US500, JPN225), forex (EURUSD, GBPUSD, USDJPY), gold, silver, oil, US and Asian stocks | trade.xyz perpetual futures, named as brokers do (XAUUSD, USOIL). Public data, no account. Live updates. Only the latest 5,000 bars of each timeframe (1 minute: about 3½ days; 1 hour: about 7 months). |
 | **CSV file** | Anything | MetaTrader 5 exports and most generic OHLC CSVs. Higher timeframes are built from the file. |
 | FOREX.com | Forex, indices, metals | Planned (needs your own FOREX.com account). |
 
