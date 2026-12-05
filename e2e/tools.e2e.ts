@@ -109,6 +109,10 @@ test('the Indicators dialog: opened with /, searched, grouped, picked with Enter
   await app.locator('.indicator-search').fill('');
   await dialog.locator('.indicator-group', { hasText: 'Oscillators' }).click();
   await expect(dialog.locator('.indicator-item:visible')).toHaveText([/Relative Strength/, /Stochastic/, /MACD/]);
+  // Browsing a group marks no row as picked; the arrow keys do.
+  await expect(dialog.locator('.indicator-item.highlight')).toHaveCount(0);
+  await app.keyboard.press('ArrowDown');
+  await expect(dialog.locator('.indicator-item.highlight')).toHaveText(/Relative Strength/);
   await app.locator('.indicator-search').fill('nothing like it');
   await expect(dialog.locator('.indicator-empty')).toBeVisible();
   await app.keyboard.press('Escape');

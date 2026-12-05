@@ -50,8 +50,8 @@ export function setupIndicatorsUi(opts: {
 
   /** The group shown; "All" also while searching. */
   let group: IndicatorGroup | 'All' = 'All';
-  /** The row Enter would pick (moved with the arrow keys). */
-  let highlighted = 0;
+  /** The row Enter would pick (moved with the arrow keys); -1: none (browsing a group). */
+  let highlighted = -1;
   const counts = new Map<IndicatorKind, HTMLElement>();
   const items: { kind: IndicatorKind; el: HTMLButtonElement }[] = [];
 
@@ -80,7 +80,6 @@ export function setupIndicatorsUi(opts: {
     item.querySelector('.indicator-item-name')!.textContent = info.name;
     item.querySelector('.indicator-item-text')!.textContent = info.description;
     item.addEventListener('click', () => pick(kind));
-    item.addEventListener('mousemove', () => highlight(items.filter((x) => !x.el.hidden).findIndex((x) => x.kind === kind)));
     counts.set(kind, item.querySelector('.indicator-item-count')!);
     items.push({ kind, el: item });
     list.append(item);
@@ -112,12 +111,13 @@ export function setupIndicatorsUi(opts: {
       if (!el.hidden) n++;
     }
     empty.classList.toggle('hidden', n > 0);
-    highlight(0);
+    // While searching, the first match is the one Enter picks; browsing a group marks none.
+    highlight(words.length ? 0 : -1);
   }
 
   function highlight(i: number): void {
     const visible = items.filter((x) => !x.el.hidden);
-    highlighted = Math.max(0, Math.min(i, visible.length - 1));
+    highlighted = i < 0 ? -1 : Math.min(i, visible.length - 1);
     visible.forEach((x, k) => x.el.classList.toggle('highlight', k === highlighted));
     visible[highlighted]?.el.scrollIntoView({ block: 'nearest' });
   }
@@ -127,7 +127,7 @@ export function setupIndicatorsUi(opts: {
     const visible = items.filter((x) => !x.el.hidden);
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      highlight(highlighted + (e.key === 'ArrowDown' ? 1 : -1));
+      highlight(Math.max(0, highlighted + (e.key === 'ArrowDown' ? 1 : -1)));
     } else if (e.key === 'Enter' && visible[highlighted]) {
       e.preventDefault();
       pick(visible[highlighted].kind);
