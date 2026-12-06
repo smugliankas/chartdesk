@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- The brush draws exactly where the mouse goes. Its points used to snap sideways to the nearest
+  candle, so strokes came out stepped and blocky where candles are wide (most visible with a
+  mouse on Windows); now they are smooth.
+- While the brush is on, its bar has a delete button for the stroke just drawn (Delete does the
+  same; undo brings it back).
+
 ## v0.10.0
 
 Symbol icons everywhere a symbol is named (flags, coins, our own badges), and tabs from the

@@ -109,6 +109,8 @@ export class DrawingManager implements DrawingSource {
   private baseLine: { p1: Point; p2: Point } | null = null;
   /** Brush stroke being drawn (mouse held down). */
   private stroke: Point[] | null = null;
+  /** The stroke drawn last while the brush is on (nothing is selected then): delete removes it. */
+  private lastStroke: string | null = null;
   private measuring = false;
   private drag: DragState | null = null;
   private magnet = false;
@@ -352,6 +354,7 @@ export class DrawingManager implements DrawingSource {
   setTool(tool: ToolId): void {
     if (tool !== 'cursor' && tool !== 'measure' && this.hidden) this.setHidden(false);
     this.tool = tool;
+    this.lastStroke = null;
     this.pending = null;
     this.baseLine = null;
     this.preview = null;
@@ -588,6 +591,20 @@ export class DrawingManager implements DrawingSource {
     this.drawings = this.drawings.map((x) => moved.get(x.id) ?? x);
     this.save();
     this.changed();
+  }
+
+  /** The stroke just drawn while the brush is on, if it is still there. */
+  get lastStrokeId(): string | null {
+    const id = this.lastStroke;
+    return this.tool === 'brush' && id && this.drawings.some((d) => d.id === id) ? id : null;
+  }
+
+  /** Deletes the stroke just drawn (the brush stays on); undo brings it back. */
+  deleteLastStroke(): void {
+    const id = this.lastStrokeId;
+    this.lastStroke = null;
+    if (id) this.remove(id);
+    else this.changed();
   }
 
   /** Deletes the selected drawings (one or several) as one undo step. */
@@ -909,7 +926,9 @@ export class DrawingManager implements DrawingSource {
       this.preview = null;
       if (points.length >= 2) {
         const keep = simplify(screen, 0.6);
-        this.add({ id: newId(), type: 'brush', ...this.styleFor('brush'), points: keep.map((i) => points[i]) }, true);
+        const id = newId();
+        this.lastStroke = id;
+        this.add({ id, type: 'brush', ...this.styleFor('brush'), points: keep.map((i) => points[i]) }, true);
       } else this.redraw();
     };
     window.addEventListener('pointermove', take);
@@ -1462,6 +1481,9 @@ export class DrawingManager implements DrawingSource {
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && this.sel.length) {
       e.preventDefault();
       this.deleteSelected();
+    } else if ((e.key === 'Delete' || e.key === 'Backspace') && this.lastStrokeId) {
+      e.preventDefault();
+      this.deleteLastStroke();
     }
   };
 }

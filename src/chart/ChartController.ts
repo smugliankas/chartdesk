@@ -441,8 +441,19 @@ export class ChartController {
     return this.candles.priceToCoordinate(price);
   }
 
+  /**
+   * x → bar index, with the fraction between bars (the inverse of logicalToX). The library
+   * gives only the nearest whole bar, which made freehand strokes step from bar to bar; callers
+   * that want a bar round it.
+   */
   xToLogical(x: number): number | null {
-    return this.chart.timeScale().coordinateToLogical(x);
+    const ts = this.chart.timeScale();
+    const i = ts.coordinateToLogical(x);
+    if (i === null) return null;
+    const x0 = ts.logicalToCoordinate(i);
+    const x1 = ts.logicalToCoordinate((i + 1) as Logical);
+    if (x0 === null || x1 === null || !(x1 > x0)) return i;
+    return i + (x - x0) / (x1 - x0);
   }
 
   yToPrice(y: number): number | null {

@@ -464,7 +464,11 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
 
   // --- delete -----------------------------------------------------------------
   const deleteGroup = group();
-  button(deleteGroup, ICONS.trash, 'Delete (Del)', () => drawings.deleteSelected()).classList.add('danger');
+  // With the brush on, nothing is selected: the trash deletes the stroke just drawn.
+  const deleteButton = button(deleteGroup, ICONS.trash, 'Delete (Del)', () =>
+    drawings.styleTarget?.id === TOOL_STYLE_ID ? drawings.deleteLastStroke() : drawings.deleteSelected(),
+  );
+  deleteButton.classList.add('danger');
 
   // --- closing popovers ---------------------------------------------------------
   function closePopovers(): void {
@@ -501,7 +505,10 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     }
     // The brush's own look (no drawing selected): only what shapes the next strokes.
     const toolMode = d.id === TOOL_STYLE_ID;
-    for (const g of [tfGroup, alertGroup, lockGroup, deleteGroup]) g.classList.toggle('tool-hidden', toolMode);
+    for (const g of [tfGroup, alertGroup, lockGroup]) g.classList.toggle('tool-hidden', toolMode);
+    deleteGroup.classList.toggle('tool-hidden', toolMode && !drawings.lastStrokeId);
+    deleteButton.dataset.tip = toolMode ? 'Delete the last stroke (Del)' : 'Delete (Del)';
+    deleteButton.removeAttribute('title');
     // Several drawings: every setting any of them has, each change going to those it fits.
     // What only makes sense for one drawing (its text, alert, Fibonacci levels, templates)
     // shows only when all are the same kind, or not at all.

@@ -8,6 +8,38 @@ async function showDrawingsList(app: Page): Promise<void> {
 
 // Drawings, the watchlist, alerts, indicators, replay and the app's dialogs.
 
+test('the brush bar deletes the stroke just drawn, and so does Delete', async ({ app }) => {
+  const area = await plotArea(app);
+  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.keyboard.press('Alt+B');
+  const trash = app.locator('#styleBar .sb-button.danger');
+  // Nothing drawn yet: only the brush's look.
+  await expect(app.locator('#styleBar')).toBeVisible();
+  await expect(trash).toBeHidden();
+  const stroke = async (y: number) => {
+    await app.mouse.move(area.x + area.width * 0.3, area.y + y);
+    await app.mouse.down();
+    for (let i = 1; i <= 20; i++) await app.mouse.move(area.x + area.width * (0.3 + i * 0.01), area.y + y + i * 3);
+    await app.mouse.up();
+  };
+  await stroke(150);
+  await stroke(300);
+  await showDrawingsList(app);
+  const rows = app.locator('#drawingsList .dl-name');
+  await expect(rows).toHaveCount(2);
+  await expect(trash).toBeVisible();
+  await trash.click();
+  await expect(rows).toHaveCount(1);
+  // Only the last stroke; the brush stays on for the next one.
+  await expect(trash).toBeHidden();
+  await stroke(450);
+  await expect(rows).toHaveCount(2);
+  await app.keyboard.press('Delete');
+  await expect(rows).toHaveCount(1);
+  await app.locator('#undo').click();
+  await expect(rows).toHaveCount(2);
+});
+
 test('draws a trend line, undoes and redoes it, and keeps it after a reload', async ({ app }) => {
   const area = await plotArea(app);
   await app.locator('#chart').click({ position: { x: 300, y: 300 } });
