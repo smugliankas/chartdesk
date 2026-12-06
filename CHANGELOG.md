@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Session Volume Profile (Indicators → Volume): a volume profile for each Asia, London and New
+  York session, drawn over that session's own bars, with its point of control (POC) as a line
+  across the session and the value area's top and bottom (VAH, VAL) dotted. The legend shows
+  the POC, VAH and VAL of the session under the crosshair. Settings: rows, value area %, width
+  (a share of the session's width), the up and down volume and POC colors, and which sessions,
+  with their hours in a time zone you choose (New York time to start: Asia 19:00–03:00, London
+  03:00–08:00, New York 08:00–17:00, one after another so the profiles don't overlap). Shown on
+  charts of an hour a bar or less, like the sessions.
+- Brush: holding ⌘/Ctrl no longer makes the crosshair jump to the candles' open, high, low
+  and close (the magnet). The brush never used the magnet, but the jumping crosshair looked as
+  if the stroke would snap to the candles. The magnet setting does not move it either.
+
 ## v0.10.1
 
 A smooth brush, a delete button for the stroke just drawn, and ⌘/Ctrl to select from the brush.

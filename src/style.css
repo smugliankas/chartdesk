@@ -3644,6 +3644,10 @@ body.light .indicator-dialog {
   gap: 6px;
 }
 
+.hours-only .session-row {
+  grid-template-columns: 18px 1fr 64px 64px;
+}
+
 .session-head {
   margin-top: 8px;
   padding-top: 10px;

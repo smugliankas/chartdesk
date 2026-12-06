@@ -259,9 +259,16 @@ export function setupIndicatorsUi(opts: {
       const v = values.get(config.id) ?? [];
       const spans: HTMLElement[] = [];
       // Previous highs and lows: each value with its name, in its period's color. The volume
-      // profile: its POC, VAH and VAL (of the bars on screen, whatever the crosshair is on).
-      if (config.kind === 'levels' || config.kind === 'vp') {
-        for (const l of config.kind === 'vp' ? manager.profileValues(config.id) : manager.levelValuesAt(config.id, time)) {
+      // profile: its POC, VAH and VAL (of the bars on screen, whatever the crosshair is on); the
+      // session profile: those of the session under the crosshair.
+      if (config.kind === 'levels' || config.kind === 'vp' || config.kind === 'svp') {
+        const list =
+          config.kind === 'vp'
+            ? manager.profileValues(config.id)
+            : config.kind === 'svp'
+              ? manager.sessionProfileValues(config.id, time)
+              : manager.levelValuesAt(config.id, time);
+        for (const l of list) {
           const span = document.createElement('span');
           span.style.color = l.color;
           span.textContent = `${l.name} ${manager.format(config, l.value)}`;
@@ -412,7 +419,7 @@ export function setupIndicatorsUi(opts: {
             ? ['%K color', '%D color']
             : config.kind === 'supertrend'
               ? ['Uptrend color', 'Downtrend color']
-              : config.kind === 'vp'
+              : config.kind === 'vp' || config.kind === 'svp'
                 ? ['Up volume', 'Down volume', 'POC color']
                 : ['Color'];
       const keys = ['color', 'color2', 'color3'] as const;
@@ -442,10 +449,12 @@ export function setupIndicatorsUi(opts: {
       });
       widths.append(b);
     }
-    field(config.kind === 'vp' ? 'POC width' : 'Line width', widths);
+    field(config.kind === 'vp' || config.kind === 'svp' ? 'POC width' : 'Line width', widths);
 
     if (config.kind === 'ma') panel.append(maLinesEditor(id));
     if (config.kind === 'levels') panel.append(levelsOptions(id));
+    // The session profile: which sessions, their hours and time zone (no colors or names).
+    if (config.kind === 'svp') panel.append(sessionsEditor(id, true));
 
     panel.classList.remove('hidden');
     placeSettings();
@@ -453,15 +462,16 @@ export function setupIndicatorsUi(opts: {
 
   /**
    * Sessions and ICT Killzones: the time zone the hours are in, where the names go, and a row
-   * per session (on/off, name, start, end, line color, fill color, fill opacity).
+   * per session (on/off, name, start, end, line color, fill color, fill opacity). `hoursOnly`
+   * (Session Volume Profile): the time zone and each session's on/off, name, start and end.
    */
-  function sessionsEditor(id: string): HTMLElement {
+  function sessionsEditor(id: string, hoursOnly = false): HTMLElement {
     const box = document.createElement('div');
-    box.className = 'sessions-editor';
+    box.className = 'sessions-editor' + (hoursOnly ? ' hours-only' : '');
     const config = () => manager.list.find((c) => c.id === id)!;
     const set = (patch: Partial<IndicatorConfig>) => manager.update(id, patch);
     const list = (): SessionDef[] => (config().sessions ?? []).map((x) => ({ ...x }));
-    const refresh = () => box.replaceWith(sessionsEditor(id));
+    const refresh = () => box.replaceWith(sessionsEditor(id, hoursOnly));
     const row = (label: string, ...controls: HTMLElement[]) => {
       const r = document.createElement('div');
       r.className = 'indicator-field';
@@ -528,11 +538,11 @@ export function setupIndicatorsUi(opts: {
       String(config().nameSize ?? 11),
       (v) => set({ nameSize: Number(v) }),
     );
-    enhanceIn(row('Names', names, place, align, size));
+    if (!hoursOnly) enhanceIn(row('Names', names, place, align, size));
 
     const head = document.createElement('div');
     head.className = 'session-row session-head';
-    head.innerHTML = `<span></span><span>${config().kind === 'killzones' ? 'Killzone' : 'Session'}</span><span>Start</span><span>End</span><span>Lines</span><span>Fill</span><span>Opacity</span>`;
+    head.innerHTML = `<span></span><span>${config().kind === 'killzones' ? 'Killzone' : 'Session'}</span><span>Start</span><span>End</span>${hoursOnly ? '' : '<span>Lines</span><span>Fill</span><span>Opacity</span>'}`;
     box.append(head);
 
     const sessionRow = (s: SessionDef, k: number) => {
@@ -587,7 +597,8 @@ export function setupIndicatorsUi(opts: {
         if (v >= 0 && v <= 100) update({ opacity: v });
         else opacity.value = String(list()[k].opacity);
       });
-      r.append(on, name, time(s.start, 'start'), time(s.end, 'end'), color(s.border, 'border', 'Top and bottom lines'), color(s.fill, 'fill', 'Fill'), opacity);
+      r.append(on, name, time(s.start, 'start'), time(s.end, 'end'));
+      if (!hoursOnly) r.append(color(s.border, 'border', 'Top and bottom lines'), color(s.fill, 'fill', 'Fill'), opacity);
       return r;
     };
 

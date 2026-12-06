@@ -172,10 +172,12 @@ export class DrawingManager implements DrawingSource {
   /**
    * The magnet as it acts right now: the setting, flipped while ⌘/Ctrl is held. It acts only
    * while drawing (a drawing tool is picked) or moving a drawing; with the plain cursor the
-   * crosshair moves freely, so ⌘/Ctrl shortcuts don't make it jump to the candles.
+   * crosshair moves freely, so ⌘/Ctrl shortcuts don't make it jump to the candles. Never with
+   * the brush: its points are where the mouse is, and ⌘/Ctrl there means "back to the cursor"
+   * (the crosshair jumping to the candles looked like the stroke would snap to them).
    */
   private get magnetActive(): boolean {
-    const drawing = this.tool !== 'cursor' || this.drag !== null;
+    const drawing = (this.tool !== 'cursor' && this.tool !== 'brush') || this.drag !== null;
     return drawing && this.magnet !== this.magnetHeld;
   }
 

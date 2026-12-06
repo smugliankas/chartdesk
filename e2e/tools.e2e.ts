@@ -55,9 +55,16 @@ test('⌘/Ctrl with the brush on goes back to the cursor to select strokes', asy
   await showDrawingsList(app);
   const rows = app.locator('#drawingsList .dl-name');
   await expect(rows).toHaveCount(2);
-  // A box drawn with ⌘/Ctrl held selects both strokes instead of drawing a third.
+  // A box drawn with ⌘/Ctrl held selects both strokes instead of drawing a third. Holding it,
+  // the crosshair stays on the mouse: no magnet with the brush.
   await app.keyboard.down('ControlOrMeta');
   await app.mouse.move(area.x + area.width * 0.2, area.y + 100);
+  const lineY = async () => app.locator('#crosshairH').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
+  const chartTop = await app.locator('#chart').evaluate((el) => el.getBoundingClientRect().top);
+  for (const y of [100, 137, 171]) {
+    await app.mouse.move(area.x + area.width * 0.2, area.y + y);
+    expect(Math.abs((await lineY()) - (area.y + y - chartTop))).toBeLessThanOrEqual(1);
+  }
   await app.mouse.down();
   await app.mouse.move(area.x + area.width * 0.6, area.y + 420, { steps: 5 });
   await app.mouse.up();
@@ -316,6 +323,38 @@ test('adds a volume profile of the bars on screen, which follows the view', asyn
   await area2.fill('150');
   await area2.press('Enter');
   await expect(row.locator('.indicator-title')).toHaveText('VRVP 12 70 30');
+});
+
+test('adds a session volume profile, with the POC and value area of the session under the crosshair', async ({ app }) => {
+  await app.locator('#indicatorsButton').click();
+  await app.locator('.indicator-item', { hasText: 'Session Volume Profile' }).click();
+  await app.keyboard.press('Escape');
+  const row = app.locator('.indicator-legend:not(.in-pane) .indicator-row', { hasText: 'SVP' });
+  await expect(row.locator('.indicator-title')).toHaveText('SVP 24 70 50');
+  const values = row.locator('.indicator-values');
+  await expect(values.locator('span')).toHaveText([/^POC \d/, /^VAH \d/, /^VAL \d/]);
+  // Another session under the crosshair: other values.
+  const before = await values.textContent();
+  const area = await plotArea(app);
+  await app.mouse.move(area.x + area.width * 0.2, area.y + area.height / 2);
+  await expect(values).not.toHaveText(before!);
+
+  // Its settings: rows, value area, colors, and the sessions with their hours (no box colors).
+  await row.dblclick();
+  const settings = app.locator('.indicator-settings');
+  const names = settings.locator('.session-row input[type="text"]:not(.session-time)');
+  await expect(names).toHaveCount(3);
+  expect(await names.evaluateAll((list) => list.map((x) => (x as HTMLInputElement).value))).toEqual(['Asia', 'London', 'New York']);
+  await expect(settings.locator('.session-row input[type="color"]')).toHaveCount(0);
+  await expect(settings.locator('.indicator-field', { hasText: 'Time zone' })).toContainText('New York');
+  const rows = settings.locator('.indicator-field', { hasText: 'Rows' }).locator('input');
+  await rows.fill('12');
+  await rows.press('Enter');
+  await expect(row.locator('.indicator-title')).toHaveText('SVP 12 70 50');
+  // Every session turned off: no profiles, no values.
+  for (const box of await settings.locator('.session-row input[type="checkbox"]').all()) await box.uncheck();
+  await app.mouse.move(area.x + area.width * 0.9, area.y + area.height / 2);
+  await expect(values.locator('span')).toHaveCount(0);
 });
 
 test('adds the Stochastic, MACD and ATR, each in a pane of its own', async ({ app }) => {

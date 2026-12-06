@@ -1,4 +1,5 @@
 import type { Candle } from '../types';
+import { sessionBoxes, type SessionDef } from './sessions';
 
 /**
  * Volume profile: how much volume traded at each price over a run of bars, in rows of equal
@@ -87,4 +88,37 @@ export function volumeProfile(candles: readonly Candle[], from: number, to: numb
     else inArea += sum(--vaLow);
   }
   return { rows, poc, vaLow, vaHigh, max: sum(poc) };
+}
+
+/** One session's profile: the session (index into its list), its first and last bar's time. */
+export interface SessionProfile {
+  session: number;
+  from: number;
+  to: number;
+  profile: VolumeProfile;
+}
+
+/**
+ * A volume profile for each session of each day (Asia, London, New York), over the bars of
+ * that session alone, like TradingView's Session Volume Profile. Sessions are found as the
+ * Sessions indicator finds its boxes; sessions without volume get none.
+ */
+export function sessionProfiles(
+  candles: readonly Candle[],
+  sessions: readonly SessionDef[],
+  zone: string,
+  rowCount: number,
+  valueAreaPct: number,
+): SessionProfile[] {
+  const out: SessionProfile[] = [];
+  let i = 0;
+  // The boxes come in order of their first bar: each one's bars are found from the last one's.
+  for (const box of sessionBoxes(candles, sessions, zone)) {
+    while (i < candles.length && candles[i].time < box.from) i++;
+    let j = i;
+    while (j + 1 < candles.length && candles[j + 1].time <= box.to) j++;
+    const profile = volumeProfile(candles, i, j, rowCount, valueAreaPct);
+    if (profile) out.push({ session: box.session, from: box.from, to: box.to, profile });
+  }
+  return out;
 }

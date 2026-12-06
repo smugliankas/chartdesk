@@ -54,9 +54,11 @@ gaps, liquidity), and it follows TradingView's habits, so it feels familiar from
 ### Indicators
 
 - **ICT Killzones** and **Sessions** (Asia, London, New York) in a time zone you choose; the
-  previous day's, week's and month's **high and low** (PDH/PDL, PWH/PWL, PMH/PML).
-- Moving averages (MA and EMA), Bollinger Bands, VWAP, Supertrend and Volume Profile on the
-  chart; RSI, MACD, Stochastic and ATR in their own panes.
+  previous day's, week's and month's **high and low** (PDH/PDL, PWH/PWL, PMH/PML); a
+  **Session Volume Profile** for each Asia, London and New York session, with its POC and
+  value area.
+- Moving averages (MA and EMA), Bollinger Bands, VWAP, Supertrend and Volume Profile (visible
+  range) on the chart; RSI, MACD, Stochastic and ATR in their own panes.
 - Worked out like TradingView's, so the values match side by side.
 
 ### Bar replay and trading

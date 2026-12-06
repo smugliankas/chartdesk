@@ -2,7 +2,7 @@ import type { Source } from './math';
 import { DEFAULT_LEVELS, type LevelDef, type LevelLineStyle } from './levels';
 import { DEFAULT_SESSION_ZONE, DEFAULT_SESSIONS, type SessionDef } from './sessions';
 
-export type IndicatorKind = 'ma' | 'bb' | 'vwap' | 'vp' | 'supertrend' | 'rsi' | 'stoch' | 'macd' | 'atr' | 'sessions' | 'killzones' | 'levels';
+export type IndicatorKind = 'ma' | 'bb' | 'vwap' | 'vp' | 'svp' | 'supertrend' | 'rsi' | 'stoch' | 'macd' | 'atr' | 'sessions' | 'killzones' | 'levels';
 
 /** Where a session's name goes: above its box, inside at its top or bottom, or below it. */
 export type SessionLabelPlace = 'above' | 'top' | 'bottom' | 'below';
@@ -46,7 +46,7 @@ export interface IndicatorConfig {
   hidden?: boolean;
   /** Moving Averages: its lines. */
   lines?: MaLine[];
-  /** Sessions and ICT Killzones: their sessions, the time zone their hours are in, their names. */
+  /** Sessions, ICT Killzones and Session Volume Profile: their sessions, the time zone their hours are in, their names. */
   sessions?: SessionDef[];
   zone?: string;
   /** Saved before killzones became their own indicator (moved there when loading). */
@@ -69,7 +69,10 @@ export interface IndicatorConfig {
   color2?: string;
   /** The volume profile's point of control line. */
   color3?: string;
-  /** Volume profile (`length` is its number of rows): the value area's share of the volume, and the profile's width, in percent. */
+  /**
+   * Volume profiles (`length` is the number of rows): the value area's share of the volume, and
+   * the profile's width in percent (of the chart, or of each session's width).
+   */
   valueArea?: number;
   widthPct?: number;
 }
@@ -134,6 +137,16 @@ export const INDICATORS: Record<IndicatorKind, IndicatorInfo> = {
     group: 'Volume',
     short: 'VRVP',
     description: 'Volume at each price over the bars on screen, as bars from the right edge: the point of control (POC) and the value area (VAH, VAL) marked.',
+    pane: 'main',
+    lengths: [24],
+    fields: ['length', 'valueArea', 'widthPct'],
+    labels: { length: 'Rows', valueArea: 'Value area %', widthPct: 'Width %' },
+  },
+  svp: {
+    name: 'Session Volume Profile',
+    group: 'Volume',
+    short: 'SVP',
+    description: 'A volume profile for each Asia, London and New York session, over its own bars: its point of control (POC) and value area (VAH, VAL) marked.',
     pane: 'main',
     lengths: [24],
     fields: ['length', 'valueArea', 'widthPct'],
@@ -247,6 +260,15 @@ function levelsTitle(c: IndicatorConfig): string {
   return on.length ? on.join(' ') : 'Previous High & Low';
 }
 
+/**
+ * The Session Volume Profile's sessions, in New York time: the Sessions indicator's, cut where
+ * the next one starts (London at 03:00, New York at 08:00), so that each bar is in one profile
+ * and the profiles sit side by side rather than over each other.
+ */
+export const SESSION_PROFILE_SESSIONS: readonly SessionDef[] = DEFAULT_SESSIONS.filter((x) => !x.killzone).map((x) =>
+  x.name === 'Asia' ? { ...x, end: '03:00' } : x.name === 'London' ? { ...x, end: '08:00' } : x,
+);
+
 /** A new indicator of this kind, with a length and color that the ones already there don't use. */
 export function newIndicator(kind: IndicatorKind, existing: readonly IndicatorConfig[], id: string): IndicatorConfig {
   const info = INDICATORS[kind];
@@ -264,6 +286,11 @@ export function newIndicator(kind: IndicatorKind, existing: readonly IndicatorCo
   if (kind === 'supertrend') Object.assign(config, { mult: 3, color: '#4caf50', color2: '#ff5252', width: 2 });
   // TradingView's look: up volume blue, down volume yellow, the point of control red.
   if (kind === 'vp') Object.assign(config, { valueArea: NUMBER_DEFAULTS.valueArea, widthPct: NUMBER_DEFAULTS.widthPct, color: '#2962ff', color2: '#fbc02d', color3: '#ff5252', width: 1 });
+  // The same colors; each session's profile takes up to half of the session's width.
+  if (kind === 'svp') {
+    Object.assign(config, { valueArea: NUMBER_DEFAULTS.valueArea, widthPct: 50, color: '#2962ff', color2: '#fbc02d', color3: '#ff5252', width: 1 });
+    Object.assign(config, { sessions: SESSION_PROFILE_SESSIONS.map((x) => ({ ...x })), zone: DEFAULT_SESSION_ZONE });
+  }
   if (kind === 'stoch') Object.assign(config, { kSmooth: NUMBER_DEFAULTS.kSmooth, dSmooth: NUMBER_DEFAULTS.dSmooth, color: '#2962ff', color2: '#ff6d00', width: 1 });
   if (kind === 'levels') Object.assign(config, { levels: DEFAULT_LEVELS.map((l) => ({ ...l })), lineStyle: 'dashed', history: false, showNames: true, width: 1 });
   if (kind === 'sessions' || kind === 'killzones') {

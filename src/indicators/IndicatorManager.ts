@@ -6,7 +6,8 @@ import { extremeBars, levelSegments, PERIOD_NAMES, PERIOD_TIMEFRAME, periodBarsB
 import { LevelsPrimitive, type LevelLayer } from './LevelsPrimitive';
 import { LiveIndicator } from './live';
 import { SessionsPrimitive } from './SessionsPrimitive';
-import { volumeProfile } from './volumeProfile';
+import { SessionProfilePrimitive, type SessionProfileLayer } from './SessionProfilePrimitive';
+import { sessionProfiles, volumeProfile, type SessionProfile } from './volumeProfile';
 import { VolumeProfilePrimitive, type ProfileLayer } from './VolumeProfilePrimitive';
 import { sessionBoxes } from './sessions';
 import { INDICATORS, loadIndicators, macdBarColor, newIndicator, NUMBER_DEFAULTS, saveIndicators, type IndicatorConfig, type IndicatorKind } from './model';
@@ -77,9 +78,15 @@ export class IndicatorManager {
   private profileFrame = 0;
   private profileListeners: (() => void)[] = [];
 
+  /** Session volume profiles: worked out with the session boxes. */
+  private readonly sessionProfiles: SessionProfilePrimitive;
+  private sessionProfileLayers: SessionProfileLayer[] = [];
+
   constructor(private readonly cc: ChartController) {
     this.profiles = new VolumeProfilePrimitive(cc);
     cc.candles.attachPrimitive(this.profiles);
+    this.sessionProfiles = new SessionProfilePrimitive(cc);
+    cc.candles.attachPrimitive(this.sessionProfiles);
     this.sessions = new SessionsPrimitive(cc);
     cc.candles.attachPrimitive(this.sessions);
     this.levels = new LevelsPrimitive(cc);
@@ -179,6 +186,28 @@ export class IndicatorManager {
     const layer = this.profileLayers.find((l) => l.config.id === id);
     if (!layer) return [];
     const { config, profile } = layer;
+    const poc = profile.rows[profile.poc];
+    const area = withAlpha(config.color, 0.9);
+    return [
+      { name: 'POC', color: config.color3 ?? config.color, value: (poc.low + poc.high) / 2 },
+      { name: 'VAH', color: area, value: profile.rows[profile.vaHigh].high },
+      { name: 'VAL', color: area, value: profile.rows[profile.vaLow].low },
+    ];
+  }
+
+  /**
+   * The POC, VAH and VAL of the session under the crosshair (the latest one started there, as
+   * London and New York overlap), or of the last session before it; at the last bar without one.
+   */
+  sessionProfileValues(id: string, time?: number): LevelValue[] {
+    const layer = this.sessionProfileLayers.find((l) => l.config.id === id);
+    const t = time ?? this.times[this.times.length - 1];
+    if (!layer || t === undefined) return [];
+    let found: SessionProfile | undefined;
+    for (const p of layer.profiles) if (p.from <= t && (!found || p.from >= found.from)) found = p;
+    if (!found) return [];
+    const { config } = layer;
+    const { profile } = found;
     const poc = profile.rows[profile.poc];
     const area = withAlpha(config.color, 0.9);
     return [
@@ -333,7 +362,18 @@ export class IndicatorManager {
    */
   private updateSessions(candles: readonly Candle[]): void {
     this.updateLevels(candles);
-    if (this.cc.intervalSeconds > 3600) return this.sessions.set([]);
+    if (this.cc.intervalSeconds > 3600) {
+      this.sessionProfileLayers = [];
+      this.sessionProfiles.set([]);
+      return this.sessions.set([]);
+    }
+    this.sessionProfileLayers = this.configs
+      .filter((c) => c.kind === 'svp' && c.sessions && !c.hidden)
+      .map((config) => ({
+        config,
+        profiles: sessionProfiles(candles, config.sessions!, config.zone ?? 'America/New_York', config.length, config.valueArea ?? NUMBER_DEFAULTS.valueArea),
+      }));
+    this.sessionProfiles.set(this.sessionProfileLayers);
     this.sessions.set(
       this.configs
         .filter((c) => (c.kind === 'sessions' || c.kind === 'killzones') && c.sessions)
@@ -504,7 +544,7 @@ function lineCount(c: IndicatorConfig): number {
   if (c.kind === 'bb' || c.kind === 'macd') return 3;
   if (c.kind === 'stoch' || c.kind === 'supertrend') return 2;
   if (c.kind === 'ma') return (c.lines ?? []).length;
-  return c.kind === 'sessions' || c.kind === 'killzones' || c.kind === 'levels' || c.kind === 'vp' ? 0 : 1;
+  return c.kind === 'sessions' || c.kind === 'killzones' || c.kind === 'levels' || c.kind === 'vp' || c.kind === 'svp' ? 0 : 1;
 }
 
 /** The middle guide (RSI's and the Stochastic's 50, MACD's zero): fainter, dotted. */

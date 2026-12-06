@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { indicatorTitle, newIndicator } from '../src/indicators/model';
-import { volumeProfile } from '../src/indicators/volumeProfile';
+import { sessionProfiles, volumeProfile } from '../src/indicators/volumeProfile';
 import type { Candle } from '../src/types';
 
 const c = (open: number, high: number, low: number, close: number, volume?: number, time = 0): Candle => ({ time, open, high, low, close, volume });
@@ -52,5 +52,60 @@ describe('volume profile', () => {
     const vp = newIndicator('vp', [], 'v');
     expect(indicatorTitle(vp)).toBe('VRVP 24 70 30');
     expect([vp.color, vp.color2, vp.color3]).toEqual(['#2962ff', '#fbc02d', '#ff5252']);
+  });
+});
+
+describe('session volume profile', () => {
+  const H = 3600;
+  const bar = (hour: number, open: number, high: number, low: number, close: number, volume: number) => c(open, high, low, close, volume, hour * H);
+  const session = (name: string, start: string, end: string, on = true) => ({ name, start, end, on, killzone: false, border: '#000', fill: '#000', opacity: 8 });
+  // Hourly bars from midnight UTC; session A is 00:00–02:00, B 02:00–04:00, the 04:00 bar is in neither.
+  const bars = [
+    bar(0, 10, 12, 10, 12, 100), // A, up, all in the low row (10–12)
+    bar(1, 12, 14, 11, 11, 60), // A, down, 11–14: a third (20) in 10–12, two thirds (40) in 12–14
+    bar(2, 20, 21, 20, 21, 30), // B, up, in the low row (20–22)
+    bar(3, 23, 24, 22, 22, 50), // B, down, in the high row (22–24)
+    bar(4, 30, 40, 30, 40, 999), // no session
+  ];
+  const sessions = [session('A', '00:00', '02:00'), session('B', '02:00', '04:00')];
+
+  it('works out one profile per session from its own bars, worked by hand', () => {
+    const [a, b, ...rest] = sessionProfiles(bars, sessions, 'UTC', 2, 70);
+    expect(rest).toEqual([]);
+    expect(a).toMatchObject({ session: 0, from: 0, to: H });
+    expect(a.profile.rows).toEqual([
+      { low: 10, high: 12, up: 100, down: 20 },
+      { low: 12, high: 14, up: 0, down: 40 },
+    ]);
+    // 120 of 160 is already 70%: the value area is the POC row alone.
+    expect(a.profile).toMatchObject({ poc: 0, vaLow: 0, vaHigh: 0, max: 120 });
+
+    expect(b).toMatchObject({ session: 1, from: 2 * H, to: 3 * H });
+    expect(b.profile.rows).toEqual([
+      { low: 20, high: 22, up: 30, down: 0 },
+      { low: 22, high: 24, up: 0, down: 50 },
+    ]);
+    // 50 of 80 is under 70% (56): the row below joins.
+    expect(b.profile).toMatchObject({ poc: 1, vaLow: 0, vaHigh: 1, max: 50 });
+  });
+
+  it('lets overlapping sessions share bars, and skips sessions turned off', () => {
+    const overlap = [session('A', '00:00', '03:00'), session('B', '02:00', '04:00'), session('C', '04:00', '05:00', false)];
+    const list = sessionProfiles(bars, overlap, 'UTC', 2, 70);
+    expect(list.map((p) => [p.session, p.from / H, p.to / H])).toEqual([
+      [0, 0, 2],
+      [1, 2, 3],
+    ]);
+  });
+
+  it('starts as Asia, London and New York in New York time, one after another, titled like TradingView', () => {
+    const config = newIndicator('svp', [], 'a');
+    expect(config.sessions?.map((s) => [s.name, s.start, s.end])).toEqual([
+      ['Asia', '19:00', '03:00'],
+      ['London', '03:00', '08:00'],
+      ['New York', '08:00', '17:00'],
+    ]);
+    expect(config.zone).toBe('America/New_York');
+    expect(indicatorTitle(config)).toBe('SVP 24 70 50');
   });
 });
