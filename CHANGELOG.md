@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.10.1
+
+A smooth brush, a delete button for the stroke just drawn, and ⌘/Ctrl to select from the brush.
 
 - The brush draws exactly where the mouse goes. Its points used to snap sideways to the nearest
   candle, so strokes came out stepped and blocky where candles are wide (most visible with a
