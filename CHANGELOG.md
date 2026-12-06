@@ -7,6 +7,9 @@
   mouse on Windows); now they are smooth.
 - While the brush is on, its bar has a delete button for the stroke just drawn (Delete does the
   same; undo brings it back).
+- ⌘/Ctrl with the brush on goes back to the cursor: ⌘/Ctrl-click or drag a box to select
+  strokes instead of drawing another one (Ctrl on Windows). ⌘/Ctrl+A selects every drawing from
+  any tool, ready for Delete.
 
 ## v0.10.0
 

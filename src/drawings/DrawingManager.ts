@@ -1069,6 +1069,10 @@ export class DrawingManager implements DrawingSource {
       this.redraw();
     }
 
+    // ⌘/Ctrl with the brush on (it stays on stroke after stroke, and its points use no magnet):
+    // back to the cursor, and this click selects as the cursor's does.
+    if (this.tool === 'brush' && modifierHeld(e)) this.setTool('cursor');
+
     const tool = this.tool === 'cursor' && e.shiftKey ? 'measure' : this.tool;
 
     if (tool === 'measure') {
@@ -1457,8 +1461,10 @@ export class DrawingManager implements DrawingSource {
       e.preventDefault();
       this.copySelected();
     } else if (mod && e.code === 'KeyA' && !e.shiftKey && !e.altKey) {
-      // Select every drawing on the chart (instead of the page's text).
+      // Select every drawing on the chart (instead of the page's text), from any tool: the
+      // cursor's, so the selection shows and Delete removes it.
       e.preventDefault();
+      if (this.tool !== 'cursor') this.setTool('cursor');
       this.sel = this.drawings.filter((d) => this.isShown(d)).map((d) => d.id);
       this.changed();
     } else if (mod && e.code === 'KeyV' && this.clipboard) {

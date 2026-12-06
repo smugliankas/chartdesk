@@ -40,6 +40,41 @@ test('the brush bar deletes the stroke just drawn, and so does Delete', async ({
   await expect(rows).toHaveCount(2);
 });
 
+test('⌘/Ctrl with the brush on goes back to the cursor to select strokes', async ({ app }) => {
+  const area = await plotArea(app);
+  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.keyboard.press('Alt+B');
+  const stroke = async (y: number) => {
+    await app.mouse.move(area.x + area.width * 0.3, area.y + y);
+    await app.mouse.down();
+    for (let i = 1; i <= 20; i++) await app.mouse.move(area.x + area.width * (0.3 + i * 0.01), area.y + y + i * 3);
+    await app.mouse.up();
+  };
+  await stroke(150);
+  await stroke(300);
+  await showDrawingsList(app);
+  const rows = app.locator('#drawingsList .dl-name');
+  await expect(rows).toHaveCount(2);
+  // A box drawn with ⌘/Ctrl held selects both strokes instead of drawing a third.
+  await app.keyboard.down('ControlOrMeta');
+  await app.mouse.move(area.x + area.width * 0.2, area.y + 100);
+  await app.mouse.down();
+  await app.mouse.move(area.x + area.width * 0.6, area.y + 420, { steps: 5 });
+  await app.mouse.up();
+  await app.keyboard.up('ControlOrMeta');
+  await expect(rows).toHaveCount(2);
+  await app.keyboard.press('Delete');
+  await expect(rows).toHaveCount(0);
+  // ⌘/Ctrl+A from the brush selects them all too.
+  await app.keyboard.press('Alt+B');
+  await stroke(150);
+  await stroke(300);
+  await expect(rows).toHaveCount(2);
+  await app.keyboard.press('ControlOrMeta+KeyA');
+  await app.keyboard.press('Delete');
+  await expect(rows).toHaveCount(0);
+});
+
 test('draws a trend line, undoes and redoes it, and keeps it after a reload', async ({ app }) => {
   const area = await plotArea(app);
   await app.locator('#chart').click({ position: { x: 300, y: 300 } });
