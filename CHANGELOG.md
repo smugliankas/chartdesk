@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.11.0
+
+Volume profiles per session and over a range you pick, and a calmer brush with ⌘/Ctrl held.
 
 - Session Volume Profile (Indicators → Volume): a volume profile for each Asia, London and New
   York session, drawn over that session's own bars, with its point of control (POC) as a line

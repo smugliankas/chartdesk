@@ -200,6 +200,8 @@ quits it. Fired alerts still sound, show and go to Telegram. Settings → Alerts
 
 Recently released:
 
+- **v0.11**: Session Volume Profile · Fixed range volume profile
+- **v0.10**: symbol icons (flags, coins, badges) · tabs from the keyboard · a smooth brush
 - **v0.9**: Hyperliquid (stock indices, gold and forex with no account) · day labels on the time
   scale at your own midnight
 - **v0.8**: MACD · Stochastic · ATR · Supertrend · Volume Profile · indicator alerts
