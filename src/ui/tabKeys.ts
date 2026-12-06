@@ -1,4 +1,5 @@
 import { IS_MAC } from '../platform';
+import { t } from '../i18n';
 
 /**
  * Keyboard shortcuts for the chart tabs, as in a browser: ⌘1…⌘8 a tab, ⌘9 the last one,
@@ -39,11 +40,11 @@ export function tabKeyAction(e: Keys, mac = IS_MAC): TabKeyAction | null {
 export function tabShortcuts(mac = IS_MAC): [string, string][] {
   const mod = mac ? '⌘' : 'Ctrl+';
   return [
-    [`${mod}1 … ${mod}8`, 'Go to that tab'],
-    [`${mod}9`, 'Go to the last tab'],
-    ['Ctrl+Tab / Ctrl+⇧Tab', 'Next / previous tab'],
-    [`${mod}T`, 'New tab'],
-    [`${mod}W`, 'Close the tab'],
+    [`${mod}1 … ${mod}8`, t('about.goToTab')],
+    [`${mod}9`, t('about.lastTab')],
+    ['Ctrl+Tab / Ctrl+⇧Tab', t('about.nextTab')],
+    [`${mod}T`, t('about.newTab')],
+    [`${mod}W`, t('about.closeTab')],
   ];
 }
 

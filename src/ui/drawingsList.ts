@@ -2,6 +2,7 @@ import type { DrawingManager } from '../drawings/DrawingManager';
 import { shownOn, type Drawing } from '../drawings/model';
 import { TF_LABELS } from '../types';
 import { ICONS, toolDef } from './tools';
+import { plural, t } from '../i18n';
 
 interface Options {
   drawings: DrawingManager;
@@ -22,7 +23,7 @@ function detailOf(d: Drawing, formatPrice: (p: number) => string): string {
       return d.text.split('\n')[0];
     case 'long':
     case 'short':
-      return `Entry ${formatPrice(d.entry.price)}`;
+      return t('drawings.entry', { price: formatPrice(d.entry.price) });
     case 'pricerange': {
       const diff = d.p2.price - d.p1.price;
       return `${diff >= 0 ? '+' : '−'}${formatPrice(Math.abs(diff))}`;
@@ -46,7 +47,7 @@ export function createDrawingsList({ drawings, formatPrice, symbol }: Options): 
   view.id = 'drawingsList';
   view.innerHTML = `
     <div class="wl-header dl-header">
-      <h3>Drawings</h3>
+      <h3>${t('drawings.listTitle')}</h3>
       <span class="muted dl-count"></span>
     </div>
     <div class="dl-rows"></div>`;
@@ -77,14 +78,14 @@ export function createDrawingsList({ drawings, formatPrice, symbol }: Options): 
     if (away > 0) {
       const note = document.createElement('p');
       note.className = 'muted wl-empty';
-      note.textContent = `${away} drawing${away === 1 ? '' : 's'} from before the replay ${away === 1 ? 'is' : 'are'} hidden until it ends.`;
+      note.textContent = plural(away, 'drawings.hiddenInReplayOne', 'drawings.hiddenInReplayOther');
       rowsEl.append(note);
     }
     if (list.length === 0) {
       if (away > 0) return;
       const empty = document.createElement('p');
       empty.className = 'muted wl-empty';
-      empty.textContent = 'No drawings on this symbol yet.';
+      empty.textContent = t('drawings.noDrawings');
       rowsEl.append(empty);
       return;
     }
@@ -97,7 +98,7 @@ export function createDrawingsList({ drawings, formatPrice, symbol }: Options): 
         (d.hidden || offTimeframe ? ' is-hidden' : '') +
         (d.locked ? ' is-locked' : '');
       if (offTimeframe && drawings.timeframe) {
-        row.dataset.tip = `Not shown on ${TF_LABELS[drawings.timeframe]}. It shows on ${d.timeframes!.map((t) => TF_LABELS[t]).join(', ')}.`;
+        row.dataset.tip = t('drawings.notShownOn', { timeframe: TF_LABELS[drawings.timeframe], list: d.timeframes!.map((tf) => TF_LABELS[tf]).join(', ') });
       }
       row.addEventListener('click', () => drawings.select(d.id === drawings.selectedId ? null : d.id));
 
@@ -120,9 +121,9 @@ export function createDrawingsList({ drawings, formatPrice, symbol }: Options): 
       const actions = document.createElement('span');
       actions.className = 'dl-actions';
       actions.append(
-        iconButton(d.hidden ? ICONS.eyeOff : ICONS.eye, d.hidden ? 'Show' : 'Hide', () => drawings.toggleVisibility(d.id), d.hidden ? 'on' : ''),
-        iconButton(d.locked ? ICONS.lock : ICONS.unlock, d.locked ? 'Unlock' : 'Lock', () => drawings.toggleLock(d.id), d.locked ? 'on' : ''),
-        iconButton(ICONS.trash, 'Delete', () => drawings.remove(d.id), 'danger'),
+        iconButton(d.hidden ? ICONS.eyeOff : ICONS.eye, t(d.hidden ? 'drawings.show' : 'drawings.hide'), () => drawings.toggleVisibility(d.id), d.hidden ? 'on' : ''),
+        iconButton(d.locked ? ICONS.lock : ICONS.unlock, t(d.locked ? 'drawings.unlock' : 'drawings.lock'), () => drawings.toggleLock(d.id), d.locked ? 'on' : ''),
+        iconButton(ICONS.trash, t('drawings.delete'), () => drawings.remove(d.id), 'danger'),
       );
 
       row.append(icon, name, actions);

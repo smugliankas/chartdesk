@@ -2,6 +2,7 @@ import { alertLineNames, alertLineValues, describeCondition, formatValue, type C
 import { INDICATORS, indicatorTitle, type IndicatorConfig } from '../indicators/model';
 import { TF_LABELS, type Candle, type Timeframe } from '../types';
 import { enhanceSelect } from './selectMenu';
+import { t } from '../i18n';
 
 interface Options {
   config: IndicatorConfig;
@@ -15,9 +16,9 @@ interface Options {
 }
 
 const OPS: [CrossOp, string][] = [
-  ['cross', 'Crossing'],
-  ['crossUp', 'Crossing up'],
-  ['crossDown', 'Crossing down'],
+  ['cross', t('alerts.opCross')],
+  ['crossUp', t('alerts.opCrossUp')],
+  ['crossDown', t('alerts.opCrossDown')],
 ];
 
 /**
@@ -38,8 +39,8 @@ export function openIndicatorAlertDialog({ config, symbol, timeframe, decimals, 
 
   const dialog = document.createElement('dialog');
   dialog.className = 'indicator-alert-dialog';
-  dialog.innerHTML = `<h2>Create alert</h2><p class="muted"></p><div class="alert-fields"></div><p class="alert-preview"></p>
-    <div class="dialog-actions"><button type="button" class="cancel">Cancel</button><button type="button" class="confirm-primary create">Create</button></div>`;
+  dialog.innerHTML = `<h2>${t('alerts.createAlert')}</h2><p class="muted"></p><div class="alert-fields"></div><p class="alert-preview"></p>
+    <div class="dialog-actions"><button type="button" class="cancel">${t('alerts.cancel')}</button><button type="button" class="confirm-primary create">${t('alerts.create')}</button></div>`;
   dialog.querySelector('.muted')!.textContent = `${symbol} · ${TF_LABELS[timeframe]} · ${indicatorTitle(config)}`;
   const fields = dialog.querySelector<HTMLElement>('.alert-fields')!;
   const preview = dialog.querySelector<HTMLElement>('.alert-preview')!;
@@ -64,12 +65,12 @@ export function openIndicatorAlertDialog({ config, symbol, timeframe, decimals, 
   };
 
   // What crosses: the price (for an indicator over the candles) or one of its lines.
-  const leftOptions: [string, string][] = [...(overPrice ? [['price', 'Price'] as [string, string]] : []), ...names.map((n, k) => [`line:${k}`, n] as [string, string])];
+  const leftOptions: [string, string][] = [...(overPrice ? [['price', t('alerts.price')] as [string, string]] : []), ...names.map((n, k) => [`line:${k}`, n] as [string, string])];
   const rightOptions = (left: string): [string, string][] => [
     ...names.map((n, k) => [`line:${k}`, n] as [string, string]).filter(([v]) => v !== left),
-    ...(overPrice && left !== 'price' ? [['price', 'Price'] as [string, string]] : []),
+    ...(overPrice && left !== 'price' ? [['price', t('alerts.price')] as [string, string]] : []),
     // The price against a number is a price alert (the bell or the chart's menu).
-    ...(left !== 'price' ? [['value', 'Value'] as [string, string]] : []),
+    ...(left !== 'price' ? [['value', t('alerts.value')] as [string, string]] : []),
   ];
 
   let left = leftOptions[0]?.[0] ?? 'price';
@@ -87,8 +88,8 @@ export function openIndicatorAlertDialog({ config, symbol, timeframe, decimals, 
   startValue();
   const whenSelect = select(
     [
-      ['now', 'As it happens'],
-      ['close', 'When the bar closes'],
+      ['now', t('alerts.asItHappens')],
+      ['close', t('alerts.whenBarCloses')],
     ],
     'now',
   );
@@ -125,7 +126,7 @@ export function openIndicatorAlertDialog({ config, symbol, timeframe, decimals, 
     valueInput.hidden = right !== 'value';
     const s = spec();
     create.disabled = !s;
-    preview.textContent = s ? describeCondition(s) : names.length ? 'Enter a value.' : `${info.name} shows nothing on ${TF_LABELS[timeframe]} bars.`;
+    preview.textContent = s ? describeCondition(s) : names.length ? t('alerts.enterValue') : t('alerts.showsNothing', { name: info.name, timeframe: TF_LABELS[timeframe] });
   };
 
   leftSelect.addEventListener('change', () => {
@@ -139,10 +140,10 @@ export function openIndicatorAlertDialog({ config, symbol, timeframe, decimals, 
   for (const el of [opSelect, whenSelect]) el.addEventListener('change', update);
   valueInput.addEventListener('input', update);
 
-  field('Condition', leftSelect);
+  field(t('alerts.conditionLabel'), leftSelect);
   field('', opSelect);
   field('', rightBox);
-  field('Trigger', whenSelect);
+  field(t('alerts.trigger'), whenSelect);
   document.body.append(dialog);
   for (const s of [leftSelect, opSelect, whenSelect]) enhanceSelect(s);
   placeRight();

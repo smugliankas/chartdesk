@@ -15,6 +15,7 @@ import {
   type WatchEntry,
   type WatchItem,
 } from './watchlistModel';
+import { t } from '../i18n';
 
 export type { WatchItem } from './watchlistModel';
 
@@ -109,12 +110,12 @@ export function createWatchlist({ providerId, addProvider, search, current, onSe
   panel.innerHTML = `
     <div class="wl-header">
       <div class="wl-title">
-        <h3>Watchlist</h3>
-        <button type="button" class="icon wl-add-section" title="Add section">${ADD_SECTION}</button>
+        <h3>${t('watchlist.watchlist')}</h3>
+        <button type="button" class="icon wl-add-section" title="${t('watchlist.addSection')}">${ADD_SECTION}</button>
       </div>
-      <div class="symbol-box wl-add"><input type="text" spellcheck="false" autocomplete="off" placeholder="Add symbol…" /></div>
+      <div class="symbol-box wl-add"><input type="text" spellcheck="false" autocomplete="off" placeholder="${t('watchlist.addSymbol')}" /></div>
     </div>
-    <div class="wl-columns"><span>Symbol</span><span>Last</span><span>24h</span></div>
+    <div class="wl-columns"><span>${t('watchlist.symbol')}</span><span>${t('watchlist.last')}</span><span>${t('watchlist.change24h')}</span></div>
     <div class="wl-rows"></div>`;
 
   const rowsEl = panel.querySelector<HTMLDivElement>('.wl-rows')!;
@@ -122,7 +123,7 @@ export function createWatchlist({ providerId, addProvider, search, current, onSe
 
   panel.querySelector('.wl-add-section')!.addEventListener('click', () => {
     const id = newSectionId();
-    state.items.push({ section: 'New section', id });
+    state.items.push({ section: t('watchlist.newSection'), id });
     renameNext = id;
     save();
     render();
@@ -170,8 +171,8 @@ export function createWatchlist({ providerId, addProvider, search, current, onSe
       return;
     }
     const entries: MenuEntry[] = [
-      { heading: `Add ${item.symbol} to` },
-      { label: 'Default', action: () => add(null) },
+      { heading: t('watchlist.addTo', { symbol: item.symbol }) },
+      { label: t('watchlist.defaultGroup'), action: () => add(null) },
       ...sections.map((sec) => ({ label: sec.section, action: () => add(sec.id) })),
     ];
     showContextMenu(x, y, entries, undefined, { layered: true });
@@ -196,7 +197,7 @@ export function createWatchlist({ providerId, addProvider, search, current, onSe
     const toggle = document.createElement('button');
     toggle.type = 'button';
     toggle.className = 'wl-chevron';
-    toggle.title = sec.collapsed ? 'Show symbols' : 'Hide symbols';
+    toggle.title = t(sec.collapsed ? 'watchlist.showSymbols' : 'watchlist.hideSymbols');
     toggle.innerHTML = CHEVRON;
     const flip = () => {
       sec.collapsed = !sec.collapsed;
@@ -211,7 +212,7 @@ export function createWatchlist({ providerId, addProvider, search, current, onSe
     const name = document.createElement('span');
     name.className = 'wl-section-name';
     name.textContent = sec.section;
-    name.title = 'Double-click to rename';
+    name.title = t('watchlist.rename');
     name.addEventListener('dblclick', (e) => {
       e.stopPropagation();
       rename(name, sec.id);
@@ -225,7 +226,7 @@ export function createWatchlist({ providerId, addProvider, search, current, onSe
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'wl-remove';
-    remove.title = 'Remove section (its symbols stay)';
+    remove.title = t('watchlist.removeSection');
     remove.textContent = '×';
     remove.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -246,11 +247,11 @@ export function createWatchlist({ providerId, addProvider, search, current, onSe
     const toggle = document.createElement('button');
     toggle.type = 'button';
     toggle.className = 'wl-chevron';
-    toggle.title = state.defaultCollapsed ? 'Show symbols' : 'Hide symbols';
+    toggle.title = t(state.defaultCollapsed ? 'watchlist.showSymbols' : 'watchlist.hideSymbols');
     toggle.innerHTML = CHEVRON;
     const name = document.createElement('span');
     name.className = 'wl-section-name';
-    name.textContent = 'Default';
+    name.textContent = t('watchlist.defaultGroup');
     const n = document.createElement('span');
     n.className = 'wl-section-count';
     n.textContent = String(count);
@@ -325,7 +326,7 @@ export function createWatchlist({ providerId, addProvider, search, current, onSe
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'wl-remove';
-    remove.title = 'Remove from watchlist';
+    remove.title = t('watchlist.removeSymbol');
     remove.textContent = '×';
     remove.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -377,7 +378,7 @@ export function createWatchlist({ providerId, addProvider, search, current, onSe
     if (state.items.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'muted wl-empty';
-      empty.textContent = 'Add symbols with the box above.';
+      empty.textContent = t('watchlist.empty');
       rowsEl.append(empty);
     }
   }

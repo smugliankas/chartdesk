@@ -4,6 +4,7 @@ import type { ToolId } from '../drawings/model';
 import { confirmDialog } from './confirmDialog';
 import { menuJustClosedBy, showContextMenu } from './contextMenu';
 import { ALT, HOLD, ICONS, MOD, TOOL_GROUPS, toolDef, toolTitle } from './tools';
+import { t, plural } from '../i18n';
 
 /** One toolbar button per group of tools; it shows the group's last-used tool. */
 interface ToolGroupButton {
@@ -78,7 +79,7 @@ export function setupSidebar(sidebar: HTMLElement, drawings: DrawingManager, sym
       const more = document.createElement('button');
       more.className = 'tool-more';
       more.innerHTML = ICONS.more;
-      more.dataset.tip = 'More tools';
+      more.dataset.tip = t('drawings.moreTools');
       const openMenu = () => {
         const r = more.getBoundingClientRect();
         more.classList.add('open');
@@ -125,23 +126,23 @@ export function setupSidebar(sidebar: HTMLElement, drawings: DrawingManager, sym
     const n = drawings.drawings.length;
     if (n === 0) return;
     const ok = await confirmDialog({
-      title: `Remove all drawings on ${symbol()}?`,
-      message: `${n} drawing${n === 1 ? '' : 's'} will be removed from this symbol on every timeframe. Undo (${MOD}Z) brings them back.`,
-      confirmLabel: 'Remove all',
+      title: t('drawings.removeAllTitle', { symbol: symbol() }),
+      message: plural(n, 'drawings.removeAllOne', 'drawings.removeAllOther', { key: `${MOD}Z` }),
+      confirmLabel: t('drawings.removeAll'),
       danger: true,
     });
     if (ok) drawings.clearAll();
   };
 
-  const magnetButton = sidebarButton(ICONS.magnet, `Magnet: drawings snap to open/high/low/close (hold ${HOLD})`, () => {
+  const magnetButton = sidebarButton(ICONS.magnet, t('drawings.magnet', { key: HOLD }), () => {
     drawings.setMagnet(!drawings.magnetOn);
     settings.magnet = drawings.magnetOn;
     saveSettings();
   });
-  const hideButton = sidebarButton(ICONS.eye, 'Hide all drawings', () => drawings.setHidden(!drawings.hidden));
+  const hideButton = sidebarButton(ICONS.eye, t('drawings.hideAll'), () => drawings.setHidden(!drawings.hidden));
   // (Deleting the selected drawings is on the style bar, in the right-click menu and on Del, so
   // the toolbar keeps a single bin: remove all, like TradingView's.)
-  const clearButton = sidebarButton(ICONS.trashAll, 'Remove all drawings on this symbol', () => void confirmClearAll());
+  const clearButton = sidebarButton(ICONS.trashAll, t('drawings.removeAllOnSymbol'), () => void confirmClearAll());
   clearButton.classList.add('danger');
 
   drawings.onToolChange((tool) => {
@@ -153,7 +154,7 @@ export function setupSidebar(sidebar: HTMLElement, drawings: DrawingManager, sym
   drawings.onChange(() => {
     hideButton.innerHTML = drawings.hidden ? ICONS.eyeOff : ICONS.eye;
     hideButton.classList.toggle('active', drawings.hidden);
-    hideButton.dataset.tip = drawings.hidden ? 'Show drawings' : 'Hide all drawings';
+    hideButton.dataset.tip = t(drawings.hidden ? 'drawings.showAll' : 'drawings.hideAll');
     hideButton.removeAttribute('title');
     if (settings.drawingsHidden !== drawings.hidden) {
       settings.drawingsHidden = drawings.hidden;

@@ -7,6 +7,7 @@
  */
 
 import type { Candle } from '../types';
+import { t } from '../i18n';
 
 export interface SessionDef {
   name: string;
@@ -69,7 +70,7 @@ export function sessionZones(at = Date.now() / 1000): { id: string; label: strin
   const list = ZONES.map((z) => ({ id: z.id, offset: zoneOffset(z.id, at), city: z.city }))
     .sort((a, b) => a.offset - b.offset)
     .map((z) => ({ id: z.id, label: z.id === 'UTC' ? 'UTC' : `(${offsetLabel(z.offset)}) ${z.city}` }));
-  list.push({ id: 'local', label: `(${offsetLabel(zoneOffset('local', at))}) This computer` });
+  list.push({ id: 'local', label: `(${offsetLabel(zoneOffset('local', at))}) ${t('indicators.thisComputer')}` });
   return list;
 }
 

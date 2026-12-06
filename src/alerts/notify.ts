@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 // How a fired alert reaches the user: a sound, a browser notification (if allowed)
 // and a toast that stays on screen until dismissed.
 
@@ -106,7 +107,7 @@ export function showToast(title: string, body: string): void {
   text.append(strong, p);
   const close = document.createElement('button');
   close.className = 'icon';
-  close.setAttribute('aria-label', 'Dismiss');
+  close.setAttribute('aria-label', t('alerts.dismiss'));
   close.textContent = '×';
   close.addEventListener('click', () => toast.remove());
   toast.append(text, close);

@@ -5,6 +5,7 @@ import { ALT, ICONS } from '../ui/tools';
 import type { AlertManager } from './AlertManager';
 import type { AlertsPrimitive } from './AlertsPrimitive';
 import { attachAlertInteraction } from './alertInteraction';
+import { t } from '../i18n';
 
 interface PriceAlertButtonOptions {
   button: HTMLButtonElement;
@@ -78,7 +79,7 @@ export function setupPriceAlertButton(o: PriceAlertButtonOptions): PriceAlertBut
     price = at;
     button.style.top = `${Math.round(y) - 11}px`;
     button.style.right = `${cc.priceScaleWidth() + 4}px`;
-    button.setAttribute('aria-label', `Add alert at ${cc.formatPrice(at)}`);
+    button.setAttribute('aria-label', t('alerts.addAlertAt', { price: cc.formatPrice(at) }));
     button.classList.remove('hidden');
   };
 
@@ -113,8 +114,8 @@ export function setupPriceAlertButton(o: PriceAlertButtonOptions): PriceAlertBut
       r.left,
       r.bottom + 4,
       [
-        { label: `Add alert at ${text}`, icon: ICONS.bell, shortcut: `${ALT}A`, disabled: !o.live(), action: () => o.addAlertAt(at) },
-        { label: `Horizontal line at ${text}`, icon: ICONS.hline, action: () => drawings.addHorizontalLine(at) },
+        { label: t('alerts.addAlertAt', { price: text }), icon: ICONS.bell, shortcut: `${ALT}A`, disabled: !o.live(), action: () => o.addAlertAt(at) },
+        { label: t('alerts.hlineAt', { price: text }), icon: ICONS.hline, action: () => drawings.addHorizontalLine(at) },
       ],
       () => {
         button.classList.remove('open');

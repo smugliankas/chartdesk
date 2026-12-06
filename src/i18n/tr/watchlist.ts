@@ -1,0 +1,33 @@
+import type en from '../en/watchlist';
+import type { Dict } from '../types';
+
+export default {
+  watchlist: 'İzleme listesi',
+  addSection: 'Bölüm ekle',
+  addSymbol: 'Sembol ekle…',
+  symbol: 'Sembol',
+  last: 'Son',
+  change24h: '24s',
+  newSection: 'Yeni bölüm',
+  addTo: '{symbol} nereye eklensin?',
+  defaultGroup: 'Genel',
+  showSymbols: 'Sembolleri göster',
+  hideSymbols: 'Sembolleri gizle',
+  rename: 'Yeniden adlandırmak için çift tıklayın',
+  removeSection: 'Bölümü kaldır (sembolleri kalır)',
+  removeSymbol: 'İzleme listesinden kaldır',
+  empty: 'Yukarıdaki kutuyla sembol ekleyin.',
+  addToWatchlist: 'İzleme listesine ekle',
+  inWatchlist: 'İzleme listenizde',
+  inWatchlistGroup: 'İzleme listenizde: {group}',
+  noMatches: 'Sonuç yok',
+  listFailed: 'Sembol listesi yüklenemedi',
+  symbolSearch: 'Sembol ara',
+  charts: 'Grafikler',
+  newTab: 'Yeni sekme',
+  noSymbol: 'Sembol yok',
+  newChart: 'Yeni grafik',
+  closeTab: 'Sekmeyi kapat',
+  duplicateTab: 'Sekmeyi çoğalt',
+  closeOthers: 'Diğer sekmeleri kapat',
+} satisfies Dict<typeof en>;

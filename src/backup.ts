@@ -8,6 +8,7 @@ import { formatDateTime } from './format';
 import { allDrawings, DRAWINGS_PREFIX, flushDrawings, replaceDrawings } from './drawings/storage';
 import { confirmDialog } from './ui/confirmDialog';
 import { saveFile } from './desktop';
+import { t, plural } from './i18n';
 
 const PREFIX = 'chartdesk:';
 /** Keys from before the project was named ChartDesk. */
@@ -71,13 +72,13 @@ export function parseBackup(text: string): Backup {
   try {
     parsed = JSON.parse(text);
   } catch {
-    throw new Error('This is not a ChartDesk backup file.');
+    throw new Error(t('settings.notBackup'));
   }
   const b = parsed as Partial<Backup> | null;
   if (!b || b.format !== FORMAT || typeof b.data !== 'object' || b.data === null) {
-    throw new Error('This is not a ChartDesk backup file.');
+    throw new Error(t('settings.notBackup'));
   }
-  if (b.version !== 1) throw new Error('This backup was made by a newer version of ChartDesk.');
+  if (b.version !== 1) throw new Error(t('settings.newerBackup'));
   const data: Record<string, string> = {};
   for (const [key, value] of Object.entries(b.data)) {
     // Only our own keys, and only text: a backup can't write anything else.
@@ -100,7 +101,7 @@ export function summarize(backup: Backup): BackupSummary {
     drawingSymbols: drawingSymbols.sort(),
     drawings,
     alerts,
-    hasSettings: `${PREFIX}settings` in backup.data || `${PREFIX}appearance` in backup.data,
+    hasSettings: `${PREFIX}settings` in backup.data || `${PREFIX}appearance` in backup.data || `${PREFIX}language` in backup.data,
   };
 }
 
@@ -159,18 +160,19 @@ export function chooseAndRestoreBackup(onError: (message: string) => void): void
       const backup = parseBackup(await file.text());
       const s = summarize(backup);
       const parts = [
-        `${s.drawings} drawing${s.drawings === 1 ? '' : 's'} on ${s.drawingSymbols.length} symbol${s.drawingSymbols.length === 1 ? '' : 's'}`,
-        `${s.alerts} alert${s.alerts === 1 ? '' : 's'}`,
+        t('settings.drawingsOn', {
+          drawings: plural(s.drawings, 'settings.drawingsOne', 'settings.drawingsOther'),
+          symbols: plural(s.drawingSymbols.length, 'settings.symbolsOne', 'settings.symbolsOther'),
+        }),
+        plural(s.alerts, 'settings.alertsOne', 'settings.alertsOther'),
       ];
-      if (s.hasSettings) parts.push('settings');
-      const date = backup.exportedAt ? ` from ${formatDateTime(Date.parse(backup.exportedAt) / 1000)}` : '';
+      if (s.hasSettings) parts.push(t('settings.settingsPart'));
       const ok = await confirmDialog({
-        title: `Restore this backup${date}?`,
-        message:
-          `It has ${parts.join(', ')}.\n\n` +
-          'Drawings on these symbols, your alerts, watchlist and settings will be replaced by the ones in the backup. ' +
-          'Drawings on other symbols are kept.',
-        confirmLabel: 'Restore',
+        title: backup.exportedAt
+          ? t('settings.restoreTitleFrom', { date: formatDateTime(Date.parse(backup.exportedAt) / 1000) })
+          : t('settings.restoreTitle'),
+        message: `${t('settings.restoreHas', { parts: parts.join(', ') })}\n\n${t('settings.restoreWarn')}`,
+        confirmLabel: t('settings.restore'),
         danger: true,
       });
       if (!ok) return;

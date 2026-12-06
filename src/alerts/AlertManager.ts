@@ -1,6 +1,7 @@
 import type { Point } from '../drawings/model';
 import { getProvider } from '../providers';
 import { describeCondition, type IndicatorAlertSpec } from './indicatorAlerts';
+import { t, type Key } from '../i18n';
 
 /**
  * An alert. A price alert fires once, when the price crosses `price` in either direction. An
@@ -33,7 +34,7 @@ export interface AlertLine {
   p2: Point;
 }
 
-const LINE_NAMES: Record<AlertLineKind, string> = { trend: 'trend line', ray: 'ray', extended: 'extended line', arrow: 'arrow' };
+const LINE_NAMES: Record<AlertLineKind, Key> = { trend: 'alerts.lineTrend', ray: 'alerts.lineRay', extended: 'alerts.lineExtended', arrow: 'alerts.lineArrow' };
 
 /** Alert level at a time (UNIX seconds). For a sloped line this is the line's price at that time. */
 export function alertPriceAt(a: PriceAlert, time: number): number {
@@ -45,13 +46,13 @@ export function alertPriceAt(a: PriceAlert, time: number): number {
 
 /** "92,000.00" or "trend line". */
 export function alertTarget(a: PriceAlert): string {
-  return a.line ? LINE_NAMES[a.line.kind] : a.priceText;
+  return a.line ? t(LINE_NAMES[a.line.kind]) : a.priceText;
 }
 
 /** What an alert waits for: "Crossing 92,000.00", "Crossing the trend line", "Price crossing up EMA 20 · 4H". */
 export function alertDescription(a: PriceAlert): string {
   if (a.indicator) return describeCondition(a.indicator);
-  return `Crossing ${a.line ? 'the ' : ''}${alertTarget(a)}`;
+  return a.line ? t('alerts.crossingLine', { line: alertTarget(a) }) : t('alerts.crossingPrice', { price: a.priceText });
 }
 
 export interface NewAlert {

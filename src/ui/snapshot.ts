@@ -2,6 +2,7 @@ import { APP_FONT } from '../chart/appearance';
 import { formatDateTime } from '../format';
 import type { IChartApi } from 'lightweight-charts';
 import type { Candle } from '../types';
+import { t } from '../i18n';
 
 export interface SnapshotInfo {
   /** "BTCUSDT · 1H · Binance" */
@@ -83,7 +84,7 @@ export function renderSnapshot(chart: IChartApi, info: SnapshotInfo): HTMLCanvas
 
 export function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not create the image.'))), 'image/png'),
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(t('app.imageFailed')))), 'image/png'),
   );
 }
 
@@ -93,7 +94,7 @@ export function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
  */
 export async function copyImage(blob: Promise<Blob>): Promise<void> {
   if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
-    throw new Error('This browser cannot copy images. Use "Download image" instead.');
+    throw new Error(t('app.cannotCopy'));
   }
   await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
 }

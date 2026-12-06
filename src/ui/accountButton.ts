@@ -2,6 +2,7 @@ import type { StatusLine } from '../app/status';
 import { shortSourceName } from '../alerts/chartAlerts';
 import { PROVIDERS, type DataProvider } from '../providers';
 import { confirmDialog } from './confirmDialog';
+import { t } from '../i18n';
 
 /**
  * The button next to the symbol for sources that need signing in (cTrader): "Connect cTrader",
@@ -22,10 +23,10 @@ export function setupAccountButton(
     if (!account) return;
     const name = shortSourceName(p.id);
     const connected = account.isConnected();
-    button.textContent = connected ? (account.label() ?? name) : `Connect ${name}`;
+    button.textContent = connected ? (account.label() ?? name) : t('providers.connect', { name });
     button.classList.toggle('account-chip', connected);
     button.classList.toggle('account-connect', !connected);
-    button.dataset.tip = connected ? `Signed in to ${name}. Click to disconnect.` : `Sign in with your ${name} ID in your browser`;
+    button.dataset.tip = connected ? t('providers.signedIn', { name }) : t('providers.signInWith', { name });
     button.removeAttribute('title');
   };
 
@@ -35,11 +36,11 @@ export function setupAccountButton(
     if (!account) return;
     const name = shortSourceName(p.id);
     button.disabled = true;
-    status.set(`Sign in to ${name} in your browser, then come back here…`);
+    status.set(t('providers.signingIn', { name }));
     try {
       await account.connect();
       sync();
-      status.set(`Connected: ${account.label() ?? name}`);
+      status.set(t('providers.connected', { name: account.label() ?? name }));
       changed();
     } catch (err) {
       status.error(err);
@@ -54,9 +55,9 @@ export function setupAccountButton(
     if (!account) return;
     if (!account.isConnected()) return void connect();
     void confirmDialog({
-      title: `Disconnect ${account.label() ?? shortSourceName(p.id)}?`,
-      message: `ChartDesk will forget this sign-in. Your drawings stay; connect again any time to see these charts.`,
-      confirmLabel: 'Disconnect',
+      title: t('providers.disconnectTitle', { name: account.label() ?? shortSourceName(p.id) }),
+      message: t('providers.disconnectMessage'),
+      confirmLabel: t('providers.disconnect'),
     }).then((ok) => {
       if (ok) account.disconnect();
     });

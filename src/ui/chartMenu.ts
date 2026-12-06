@@ -4,6 +4,7 @@ import type { DrawingManager } from '../drawings/DrawingManager';
 import type { Drawing } from '../drawings/model';
 import { showContextMenu, type MenuEntry } from './contextMenu';
 import { ALT, MOD } from './tools';
+import { t } from '../i18n';
 
 interface ChartMenuOptions {
   chartEl: HTMLElement;
@@ -31,21 +32,21 @@ export function setupChartMenu({ chartEl, cc, drawings, alerts, live, confirmCle
       const entries: MenuEntry[] = [
         ...extra,
         ...(extra.length ? [null] : []),
-        { label: 'Duplicate', shortcut: `${MOD}D`, action: () => drawings.duplicateSelected() },
-        { label: 'Copy', shortcut: `${MOD}C`, action: () => drawings.copySelected() },
-        { label: d.locked ? 'Unlock' : 'Lock', action: () => drawings.toggleLock(d.id) },
+        { label: t('app.duplicate'), shortcut: `${MOD}D`, action: () => drawings.duplicateSelected() },
+        { label: t('app.copy'), shortcut: `${MOD}C`, action: () => drawings.copySelected() },
+        { label: t(d.locked ? 'app.unlock' : 'app.lock'), action: () => drawings.toggleLock(d.id) },
         null,
-        { label: 'Bring to front', action: () => drawings.bringToFront(d.id) },
-        { label: 'Send to back', action: () => drawings.sendToBack(d.id) },
+        { label: t('app.bringToFront'), action: () => drawings.bringToFront(d.id) },
+        { label: t('app.sendToBack'), action: () => drawings.sendToBack(d.id) },
       ];
       if (ALERTABLE.includes(d.type)) {
         entries.push(null, {
-          label: alerts.hasActive(d.id) ? 'Remove alert' : 'Add alert on this line',
+          label: t(alerts.hasActive(d.id) ? 'app.removeAlert' : 'app.addAlertOnLine'),
           disabled: !live(),
           action: () => alerts.toggleOnDrawing(d),
         });
       }
-      entries.push(null, { label: 'Delete', shortcut: 'Del', danger: true, action: () => drawings.deleteSelected() });
+      entries.push(null, { label: t('app.delete'), shortcut: 'Del', danger: true, action: () => drawings.deleteSelected() });
       showContextMenu(clientX, clientY, entries);
       return;
     }
@@ -54,16 +55,16 @@ export function setupChartMenu({ chartEl, cc, drawings, alerts, live, confirmCle
     const price = cc.yToPrice(clientY - rect.top);
     showContextMenu(clientX, clientY, [
       {
-        label: price === null ? 'Add alert' : `Add alert at ${cc.formatPrice(price)}`,
+        label: price === null ? t('app.addAlert') : t('app.addAlertAt', { price: cc.formatPrice(price) }),
         shortcut: `${ALT}A`,
         disabled: price === null || !live(),
         action: () => price !== null && alerts.addAt(price),
       },
-      { label: 'Paste', shortcut: `${MOD}V`, disabled: !drawings.canPaste, action: () => drawings.paste() },
+      { label: t('app.paste'), shortcut: `${MOD}V`, disabled: !drawings.canPaste, action: () => drawings.paste() },
       null,
-      { label: drawings.hidden ? 'Show drawings' : 'Hide all drawings', action: () => drawings.setHidden(!drawings.hidden) },
+      { label: t(drawings.hidden ? 'app.showDrawings' : 'app.hideDrawings'), action: () => drawings.setHidden(!drawings.hidden) },
       {
-        label: 'Reset chart view',
+        label: t('app.resetView'),
         action: () => {
           cc.resetView();
           viewChanged();
@@ -71,7 +72,7 @@ export function setupChartMenu({ chartEl, cc, drawings, alerts, live, confirmCle
       },
       null,
       {
-        label: 'Remove all drawings',
+        label: t('app.removeAllDrawings'),
         danger: true,
         disabled: drawings.drawings.length === 0,
         action: () => void confirmClearAll(),

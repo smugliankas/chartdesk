@@ -5,6 +5,7 @@
  */
 
 import { desktopTelegram, IS_DESKTOP } from '../desktop';
+import { t } from '../i18n';
 
 export interface TelegramSettings {
   token: string;
@@ -58,7 +59,7 @@ async function callFromPage<T>(token: string, method: string, body: object): Pro
       body: JSON.stringify(body),
     });
   } catch {
-    throw new Error("Telegram couldn't be reached from this browser. The desktop app sends to Telegram directly.");
+    throw new Error(t('alerts.tgUnreachable'));
   }
   const reply = (await res.json().catch(() => ({}))) as { ok?: boolean; result?: T; description?: string };
   if (!reply.ok || reply.result === undefined) throw new Error(`Telegram: ${reply.description ?? `error ${res.status}`}`.replaceAll(token, '<token>'));
@@ -66,15 +67,15 @@ async function callFromPage<T>(token: string, method: string, body: object): Pro
 }
 
 export async function sendTelegram(token: string, chatId: string, text: string): Promise<void> {
-  if (!validToken(token)) throw new Error("That doesn't look like a bot token (it is a number, a colon, then a long code).");
-  if (!validChat(chatId)) throw new Error("That doesn't look like a chat id (a number, or @name for a channel).");
+  if (!validToken(token)) throw new Error(t('alerts.tgBadToken'));
+  if (!validChat(chatId)) throw new Error(t('alerts.tgBadChat'));
   if (IS_DESKTOP) return desktopTelegram.send(token, chatId, text);
   await callFromPage(token, 'sendMessage', { chat_id: chatId, text: text.slice(0, 4096), disable_web_page_preview: true });
 }
 
 /** The chats that wrote to the bot lately, newest first. */
 export async function findChats(token: string): Promise<{ id: string; name: string }[]> {
-  if (!validToken(token)) throw new Error("That doesn't look like a bot token (it is a number, a colon, then a long code).");
+  if (!validToken(token)) throw new Error(t('alerts.tgBadToken'));
   if (IS_DESKTOP) return desktopTelegram.chats(token);
   type Chat = { id: number; title?: string; first_name?: string; username?: string };
   const updates = await callFromPage<{ message?: { chat: Chat }; channel_post?: { chat: Chat } }[]>(token, 'getUpdates', { limit: 100 });

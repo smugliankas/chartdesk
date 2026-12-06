@@ -6,6 +6,7 @@ import { IS_MAC } from './platform';
 import { makeDraggable } from './ui/draggable';
 import { enhanceSelect } from './ui/selectMenu';
 import { ICONS } from './ui/tools';
+import { t } from './i18n';
 
 /** Bars per second. */
 export const REPLAY_SPEEDS: readonly number[] = [0.5, 1, 2, 3, 5, 10];
@@ -69,15 +70,15 @@ export class Replay {
       b.addEventListener('click', onClick);
       return b;
     };
-    const selectButton = btn(ICONS.replaySelect, 'Pick another start bar', () => this.startSelecting());
-    this.playButton = btn(ICONS.play, 'Play (Space)', () => this.togglePlay());
-    const stepButton = btn(ICONS.stepForward, `Next bar (${REPLAY_STEP_KEYS})`, () => {
+    const selectButton = btn(ICONS.replaySelect, t('trading.pickStart'), () => this.startSelecting());
+    this.playButton = btn(ICONS.play, t('trading.play'), () => this.togglePlay());
+    const stepButton = btn(ICONS.stepForward, t('trading.nextBar', { keys: REPLAY_STEP_KEYS }), () => {
       this.pause();
       this.step();
     });
     this.speedSelect = document.createElement('select');
     this.speedSelect.className = 'rp-speed';
-    this.speedSelect.dataset.tip = 'Speed (bars per second)';
+    this.speedSelect.dataset.tip = t('trading.speed');
     for (const [i, s] of REPLAY_SPEEDS.entries()) this.speedSelect.append(new Option(`${s}×`, String(i)));
     this.speedSelect.value = String(this.speedIndex);
     this.speedSelect.addEventListener('change', () => {
@@ -89,7 +90,7 @@ export class Replay {
     });
     this.dateLabel = document.createElement('span');
     this.dateLabel.className = 'rp-date';
-    const exitButton = btn(ICONS.close, 'Back to real time', () => this.exit());
+    const exitButton = btn(ICONS.close, t('trading.backToRealTime'), () => this.exit());
     exitButton.classList.add('rp-exit');
     const sep = () => Object.assign(document.createElement('span'), { className: 'rp-sep' });
     this.bar.append(selectButton, sep(), this.playButton, stepButton, this.speedSelect, sep(), this.dateLabel, sep(), exitButton);
@@ -103,7 +104,7 @@ export class Replay {
     this.hintEl = Object.assign(document.createElement('div'), {
       id: 'replayHint',
       className: 'hidden',
-      textContent: 'Click the bar to start the replay from · Esc to cancel',
+      textContent: t('trading.clickBar'),
     });
     host.wrap.append(this.shadeEl, this.cursorEl, this.hintEl);
 
@@ -293,7 +294,7 @@ export class Replay {
   private syncPlayButton(): void {
     const on = this.timer !== undefined;
     this.playButton.innerHTML = on ? ICONS.pause : ICONS.play;
-    this.playButton.dataset.tip = on ? 'Pause (Space)' : 'Play (Space)';
+    this.playButton.dataset.tip = t(on ? 'trading.pause' : 'trading.play');
   }
 
   private updateClock(): void {

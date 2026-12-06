@@ -1,4 +1,5 @@
 import { onWake } from './wake';
+import { t } from '../i18n';
 
 /**
  * A WebSocket that reconnects on its own (backoff 1 s, 2 s, 4 s … up to 30 s) until stopped.
@@ -76,7 +77,7 @@ export async function reach(url: string, source: string, init?: RequestInit): Pr
   try {
     return await (init ? fetch(url, init) : fetch(url));
   } catch {
-    throw new Error(`Can't reach ${source} (${new URL(url).host}). This network may be blocking it.`);
+    throw new Error(t('providers.unreachable', { source, host: new URL(url).host }));
   }
 }
 
@@ -110,12 +111,12 @@ export const pctText = (p: number) => `${p >= 0 ? '+' : ''}${p.toFixed(2)}%`;
 
 /** Plain names for the commodities; the exchange only gives codes. */
 export const COMMODITY_NAMES: Record<string, string> = {
-  XAU: 'Gold',
-  XAG: 'Silver',
-  XPT: 'Platinum',
-  XPD: 'Palladium',
-  COPPER: 'Copper',
-  CL: 'WTI crude oil',
-  BZ: 'Brent crude oil',
-  NATGAS: 'Natural gas',
+  XAU: t('markets.gold'),
+  XAG: t('markets.silver'),
+  XPT: t('markets.platinum'),
+  XPD: t('markets.palladium'),
+  COPPER: t('markets.copper'),
+  CL: t('markets.wti'),
+  BZ: t('markets.brent'),
+  NATGAS: t('markets.natgas'),
 };

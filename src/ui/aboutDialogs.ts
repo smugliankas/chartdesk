@@ -5,55 +5,56 @@ import { SNAPSHOT_COPY_KEYS, SNAPSHOT_DOWNLOAD_KEYS } from './snapshotMenu';
 import { IS_DESKTOP } from '../desktop';
 import { tabShortcuts } from './tabKeys';
 import { ALT, HOLD, ICONS, MOD, TOOLS } from './tools';
+import { t } from '../i18n';
 
 /** The keyboard shortcuts list ("?"), by group: [keys, what they do]. */
 function shortcutGroups(): [string, [string, string][]][] {
   return [
-    ['Drawing tools', TOOLS.filter((t) => t.key).map((t) => [`${ALT}${t.key!.replace('Key', '')}`, t.title] as [string, string])],
+    [t('about.groupTools'), TOOLS.filter((t) => t.key).map((t) => [`${ALT}${t.key!.replace('Key', '')}`, t.title] as [string, string])],
     [
-      'Drawings',
+      t('about.groupDrawings'),
       [
-        ['Shift + click', 'Measure'],
-        [`Hold ${HOLD}`, 'Magnet while drawing (snap to open/high/low/close)'],
-        ['Shift while drawing', 'Keep a line horizontal, vertical or at 45°'],
-        [`${HOLD} + click`, 'Add a drawing to the selection, or take it out'],
-        [`${HOLD} + drag`, 'Select the drawings in an area'],
-        [`${MOD}A`, 'Select all drawings'],
-        [`${MOD}C / ${MOD}V / ${MOD}D`, 'Copy, paste, duplicate'],
-        ['Arrow keys', 'Move the selected drawings (Shift: faster)'],
-        ['Del', 'Delete the selected drawings'],
-        ['Double-click text', 'Edit text'],
-        ['Right-click', 'Drawing and chart menu'],
+        [t('about.shiftClick'), t('about.measure')],
+        [t('about.hold', { key: HOLD }), t('about.magnet')],
+        [t('about.shiftDrawing'), t('about.keepStraight')],
+        [t('about.click', { key: HOLD }), t('about.toggleSelection')],
+        [t('about.drag', { key: HOLD }), t('about.selectArea')],
+        [`${MOD}A`, t('about.selectAll')],
+        [`${MOD}C / ${MOD}V / ${MOD}D`, t('about.copyPaste')],
+        [t('about.arrowKeys'), t('about.moveSelected')],
+        ['Del', t('about.deleteSelected')],
+        [t('about.doubleClickText'), t('about.editText')],
+        [t('about.rightClick'), t('about.contextMenu')],
       ],
     ],
     [
-      'Chart',
+      t('about.groupChart'),
       [
-        ['Type a letter', 'Search for a symbol'],
-        ['/', 'Indicators'],
-        [`${ALT}A`, 'Alert at the cursor price'],
-        [AUTO_SCALE_KEYS, 'Auto-fit the price scale on / off'],
-        [FULLSCREEN_KEYS, 'Full screen'],
-        [SNAPSHOT_DOWNLOAD_KEYS, 'Download chart image'],
-        [SNAPSHOT_COPY_KEYS, 'Copy chart image'],
-        ['Esc', 'Cursor / cancel; in full screen, exits when there is nothing to cancel'],
-        ['?', 'This list'],
+        [t('about.typeLetter'), t('about.searchSymbol')],
+        ['/', t('about.indicators')],
+        [`${ALT}A`, t('about.alertAtCursor')],
+        [AUTO_SCALE_KEYS, t('about.autoScale')],
+        [FULLSCREEN_KEYS, t('about.fullScreen')],
+        [SNAPSHOT_DOWNLOAD_KEYS, t('about.downloadImage')],
+        [SNAPSHOT_COPY_KEYS, t('about.copyImage')],
+        ['Esc', t('about.escape')],
+        ['?', t('about.thisList')],
       ],
     ],
     // Desktop app only: in a browser these keys are the browser's own.
-    ...(IS_DESKTOP ? [['Tabs', tabShortcuts()] as [string, [string, string][]]] : []),
+    ...(IS_DESKTOP ? [[t('about.groupTabs'), tabShortcuts()] as [string, [string, string][]]] : []),
     [
-      'Replay',
+      t('about.groupReplay'),
       [
-        [REPLAY_STEP_KEYS, 'Next bar'],
-        ['Space', 'Play / pause'],
+        [REPLAY_STEP_KEYS, t('about.nextBar')],
+        ['Space', t('about.playPause')],
       ],
     ],
     [
-      'Edit',
+      t('about.groupEdit'),
       [
-        [`${MOD}Z`, 'Undo'],
-        [`${MOD}⇧Z`, 'Redo'],
+        [`${MOD}Z`, t('about.undo')],
+        [`${MOD}⇧Z`, t('about.redo')],
       ],
     ],
   ];
@@ -125,7 +126,7 @@ export function setupAboutDialogs(): void {
         licensesLoaded = true;
       })
       .catch(() => {
-        licensesText.textContent = 'The list could not be opened. It is also in the source code: public/THIRD_PARTY_LICENSES.txt.';
+        licensesText.textContent = t('about.licensesFailed');
       });
   });
   closeOnBackdrop(licensesDialog);

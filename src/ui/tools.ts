@@ -1,5 +1,6 @@
 import { IS_MAC } from '../platform';
 import type { ToolId } from '../drawings/model';
+import { t } from '../i18n';
 
 /** Our own line icons (the drawing tools), drawn to sit with Remix Icon's line style. */
 const svg = (body: string) =>
@@ -76,27 +77,27 @@ export interface ToolDef {
 
 /** Every tool, with its name and Alt/Option shortcut. */
 export const TOOLS: readonly ToolDef[] = [
-  { id: 'cursor', title: 'Cursor', keyLabel: 'Esc' },
-  { id: 'trend', title: 'Trend line', key: 'KeyT' },
-  { id: 'ray', title: 'Ray' },
-  { id: 'extended', title: 'Extended line' },
-  { id: 'arrow', title: 'Arrow' },
-  { id: 'hline', title: 'Horizontal line', key: 'KeyH' },
-  { id: 'hray', title: 'Horizontal ray', key: 'KeyJ' },
-  { id: 'vline', title: 'Vertical line', key: 'KeyV' },
-  { id: 'cross', title: 'Cross line', key: 'KeyC' },
-  { id: 'fib', title: 'Fibonacci retracement', key: 'KeyF' },
-  { id: 'fibext', title: 'Trend-based Fibonacci extension' },
-  { id: 'channel', title: 'Parallel channel' },
-  { id: 'rect', title: 'Rectangle', key: 'KeyR' },
-  { id: 'brush', title: 'Brush', key: 'KeyB' },
-  { id: 'long', title: 'Long position', key: 'KeyL' },
-  { id: 'short', title: 'Short position', key: 'KeyS' },
-  { id: 'pricerange', title: 'Price range' },
-  { id: 'daterange', title: 'Date range' },
-  { id: 'vprofile', title: 'Fixed range volume profile' },
-  { id: 'measure', title: 'Measure', key: 'KeyM', keyLabel: 'Shift + click' },
-  { id: 'text', title: 'Text', key: 'KeyN' },
+  { id: 'cursor', title: t('drawings.toolCursor'), keyLabel: 'Esc' },
+  { id: 'trend', title: t('drawings.toolTrend'), key: 'KeyT' },
+  { id: 'ray', title: t('drawings.toolRay') },
+  { id: 'extended', title: t('drawings.toolExtended') },
+  { id: 'arrow', title: t('drawings.toolArrow') },
+  { id: 'hline', title: t('drawings.toolHline'), key: 'KeyH' },
+  { id: 'hray', title: t('drawings.toolHray'), key: 'KeyJ' },
+  { id: 'vline', title: t('drawings.toolVline'), key: 'KeyV' },
+  { id: 'cross', title: t('drawings.toolCross'), key: 'KeyC' },
+  { id: 'fib', title: t('drawings.toolFib'), key: 'KeyF' },
+  { id: 'fibext', title: t('drawings.toolFibext') },
+  { id: 'channel', title: t('drawings.toolChannel') },
+  { id: 'rect', title: t('drawings.toolRect'), key: 'KeyR' },
+  { id: 'brush', title: t('drawings.toolBrush'), key: 'KeyB' },
+  { id: 'long', title: t('drawings.toolLong'), key: 'KeyL' },
+  { id: 'short', title: t('drawings.toolShort'), key: 'KeyS' },
+  { id: 'pricerange', title: t('drawings.toolPricerange') },
+  { id: 'daterange', title: t('drawings.toolDaterange') },
+  { id: 'vprofile', title: t('drawings.toolVprofile') },
+  { id: 'measure', title: t('drawings.toolMeasure'), key: 'KeyM', keyLabel: t('about.shiftClick') },
+  { id: 'text', title: t('drawings.toolText'), key: 'KeyN' },
 ];
 
 export function toolDef(id: ToolId): ToolDef {

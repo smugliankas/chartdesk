@@ -4,9 +4,10 @@ import { SOURCES, type Source } from '../indicators/math';
 import { PERIOD_NAMES, type LevelDef, type LevelLineStyle } from '../indicators/levels';
 import { convertTime, sessionZones, type SessionDef } from '../indicators/sessions';
 import type { SessionLabelAlign, SessionLabelPlace } from '../indicators/model';
-import { INDICATOR_COLORS, INDICATOR_GROUPS, INDICATOR_KINDS, INDICATORS, type IndicatorGroup, type IndicatorKind, indicatorTitle, macdBarColor, maLineName, NUMBER_DEFAULTS, NUMBER_RANGES, type IndicatorConfig, type MaLine } from '../indicators/model';
+import { groupName, INDICATOR_COLORS, INDICATOR_GROUPS, INDICATOR_KINDS, INDICATORS, type IndicatorGroup, type IndicatorKind, indicatorTitle, macdBarColor, maLineName, NUMBER_DEFAULTS, NUMBER_RANGES, type IndicatorConfig, type MaLine } from '../indicators/model';
 import { enhanceSelect } from './selectMenu';
 import { ICONS } from './tools';
+import { locale, t } from '../i18n';
 
 const WIDTHS = [1, 2, 3, 4];
 
@@ -29,17 +30,17 @@ export function setupIndicatorsUi(opts: {
   const { button, host, legend, chart, manager } = opts;
 
   // --- the "Indicators" button and its dialog ---------------------------------------------
-  button.innerHTML = `${ICONS.indicators}<span>Indicators</span>`;
-  button.title = 'Indicators (/)';
+  button.innerHTML = `${ICONS.indicators}<span>${t('indicators.indicators')}</span>`;
+  button.title = t('indicators.indicatorsKey');
   const dialog = document.createElement('div');
   dialog.className = 'indicator-dialog hidden';
   dialog.innerHTML = `
-    <div class="indicator-dialog-box" role="dialog" aria-label="Indicators">
+    <div class="indicator-dialog-box" role="dialog" aria-label="${t('indicators.indicators')}">
       <div class="indicator-dialog-head">
-        <span class="indicator-dialog-title">Indicators</span>
-        <button type="button" class="indicator-dialog-close" aria-label="Close">${ICONS.close}</button>
+        <span class="indicator-dialog-title">${t('indicators.indicators')}</span>
+        <button type="button" class="indicator-dialog-close" aria-label="${t('indicators.close')}">${ICONS.close}</button>
       </div>
-      <input class="indicator-search" type="text" spellcheck="false" autocomplete="off" placeholder="Search" />
+      <input class="indicator-search" type="text" spellcheck="false" autocomplete="off" placeholder="${t('indicators.search')}" />
       <div class="indicator-dialog-body">
         <nav class="indicator-groups"></nav>
         <div class="indicator-list"></div>
@@ -62,7 +63,7 @@ export function setupIndicatorsUi(opts: {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'indicator-group';
-    b.textContent = g;
+    b.textContent = groupName(g);
     b.dataset.group = g;
     b.addEventListener('click', () => {
       group = g;
@@ -89,7 +90,7 @@ export function setupIndicatorsUi(opts: {
   }
   const empty = document.createElement('div');
   empty.className = 'indicator-empty hidden';
-  empty.textContent = 'No indicator by that name.';
+  empty.textContent = t('indicators.noneFound');
   list.append(empty);
 
   /** One of each: picking one that is already on the chart opens its settings instead. */
@@ -103,13 +104,13 @@ export function setupIndicatorsUi(opts: {
 
   /** Shows the indicators of the group, or those whose name or short name has the search's words. */
   function filter(): void {
-    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const words = search.value.toLocaleLowerCase(locale()).split(/\s+/).filter(Boolean);
     const shown = words.length ? 'All' : group;
     for (const b of groupsNav.querySelectorAll<HTMLElement>('.indicator-group')) b.classList.toggle('selected', b.dataset.group === shown);
     let n = 0;
     for (const { kind, el } of items) {
       const info = INDICATORS[kind];
-      const text = `${info.name} ${info.short} ${info.group}`.toLowerCase();
+      const text = `${info.name} ${info.short} ${groupName(info.group)}`.toLocaleLowerCase(locale());
       el.hidden = words.length ? !words.every((w) => text.includes(w)) : group !== 'All' && info.group !== group;
       if (!el.hidden) n++;
     }
@@ -143,7 +144,7 @@ export function setupIndicatorsUi(opts: {
   const syncCounts = () => {
     for (const [kind, el] of counts) {
       const n = manager.list.filter((c) => c.kind === kind).length;
-      el.textContent = n ? 'On chart' : '';
+      el.textContent = n ? t('indicators.onChart') : '';
     }
   };
 
@@ -202,18 +203,18 @@ export function setupIndicatorsUi(opts: {
         </span>`;
       row.querySelector('.indicator-title')!.textContent = indicatorTitle(config);
       const eye = row.querySelector<HTMLButtonElement>('.ind-eye')!;
-      eye.title = config.hidden ? 'Show' : 'Hide';
+      eye.title = t(config.hidden ? 'indicators.show' : 'indicators.hide');
       eye.addEventListener('click', () => manager.update(config.id, { hidden: !config.hidden }));
       const bell = row.querySelector<HTMLButtonElement>('.ind-alert');
       if (bell) {
-        bell.title = 'Add alert';
+        bell.title = t('indicators.addAlert');
         bell.addEventListener('click', () => opts.onAlert(config));
       }
       const gear = row.querySelector<HTMLButtonElement>('.ind-settings')!;
-      gear.title = 'Settings';
+      gear.title = t('indicators.settings');
       gear.addEventListener('click', () => openSettings(config.id));
       const remove = row.querySelector<HTMLButtonElement>('.ind-remove')!;
-      remove.title = 'Remove';
+      remove.title = t('indicators.remove');
       remove.addEventListener('click', () => {
         if (settingsFor === config.id) closeSettings();
         manager.remove(config.id);
@@ -379,7 +380,7 @@ export function setupIndicatorsUi(opts: {
         for (const x of SOURCES) select.append(new Option(x, x));
         select.value = config.source;
         select.addEventListener('change', () => set({ source: select.value as Source }));
-        field('Source', select);
+        field(t('indicators.source'), select);
         enhanceSelect(select);
       } else if (f === 'mult') {
         const input = numberInput(config.mult, 0.1, 10, 0.1);
@@ -388,7 +389,7 @@ export function setupIndicatorsUi(opts: {
           if (m > 0 && m <= 10) set({ mult: m });
           else input.value = String(current().mult);
         });
-        field(info.labels?.mult ?? 'Std. deviations', input);
+        field(info.labels?.mult ?? t('indicators.stdDev'), input);
       } else {
         // Lengths and the other whole numbers: from 1 to 500, or their own range (percentages).
         const value = (c: IndicatorConfig) => (f === 'length' ? c.length : (c[f] ?? NUMBER_DEFAULTS[f]));
@@ -399,7 +400,7 @@ export function setupIndicatorsUi(opts: {
           if (n >= min && n <= max) set({ [f]: n });
           else input.value = String(value(current()));
         });
-        field(info.labels?.[f] ?? 'Length', input);
+        field(info.labels?.[f] ?? t('indicators.length'), input);
       }
     }
     if (config.kind === 'sessions' || config.kind === 'killzones') {
@@ -414,14 +415,14 @@ export function setupIndicatorsUi(opts: {
       // Two lines (MACD and its signal, %K and %D): a color each.
       const names =
         config.kind === 'macd'
-          ? ['MACD color', 'Signal color']
+          ? [t('indicators.macdColor'), t('indicators.signalColor')]
           : config.kind === 'stoch'
-            ? ['%K color', '%D color']
+            ? [t('indicators.kColor'), t('indicators.dColor')]
             : config.kind === 'supertrend'
-              ? ['Uptrend color', 'Downtrend color']
+              ? [t('indicators.uptrendColor'), t('indicators.downtrendColor')]
               : config.kind === 'vp' || config.kind === 'svp'
-                ? ['Up volume', 'Down volume', 'POC color']
-                : ['Color'];
+                ? [t('indicators.upVolume'), t('indicators.downVolume'), t('indicators.pocColor')]
+                : [t('indicators.color')];
       const keys = ['color', 'color2', 'color3'] as const;
       names.forEach((name, k) => {
         const color = document.createElement('input');
@@ -449,7 +450,7 @@ export function setupIndicatorsUi(opts: {
       });
       widths.append(b);
     }
-    field(config.kind === 'vp' || config.kind === 'svp' ? 'POC width' : 'Line width', widths);
+    field(t(config.kind === 'vp' || config.kind === 'svp' ? 'indicators.pocWidth' : 'indicators.lineWidth'), widths);
 
     if (config.kind === 'ma') panel.append(maLinesEditor(id));
     if (config.kind === 'levels') panel.append(levelsOptions(id));
@@ -497,7 +498,7 @@ export function setupIndicatorsUi(opts: {
     const zone = config().zone ?? 'America/New_York';
     enhanceIn(
       row(
-        'Time zone',
+        t('indicators.timeZone'),
         select(
           sessionZones().map((z) => [z.id, z.label] as [string, string]),
           zone,
@@ -516,19 +517,19 @@ export function setupIndicatorsUi(opts: {
     names.addEventListener('change', () => set({ showNames: names.checked }));
     const place = select<SessionLabelPlace>(
       [
-        ['above', 'Above'],
-        ['top', 'Inside top'],
-        ['bottom', 'Inside bottom'],
-        ['below', 'Below'],
+        ['above', t('indicators.above')],
+        ['top', t('indicators.insideTop')],
+        ['bottom', t('indicators.insideBottom')],
+        ['below', t('indicators.below')],
       ],
       config().namePlace ?? 'above',
       (v) => set({ namePlace: v }),
     );
     const align = select<SessionLabelAlign>(
       [
-        ['left', 'Left'],
-        ['center', 'Center'],
-        ['right', 'Right'],
+        ['left', t('indicators.left')],
+        ['center', t('indicators.center')],
+        ['right', t('indicators.right')],
       ],
       config().nameAlign ?? 'left',
       (v) => set({ nameAlign: v }),
@@ -538,11 +539,11 @@ export function setupIndicatorsUi(opts: {
       String(config().nameSize ?? 11),
       (v) => set({ nameSize: Number(v) }),
     );
-    if (!hoursOnly) enhanceIn(row('Names', names, place, align, size));
+    if (!hoursOnly) enhanceIn(row(t('indicators.names'), names, place, align, size));
 
     const head = document.createElement('div');
     head.className = 'session-row session-head';
-    head.innerHTML = `<span></span><span>${config().kind === 'killzones' ? 'Killzone' : 'Session'}</span><span>Start</span><span>End</span>${hoursOnly ? '' : '<span>Lines</span><span>Fill</span><span>Opacity</span>'}`;
+    head.innerHTML = `<span></span><span>${t(config().kind === 'killzones' ? 'indicators.killzone' : 'indicators.session')}</span><span>${t('indicators.start')}</span><span>${t('indicators.end')}</span>${hoursOnly ? '' : `<span>${t('indicators.lines')}</span><span>${t('indicators.fill')}</span><span>${t('indicators.opacity')}</span>`}`;
     box.append(head);
 
     const sessionRow = (s: SessionDef, k: number) => {
@@ -566,21 +567,21 @@ export function setupIndicatorsUi(opts: {
       name.addEventListener('change', () => update({ name: name.value.trim() || s.name }));
       // 24-hour "HH:MM" as plain text: a time field would show AM/PM on some computers.
       const time = (value: string, key: 'start' | 'end') => {
-        const t = document.createElement('input');
-        t.type = 'text';
-        t.className = 'session-time';
-        t.inputMode = 'numeric';
-        t.maxLength = 5;
-        t.placeholder = 'HH:MM';
-        t.value = value;
-        t.addEventListener('change', () => {
-          const m = /^(\d{1,2})[:.]?(\d{2})$/.exec(t.value.trim());
+        const field = document.createElement('input');
+        field.type = 'text';
+        field.className = 'session-time';
+        field.inputMode = 'numeric';
+        field.maxLength = 5;
+        field.placeholder = 'HH:MM';
+        field.value = value;
+        field.addEventListener('change', () => {
+          const m = /^(\d{1,2})[:.]?(\d{2})$/.exec(field.value.trim());
           if (m && Number(m[1]) < 24 && Number(m[2]) < 60) {
-            t.value = `${m[1].padStart(2, '0')}:${m[2]}`;
-            update({ [key]: t.value });
-          } else t.value = list()[k][key];
+            field.value = `${m[1].padStart(2, '0')}:${m[2]}`;
+            update({ [key]: field.value });
+          } else field.value = list()[k][key];
         });
-        return t;
+        return field;
       };
       const color = (value: string, key: 'border' | 'fill', title: string) => {
         const c = document.createElement('input');
@@ -591,14 +592,14 @@ export function setupIndicatorsUi(opts: {
         return c;
       };
       const opacity = numberInput(s.opacity, 0, 100, 5);
-      opacity.title = 'Fill opacity, %';
+      opacity.title = t('indicators.fillOpacity');
       opacity.addEventListener('change', () => {
         const v = Math.round(Number(opacity.value));
         if (v >= 0 && v <= 100) update({ opacity: v });
         else opacity.value = String(list()[k].opacity);
       });
       r.append(on, name, time(s.start, 'start'), time(s.end, 'end'));
-      if (!hoursOnly) r.append(color(s.border, 'border', 'Top and bottom lines'), color(s.fill, 'fill', 'Fill'), opacity);
+      if (!hoursOnly) r.append(color(s.border, 'border', t('indicators.topBottomLines')), color(s.fill, 'fill', t('indicators.fill')), opacity);
       return r;
     };
 
@@ -646,7 +647,7 @@ export function setupIndicatorsUi(opts: {
       const color = document.createElement('input');
       color.type = 'color';
       color.value = l.color;
-      color.title = 'Color';
+      color.title = t('indicators.color');
       color.addEventListener('input', () => update({ color: color.value }));
       r.append(on, name, short, color);
       box.append(r);
@@ -679,19 +680,19 @@ export function setupIndicatorsUi(opts: {
 
     const style = document.createElement('select');
     for (const [v, label] of [
-      ['solid', 'Solid'],
-      ['dashed', 'Dashed'],
-      ['dotted', 'Dotted'],
+      ['solid', t('indicators.solid')],
+      ['dashed', t('indicators.dashed')],
+      ['dotted', t('indicators.dotted')],
     ] as const)
       style.append(new Option(label, v));
     style.value = config().lineStyle ?? 'dashed';
     style.addEventListener('change', () => set({ lineStyle: style.value as LevelLineStyle }));
-    row('Line style', style);
+    row(t('indicators.lineStyle'), style);
     enhanceSelect(style);
 
-    row('Names', check(config().showNames !== false, (v) => set({ showNames: v })));
-    const past = row('Past periods', check(!!config().history, (v) => set({ history: v })));
-    past.title = 'Each earlier day, week or month with the high and low of the one before it';
+    row(t('indicators.names'), check(config().showNames !== false, (v) => set({ showNames: v })));
+    const past = row(t('indicators.pastPeriods'), check(!!config().history, (v) => set({ history: v })));
+    past.title = t('indicators.pastPeriodsTip');
     return box;
   }
 
@@ -713,7 +714,7 @@ export function setupIndicatorsUi(opts: {
       const on = document.createElement('input');
       on.type = 'checkbox';
       on.checked = line.on;
-      on.title = line.on ? 'Hide this line' : 'Show this line';
+      on.title = t(line.on ? 'indicators.hideLine' : 'indicators.showLine');
       on.addEventListener('change', () => {
         const next = lines();
         next[k].on = on.checked;
@@ -725,7 +726,7 @@ export function setupIndicatorsUi(opts: {
       type.type = 'button';
       type.className = 'ma-type';
       type.textContent = line.type === 'ema' ? 'EMA' : 'MA';
-      type.title = 'Switch between MA and EMA';
+      type.title = t('indicators.switchMa');
       type.addEventListener('click', () => {
         const next = lines();
         next[k].type = next[k].type === 'ema' ? 'sma' : 'ema';
@@ -734,7 +735,7 @@ export function setupIndicatorsUi(opts: {
       });
 
       const length = numberInput(line.length, 1, 500, 1);
-      length.title = 'Length';
+      length.title = t('indicators.length');
       length.addEventListener('change', () => {
         const n = Math.round(Number(length.value));
         const next = lines();
@@ -747,7 +748,7 @@ export function setupIndicatorsUi(opts: {
       const color = document.createElement('input');
       color.type = 'color';
       color.value = line.color;
-      color.title = 'Color';
+      color.title = t('indicators.color');
       color.addEventListener('input', () => {
         const next = lines();
         next[k].color = color.value;
@@ -758,7 +759,7 @@ export function setupIndicatorsUi(opts: {
       remove.type = 'button';
       remove.className = 'ma-remove';
       remove.innerHTML = ICONS.close;
-      remove.title = 'Remove this line';
+      remove.title = t('indicators.removeLine');
       remove.disabled = lines().length <= 1;
       remove.addEventListener('click', () => {
         save(lines().filter((_, i) => i !== k));
@@ -772,7 +773,7 @@ export function setupIndicatorsUi(opts: {
     const add = document.createElement('button');
     add.type = 'button';
     add.className = 'ma-add';
-    add.textContent = '+ Add line';
+    add.textContent = t('indicators.addLine');
     add.addEventListener('click', () => {
       const current = lines();
       const used = new Set(current.map((l) => l.color.toLowerCase()));

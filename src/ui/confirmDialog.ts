@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 interface ConfirmOptions {
   title: string;
   /** Plain text; blank lines start a new paragraph. */
@@ -30,7 +31,7 @@ export function confirmDialog({ title, message, confirmLabel, danger }: ConfirmO
   actions.className = 'dialog-actions';
   const cancel = document.createElement('button');
   cancel.type = 'button';
-  cancel.textContent = 'Cancel';
+  cancel.textContent = t('app.cancel');
   const ok = document.createElement('button');
   ok.type = 'button';
   ok.className = danger ? 'confirm-danger' : 'confirm-primary';

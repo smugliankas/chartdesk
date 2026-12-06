@@ -1,6 +1,7 @@
 import { TF_SECONDS, type Candle, type Timeframe } from '../types';
 import { getJson, liveSocket, pctText } from './socket';
 import type { DataProvider, Quote, SymbolInfo } from './types';
+import { t } from '../i18n';
 
 // Hyperliquid's public API: market data needs no account or key. Every query is a POST to
 // /info; live data comes over one WebSocket.
@@ -24,30 +25,30 @@ const DEX = 'xyz';
 export const MARKETS: Record<string, { symbol?: string; name: string }> = {
   XYZ100: { symbol: 'NAS100', name: 'Nasdaq-100' },
   SP500: { symbol: 'US500', name: 'S&P 500' },
-  GOLD: { symbol: 'XAUUSD', name: 'Gold' },
+  GOLD: { symbol: 'XAUUSD', name: t('markets.gold') },
   EUR: { symbol: 'EURUSD', name: 'EUR / USD' },
   GBP: { symbol: 'GBPUSD', name: 'GBP / USD' },
   JPY: { symbol: 'USDJPY', name: 'USD / JPY' },
-  SILVER: { symbol: 'XAGUSD', name: 'Silver' },
-  PLATINUM: { symbol: 'XPTUSD', name: 'Platinum' },
-  PALLADIUM: { symbol: 'XPDUSD', name: 'Palladium' },
-  CL: { symbol: 'USOIL', name: 'WTI crude oil' },
-  BRENTOIL: { symbol: 'UKOIL', name: 'Brent crude oil' },
-  NATGAS: { name: 'Natural gas' },
+  SILVER: { symbol: 'XAGUSD', name: t('markets.silver') },
+  PLATINUM: { symbol: 'XPTUSD', name: t('markets.platinum') },
+  PALLADIUM: { symbol: 'XPDUSD', name: t('markets.palladium') },
+  CL: { symbol: 'USOIL', name: t('markets.wti') },
+  BRENTOIL: { symbol: 'UKOIL', name: t('markets.brent') },
+  NATGAS: { name: t('markets.natgas') },
   JP225: { symbol: 'JPN225', name: 'Nikkei 225' },
   KR200: { symbol: 'KOR200', name: 'KOSPI 200' },
   NIFTY: { symbol: 'IND50', name: 'Nifty 50' },
   IBOV: { name: 'Ibovespa' },
-  VIX: { name: 'VIX volatility index' },
-  DXY: { name: 'US Dollar Index' },
+  VIX: { name: t('markets.vix') },
+  DXY: { name: t('markets.dxy') },
   KRW: { symbol: 'USDKRW', name: 'USD / KRW' },
-  COPPER: { name: 'Copper' },
-  ALUMINIUM: { name: 'Aluminium' },
-  URANIUM: { name: 'Uranium' },
-  HO: { name: 'Heating oil' },
-  TTF: { name: 'Dutch TTF gas' },
-  CORN: { name: 'Corn' },
-  WHEAT: { name: 'Wheat' },
+  COPPER: { name: t('markets.copper') },
+  ALUMINIUM: { name: t('markets.aluminium') },
+  URANIUM: { name: t('markets.uranium') },
+  HO: { name: t('markets.heatingOil') },
+  TTF: { name: t('markets.ttf') },
+  CORN: { name: t('markets.corn') },
+  WHEAT: { name: t('markets.wheat') },
 };
 
 const CODE_OF = new Map(Object.entries(MARKETS).flatMap(([code, m]) => (m.symbol ? [[m.symbol, code] as const] : [])));
@@ -124,9 +125,8 @@ const codeOfCoin = (coin: string) => coin.slice(coin.indexOf(':') + 1);
  */
 export class HyperliquidProvider implements DataProvider {
   readonly id = 'hyperliquid';
-  readonly name = 'Hyperliquid (indices, forex, gold, stocks)';
-  readonly description =
-    'trade.xyz perpetual futures on Hyperliquid: indices, forex, metals, oil and stocks. Futures prices, trading 24/7 (weekends too), so they can differ a little from your broker. Only the latest 5,000 bars of each timeframe are available.';
+  readonly name = t('providers.hyperliquidName');
+  readonly description = t('providers.hyperliquidDescription');
   readonly freeSymbolInput = true;
   readonly defaultSymbol = 'NAS100';
 
@@ -181,7 +181,7 @@ export class HyperliquidProvider implements DataProvider {
         const known = await this.loadMarkets()
           .then((m) => m.has(symbolOf(codeOfCoin(coinOf(symbol)))))
           .catch(() => true);
-        throw known ? err : new Error(`Hyperliquid has no market ${symbol.toUpperCase()}. Search for one with the symbol box.`);
+        throw known ? err : new Error(t('providers.noMarket', { symbol: symbol.toUpperCase() }));
       },
     );
     // Oldest first already; keep only bars that open before the end (the API includes the one it falls in).

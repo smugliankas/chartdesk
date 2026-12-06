@@ -1,4 +1,5 @@
 /** The status line under the top bar. */
+import { t } from '../i18n';
 export interface StatusLine {
   /** Shows a message; `isError` shows it as an error. */
   set(text: string, isError?: boolean): void;
@@ -12,7 +13,7 @@ export interface StatusLine {
 
 /** A failure as a sentence for the status line. */
 export function errorMessage(err: unknown): string {
-  if (err instanceof TypeError) return 'Network error. Check your connection.';
+  if (err instanceof TypeError) return t('app.networkError');
   return err instanceof Error ? err.message : String(err);
 }
 

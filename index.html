@@ -17,20 +17,20 @@
   <body>
     <header class="toolbar">
       <div class="group">
-        <select id="provider" title="Data source"></select>
+        <select id="provider" title="Data source" data-i18n-title="page.dataSource"></select>
         <div class="symbol-box">
-          <input id="symbol" type="text" spellcheck="false" autocomplete="off" placeholder="Symbol" title="Symbol" />
+          <input id="symbol" type="text" spellcheck="false" autocomplete="off" placeholder="Symbol" title="Symbol" data-i18n-placeholder="page.symbol" data-i18n-title="page.symbol" />
         </div>
-        <label id="csvButton" class="button hidden" title="Open a CSV file (e.g. MT5 → Symbols → Bars → Export Bars)">
+        <label id="csvButton" class="button hidden" title="Open a CSV file (e.g. MT5 → Symbols → Bars → Export Bars)" data-i18n="page.openCsv" data-i18n-title="page.openCsvTitle">
           Open CSV…
-          <input id="csvFile" type="file" accept=".csv,.txt,.tsv,text/csv" hidden />
+          <input data-keep id="csvFile" type="file" accept=".csv,.txt,.tsv,text/csv" hidden />
         </label>
         <button id="accountButton" class="hidden"></button>
       </div>
 
       <div class="group" id="timeframes"></div>
 
-      <button id="indicatorsButton" class="with-label" title="Indicators"></button>
+      <button id="indicatorsButton" class="with-label" title="Indicators" data-i18n-title="page.indicators"></button>
 
       <div class="group">
         <button id="undo" class="icon"></button>
@@ -42,14 +42,14 @@
       </div>
 
       <span id="status"></span>
-      <button id="snapshot" class="icon" title="Chart image"></button>
+      <button id="snapshot" class="icon" title="Chart image" data-i18n-title="page.chartImage"></button>
       <button id="fullscreen" class="icon"></button>
       <div class="alerts-box"><button id="alerts" class="icon"></button></div>
-      <button id="watchlistToggle" class="icon" title="Watchlist"></button>
-      <button id="drawingsToggle" class="icon" title="Drawings on this symbol"></button>
-      <button id="tradesToggle" class="icon" title="Trades in bar replay"></button>
-      <button id="settings" class="icon" title="Settings"></button>
-      <button id="about" class="icon" title="About"></button>
+      <button id="watchlistToggle" class="icon" title="Watchlist" data-i18n-title="page.watchlist"></button>
+      <button id="drawingsToggle" class="icon" title="Drawings on this symbol" data-i18n-title="page.drawingsOnSymbol"></button>
+      <button id="tradesToggle" class="icon" title="Trades in bar replay" data-i18n-title="page.tradesInReplay"></button>
+      <button id="settings" class="icon" title="Settings" data-i18n-title="page.settings"></button>
+      <button id="about" class="icon" title="About" data-i18n-title="page.about"></button>
     </header>
 
     <div id="body">
@@ -60,12 +60,12 @@
         <div id="crosshairV" class="crosshair-line vertical hidden"></div>
         <div id="crosshairH" class="crosshair-line horizontal hidden"></div>
         <div id="crossCursor" class="cross-cursor hidden"></div>
-        <button id="priceAlertButton" class="price-alert hidden" aria-label="Add alert"></button>
+        <button id="priceAlertButton" class="price-alert hidden" aria-label="Add alert" data-i18n-label="page.addAlert"></button>
         <div id="chartControls">
-          <button id="toLatest" class="icon hidden" title="Scroll to the latest bar"></button>
-          <button id="volume" title="Show / hide volume">vol</button>
-          <button id="logScale" title="Logarithmic scale">log</button>
-          <button id="autoScale" title="Auto-fit the price scale (⇧A)">auto</button>
+          <button id="toLatest" class="icon hidden" title="Scroll to the latest bar" data-i18n-title="page.toLatest"></button>
+          <button id="volume" title="Show / hide volume" data-i18n-title="page.volume">vol</button>
+          <button id="logScale" title="Logarithmic scale" data-i18n-title="page.logScale">log</button>
+          <button id="autoScale" title="Auto-fit the price scale (⇧A)" data-i18n-title="page.autoScale">auto</button>
         </div>
       </main>
     </div>
@@ -73,49 +73,49 @@
     <dialog id="aboutDialog">
       <form method="dialog">
         <h2>ChartDesk</h2>
-        <p class="muted">Free, open-source charting with unlimited drawings. Your data and drawings stay on your computer.</p>
+        <p class="muted" data-i18n="about.tagline">Free, open-source charting with unlimited drawings. Your data and drawings stay on your computer.</p>
         <p>
-          Copyright © 2026 smugliankas. Free software under the
-          <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener">GNU AGPL v3</a>.<br />
-          Source code: <a href="https://github.com/smugliankas/chartdesk" target="_blank" rel="noopener">github.com/smugliankas/chartdesk</a>
+          <span data-i18n="about.copyright">Copyright © 2026 smugliankas. Free software under the
+          <a data-slot="license" href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener">GNU AGPL v3</a>.</span><br />
+          <span data-i18n="about.source">Source code: <a data-slot="link" href="https://github.com/smugliankas/chartdesk" target="_blank" rel="noopener">github.com/smugliankas/chartdesk</a></span>
         </p>
 
-        <p><button type="button" class="link" id="openShortcuts">Keyboard shortcuts (?)</button></p>
+        <p><button type="button" class="link" id="openShortcuts" data-i18n="about.shortcuts">Keyboard shortcuts (?)</button></p>
 
-        <h3>Credits</h3>
-        <p>ChartDesk was designed and is maintained by smugliankas, and built with the help of Claude (Anthropic), an AI assistant.</p>
+        <h3 data-i18n="about.credits">Credits</h3>
+        <p data-i18n="about.madeBy">ChartDesk was designed and is maintained by smugliankas, and built with the help of Claude (Anthropic), an AI assistant.</p>
         <p>
-          Charts are rendered with
-          <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>.<br />
-          TradingView Lightweight Charts™ Copyright © 2025 TradingView, Inc.
-          <a href="https://www.tradingview.com/" target="_blank" rel="noopener">https://www.tradingview.com/</a><br />
-          Licensed under the Apache License 2.0.
+          <span data-i18n="about.renderedWith">Charts are rendered with
+          <a data-slot="link" href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>.</span><br />
+          <span data-i18n="about.lwcCopyright">TradingView Lightweight Charts™ Copyright © 2025 TradingView, Inc.
+          <a data-slot="link" href="https://www.tradingview.com/" target="_blank" rel="noopener">https://www.tradingview.com/</a></span><br />
+          <span data-i18n="about.apache">Licensed under the Apache License 2.0.</span>
         </p>
-        <p>
-          Icons from <a href="https://remixicon.com/" target="_blank" rel="noopener">Remix Icon</a> (Apache License 2.0);
+        <p data-i18n="about.icons">
+          Icons from <a data-slot="link" href="https://remixicon.com/" target="_blank" rel="noopener">Remix Icon</a> (Apache License 2.0);
           the Roboto font (SIL Open Font License 1.1).
-          <button type="button" class="link" id="openLicenses">Third-party licenses</button>
+          <button data-slot="licenses" type="button" class="link" id="openLicenses" data-i18n="about.licenses">Third-party licenses</button>
         </p>
-        <p class="muted">This project is not affiliated with or endorsed by TradingView.</p>
+        <p class="muted" data-i18n="about.notAffiliated">This project is not affiliated with or endorsed by TradingView.</p>
 
-        <div class="dialog-actions"><button value="close" class="primary" autofocus>Close</button></div>
+        <div class="dialog-actions"><button value="close" class="primary" autofocus data-i18n="about.close">Close</button></div>
       </form>
     </dialog>
 
     <dialog id="shortcutsDialog" class="shortcuts-dialog">
       <form method="dialog">
-        <h2>Keyboard shortcuts</h2>
+        <h2 data-i18n="about.shortcutsTitle">Keyboard shortcuts</h2>
         <div class="shortcut-groups" id="shortcutGroups"></div>
-        <div class="dialog-actions"><button value="close" class="primary" autofocus>Close</button></div>
+        <div class="dialog-actions"><button value="close" class="primary" autofocus data-i18n="about.close">Close</button></div>
       </form>
     </dialog>
 
     <dialog id="licensesDialog" class="licenses-dialog">
       <form method="dialog">
-        <h2>Third-party licenses</h2>
-        <p class="muted">ChartDesk is built with the software below, each under its own license.</p>
-        <pre id="licensesText">Loading…</pre>
-        <div class="dialog-actions"><button value="close" class="primary" autofocus>Close</button></div>
+        <h2 data-i18n="about.licenses">Third-party licenses</h2>
+        <p class="muted" data-i18n="about.licensesIntro">ChartDesk is built with the software below, each under its own license.</p>
+        <pre id="licensesText" data-i18n="about.loading">Loading…</pre>
+        <div class="dialog-actions"><button value="close" class="primary" autofocus data-i18n="about.close">Close</button></div>
       </form>
     </dialog>
 

@@ -1,5 +1,6 @@
 import type { SymbolInfo } from '../providers';
 import { symbolIcon } from '../symbols/icon';
+import { t } from '../i18n';
 
 interface Options {
   /**
@@ -93,7 +94,7 @@ export function attachSymbolSearch(input: HTMLInputElement, { search, onPick, hi
       const group = watchlist!.group(it);
       b.classList.toggle('in', group !== null);
       b.innerHTML = group === null ? PLUS_ICON : CHECK_ICON;
-      b.dataset.tip = group === null ? 'Add to watchlist' : group === 'Default' ? 'In your watchlist' : `In your watchlist: ${group}`;
+      b.dataset.tip = group === null ? t('watchlist.addToWatchlist') : group === 'Default' ? t('watchlist.inWatchlist') : t('watchlist.inWatchlistGroup', { group });
     };
     sync();
     // Not a pick (the row picks on mousedown), and the box keeps the focus so the list stays open.
@@ -137,11 +138,11 @@ export function attachSymbolSearch(input: HTMLInputElement, { search, onPick, hi
         if (mine !== seq || document.activeElement !== input) return;
         items = res;
         active = first();
-        if (res.length === 0) showMessage('No matches');
+        if (res.length === 0) showMessage(t('watchlist.noMatches'));
         else render();
       })
       .catch(() => {
-        if (mine === seq && document.activeElement === input) showMessage('Could not load the symbol list');
+        if (mine === seq && document.activeElement === input) showMessage(t('watchlist.listFailed'));
       });
   };
 

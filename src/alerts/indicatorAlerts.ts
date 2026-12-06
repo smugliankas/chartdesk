@@ -2,6 +2,7 @@ import { levelSegments, PERIOD_NAMES, periodShownOn, segmentAt, type LevelPeriod
 import { LiveIndicator } from '../indicators/live';
 import { INDICATORS, indicatorTitle, maLineName, type IndicatorConfig, type IndicatorKind } from '../indicators/model';
 import { TF_LABELS, TF_SECONDS, type Candle, type Timeframe } from '../types';
+import { t, type Key } from '../i18n';
 
 /**
  * Alerts on indicators, like TradingView's: price crossing a line (an EMA, VWAP, a Bollinger
@@ -33,10 +34,10 @@ export interface IndicatorAlertSpec {
 /** Indicators an alert can be set on: the ones with lines (not boxes or a volume profile). */
 export const ALERT_KINDS: readonly IndicatorKind[] = ['ma', 'bb', 'vwap', 'supertrend', 'levels', 'rsi', 'stoch', 'macd', 'atr'];
 
-export const OP_NAMES: Record<CrossOp, [now: string, past: string]> = {
-  cross: ['crossing', 'crossed'],
-  crossUp: ['crossing up', 'crossed up'],
-  crossDown: ['crossing down', 'crossed down'],
+export const OP_NAMES: Record<CrossOp, [now: Key, past: Key]> = {
+  cross: ['alerts.crossing', 'alerts.crossed'],
+  crossUp: ['alerts.crossingUp', 'alerts.crossedUp'],
+  crossDown: ['alerts.crossingDown', 'alerts.crossedDown'],
 };
 
 /** The previous-period levels an alert can use: the periods turned on that show on this timeframe. */
@@ -65,9 +66,9 @@ export function alertLineNames(config: IndicatorConfig, timeframe: Timeframe): s
     case 'ma':
       return (config.lines ?? []).filter((l) => l.on).map(maLineName);
     case 'bb':
-      return ['BB basis', 'BB upper', 'BB lower'];
+      return [t('alerts.bbBasis'), t('alerts.bbUpper'), t('alerts.bbLower')];
     case 'macd':
-      return ['MACD', 'MACD signal', 'MACD histogram'];
+      return ['MACD', t('alerts.macdSignal'), t('alerts.macdHistogram')];
     case 'stoch':
       return ['Stoch %K', 'Stoch %D'];
     case 'supertrend':
@@ -132,9 +133,9 @@ export function crossed(op: CrossOp, before: number, now: number): boolean {
 
 /** An operand's name: "Price", "EMA 20", "30". */
 export function operandName(spec: IndicatorAlertSpec, op: Operand): string {
-  if (op.kind === 'price') return 'Price';
+  if (op.kind === 'price') return t('alerts.price');
   if (op.kind === 'value') return formatValue(spec, op.value);
-  return alertLineNames(spec.config, spec.timeframe)[op.line] ?? 'line';
+  return alertLineNames(spec.config, spec.timeframe)[op.line] ?? t('alerts.line');
 }
 
 export function formatValue(spec: Pick<IndicatorAlertSpec, 'config' | 'decimals'>, v: number): string {
@@ -145,7 +146,11 @@ export function formatValue(spec: Pick<IndicatorAlertSpec, 'config' | 'decimals'
 
 /** "Price crossing up EMA 20 · 4H", or "…crossed up…" once it has; "at bar close" when it waits for one. */
 export function describeCondition(spec: IndicatorAlertSpec, past = false): string {
-  const op = OP_NAMES[spec.op][past ? 1 : 0];
-  const when = spec.onClose ? ', bar close' : '';
-  return `${operandName(spec, spec.left)} ${op} ${operandName(spec, spec.right)} · ${TF_LABELS[spec.timeframe]}${when}`;
+  return t('alerts.condition', {
+    left: operandName(spec, spec.left),
+    op: t(OP_NAMES[spec.op][past ? 1 : 0]),
+    right: operandName(spec, spec.right),
+    timeframe: TF_LABELS[spec.timeframe],
+    when: spec.onClose ? t('alerts.barClose') : '',
+  });
 }

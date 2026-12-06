@@ -8,6 +8,7 @@ import type {
 import { TF_SECONDS, type Timeframe } from '../types';
 import { labelTextColor } from './appearance';
 import type { ChartController } from './ChartController';
+import { t } from '../i18n';
 
 type RenderTarget = Parameters<IPrimitivePaneRenderer['draw']>[0];
 
@@ -118,7 +119,7 @@ export function formatRemaining(seconds: number): string {
   const h = Math.floor((s % 86400) / 3600);
   const m = Math.floor((s % 3600) / 60);
   const sec = s % 60;
-  if (d > 0) return `${d}d ${pad(h)}:${pad(m)}`;
+  if (d > 0) return `${t('drawings.days', { n: d })} ${pad(h)}:${pad(m)}`;
   if (h > 0) return `${pad(h)}:${pad(m)}:${pad(sec)}`;
   return `${pad(m)}:${pad(sec)}`;
 }

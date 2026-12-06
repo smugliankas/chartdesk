@@ -41,6 +41,7 @@ import {
 } from './model';
 import type { Timeframe } from '../types';
 import { loadDrawings, loadStyleDefaults, loadTemplates, saveDrawings, saveStyleDefaults, saveTemplates } from './storage';
+import { t } from '../i18n';
 
 interface DragState {
   id: string;
@@ -832,7 +833,7 @@ export class DrawingManager implements DrawingSource {
     const ta = document.createElement('textarea');
     ta.className = 'text-editor';
     ta.value = existing?.text ?? '';
-    ta.placeholder = 'Text…';
+    ta.placeholder = t('drawings.textPlaceholder');
     ta.style.left = `${rect.left - hostRect.left + pos.x}px`;
     ta.style.top = `${rect.top - hostRect.top + pos.y}px`;
     ta.style.font = textFont(fontSize);

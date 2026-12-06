@@ -3,6 +3,7 @@ import { makeDraggable } from '../ui/draggable';
 import { ICONS } from '../ui/tools';
 import { orderProblem, pendingKind, type NewOrder, type Side } from './engine';
 import type { ReplayTrading } from './replayTrading';
+import { t } from '../i18n';
 
 type Field = 'price' | 'sl' | 'tp';
 
@@ -25,22 +26,22 @@ export function createOrderTicket(wrap: HTMLElement, chartEl: HTMLElement, cc: C
   el.className = 'hidden';
   el.innerHTML = `
     <div class="ot-head" data-drag-handle>
-      <span class="ot-title">Order</span>
-      <div class="segmented ot-kind" role="group" aria-label="Order type">
-        <button type="button" data-kind="market" class="active">Market</button>
-        <button type="button" data-kind="price">At price</button>
+      <span class="ot-title">${t('trading.order')}</span>
+      <div class="segmented ot-kind" role="group" aria-label="${t('trading.orderType')}">
+        <button type="button" data-kind="market" class="active">${t('trading.market')}</button>
+        <button type="button" data-kind="price">${t('trading.atPrice')}</button>
       </div>
-      <button type="button" class="ot-fold" data-tip="Fold"></button>
+      <button type="button" class="ot-fold" data-tip="${t('trading.fold')}"></button>
     </div>
     <div class="ot-body">
-      <label class="ot-field ot-price"><span>Price</span><input type="text" inputmode="decimal" data-field="price" autocomplete="off" /><button type="button" class="ot-pick" data-pick="price" data-tip="Pick on the chart"></button></label>
-      <label class="ot-field"><span>Stop loss</span><input type="text" inputmode="decimal" data-field="sl" autocomplete="off" /><button type="button" class="ot-pick" data-pick="sl" data-tip="Pick on the chart"></button></label>
-      <label class="ot-field"><span>Take profit</span><input type="text" inputmode="decimal" data-field="tp" autocomplete="off" placeholder="optional" /><button type="button" class="ot-pick" data-pick="tp" data-tip="Pick on the chart"></button></label>
-      <label class="ot-field"><span>Risk $</span><input type="text" inputmode="decimal" data-field="risk" autocomplete="off" /></label>
+      <label class="ot-field ot-price"><span>${t('trading.price')}</span><input type="text" inputmode="decimal" data-field="price" autocomplete="off" /><button type="button" class="ot-pick" data-pick="price" data-tip="${t('trading.pickOnChart')}"></button></label>
+      <label class="ot-field"><span>${t('trading.stopLoss')}</span><input type="text" inputmode="decimal" data-field="sl" autocomplete="off" /><button type="button" class="ot-pick" data-pick="sl" data-tip="${t('trading.pickOnChart')}"></button></label>
+      <label class="ot-field"><span>${t('trading.takeProfit')}</span><input type="text" inputmode="decimal" data-field="tp" autocomplete="off" placeholder="${t('trading.optional')}" /><button type="button" class="ot-pick" data-pick="tp" data-tip="${t('trading.pickOnChart')}"></button></label>
+      <label class="ot-field"><span>${t('trading.risk')}</span><input type="text" inputmode="decimal" data-field="risk" autocomplete="off" /></label>
       <p class="ot-note"></p>
       <div class="ot-sides">
-        <button type="button" class="ot-buy" data-side="buy">Buy</button>
-        <button type="button" class="ot-sell" data-side="sell">Sell</button>
+        <button type="button" class="ot-buy" data-side="buy">${t('trading.buy')}</button>
+        <button type="button" class="ot-sell" data-side="sell">${t('trading.sell')}</button>
       </div>
     </div>`;
   wrap.append(el);
@@ -112,8 +113,8 @@ export function createOrderTicket(wrap: HTMLElement, chartEl: HTMLElement, cc: C
 
   /** The ticket's line under the fields: what the order would be, or what is missing. */
   function sync(): void {
-    foldButton.dataset.tip = folded ? 'Open the order ticket' : 'Fold';
-    el.title = folded ? 'Open the order ticket' : '';
+    foldButton.dataset.tip = t(folded ? 'trading.openTicket' : 'trading.fold');
+    el.title = folded ? t('trading.openTicket') : '';
     const market = trading.price;
     if (error) {
       note.textContent = error;
@@ -128,13 +129,13 @@ export function createOrderTicket(wrap: HTMLElement, chartEl: HTMLElement, cc: C
     if (Number.isFinite(o.sl) && Number.isFinite(entry) && o.sl !== entry) {
       // The side follows from where the stop is.
       const side: Side = o.sl < entry ? 'buy' : 'sell';
-      if (atPrice && Number.isFinite(entry)) parts.push(`${side === 'buy' ? 'Buy' : 'Sell'} ${pendingKind(side, entry, market)}`);
+      if (atPrice && Number.isFinite(entry)) parts.push(t(side === 'buy' ? 'trading.buyKind' : 'trading.sellKind', { kind: pendingKind(side, entry, market) }));
       if (o.tp !== undefined && Number.isFinite(o.tp)) {
         const rr = Math.abs(o.tp - entry) / Math.abs(entry - o.sl);
-        parts.push(`target ${rr.toFixed(rr < 10 ? 2 : 1)}R`);
+        parts.push(t('trading.targetR', { r: rr.toFixed(rr < 10 ? 2 : 1) }));
       }
     }
-    if (o.risk > 0) parts.push(`1R = $${o.risk}`);
+    if (o.risk > 0) parts.push(t('trading.oneR', { risk: o.risk }));
     note.textContent = parts.join(' · ');
   }
   for (const i of [priceInput, slInput, tpInput, riskInput]) {
@@ -151,7 +152,7 @@ export function createOrderTicket(wrap: HTMLElement, chartEl: HTMLElement, cc: C
   const submit = (side: Side): void => {
     const o = order(side);
     const market = trading.price;
-    const problem = market === undefined ? 'No bars on the chart.' : orderProblem(o, market);
+    const problem = market === undefined ? t('trading.noBars') : orderProblem(o, market);
     if (problem) {
       error = problem;
       return sync();

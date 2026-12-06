@@ -1,4 +1,5 @@
 /** Six-dot grip, like TradingView's floating toolbars. */
+import { t } from '../i18n';
 const GRIP =
   '<svg viewBox="0 0 8 16" width="8" height="16" fill="currentColor"><circle cx="2" cy="3" r="1.2"/><circle cx="6" cy="3" r="1.2"/><circle cx="2" cy="8" r="1.2"/><circle cx="6" cy="8" r="1.2"/><circle cx="2" cy="13" r="1.2"/><circle cx="6" cy="13" r="1.2"/></svg>';
 
@@ -18,7 +19,7 @@ export function makeDraggable(bar: HTMLElement, host: HTMLElement, storageKey: s
   const grip = document.createElement('div');
   grip.className = 'drag-grip';
   grip.innerHTML = GRIP;
-  grip.dataset.tip = 'Drag to move · double-click to put back';
+  grip.dataset.tip = t('app.dragTip');
   bar.prepend(grip);
 
   let pos: Position | null = null;

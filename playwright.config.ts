@@ -28,6 +28,8 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1440, height: 900 },
+        // The tests read English texts: the app follows the browser's language on first start.
+        locale: 'en-US',
         // A browser already on the machine instead of Playwright's own download, if given.
         launchOptions: process.env.E2E_CHROME ? { executablePath: process.env.E2E_CHROME } : {},
       },

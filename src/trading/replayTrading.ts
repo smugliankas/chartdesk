@@ -3,6 +3,8 @@ import type { ChartController } from '../chart/ChartController';
 import { PaperAccount, rMultiple, type NewOrder, type Trade } from './engine';
 import { loadTrading, saveTrading, type TradingSession } from './sessions';
 import { TradeMarks } from './TradeMarks';
+import { formatAmount } from '../format';
+import { t } from '../i18n';
 
 /** Which of a trade's prices a line on the chart shows and can move. */
 export type TradeField = 'price' | 'sl' | 'tp';
@@ -30,7 +32,7 @@ export function formatR(r: number): string {
 /** "+$150", "−$100". */
 export function formatMoney(v: number): string {
   const n = Math.round(v * 100) / 100;
-  const text = Math.abs(n).toLocaleString(undefined, { maximumFractionDigits: 2 });
+  const text = formatAmount(Math.abs(n));
   return `${n > 0 ? '+' : n < 0 ? '−' : ''}$${text}`;
 }
 
@@ -106,13 +108,13 @@ export class ReplayTrading {
   /** Places an order now (market) or at a price; throws with a message for the person. */
   place(o: NewOrder): Trade {
     const last = this.host.cc.lastCandle;
-    if (!last) throw new Error('No bars on the chart.');
+    if (!last) throw new Error(t('trading.noBars'));
     const account = this.account ?? new PaperAccount();
-    const t = account.place(o, last.time, last.close);
+    const trade = account.place(o, last.time, last.close);
     if (!this.account) this.begin(account);
     this.risk = o.risk;
     this.changed();
-    return t;
+    return trade;
   }
 
   modify(id: string, change: { sl?: number; tp?: number | null; price?: number }): void {
@@ -244,25 +246,25 @@ export class ReplayTrading {
       return shown;
     };
 
-    for (const t of trades) {
-      if (t.status !== 'open' && t.status !== 'pending') continue;
-      const long = t.side === 'buy';
-      const name = t.status === 'pending' ? `${long ? 'Buy' : 'Sell'} ${t.kind}` : long ? 'Long' : 'Short';
-      const open = t.status === 'open' && price !== undefined ? ` ${formatR(rMultiple(t, price))}` : '';
+    for (const trade of trades) {
+      if (trade.status !== 'open' && trade.status !== 'pending') continue;
+      const long = trade.side === 'buy';
+      const name = trade.status === 'pending' ? t(long ? 'trading.buyKind' : 'trading.sellKind', { kind: trade.kind }) : t(long ? 'drawings.long' : 'drawings.short');
+      const open = trade.status === 'open' && price !== undefined ? ` ${formatR(rMultiple(trade, price))}` : '';
       this.lines.push(
         cc.candles.createPriceLine({
           // An open trade's entry is where it got in; only a pending order's price moves.
-          price: t.status === 'open' ? t.entryPrice! : at(t, 'price', t.price),
+          price: trade.status === 'open' ? trade.entryPrice! : at(trade, 'price', trade.price),
           color: long ? up : down,
           lineWidth: 1,
-          lineStyle: t.status === 'pending' ? LineStyle.Dashed : LineStyle.Solid,
+          lineStyle: trade.status === 'pending' ? LineStyle.Dashed : LineStyle.Solid,
           axisLabelVisible: true,
           title: `${name}${open}`,
         }),
-        cc.candles.createPriceLine({ price: at(t, 'sl', t.sl), color: down, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'SL' }),
+        cc.candles.createPriceLine({ price: at(trade, 'sl', trade.sl), color: down, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'SL' }),
       );
-      if (t.tp !== undefined) {
-        this.lines.push(cc.candles.createPriceLine({ price: at(t, 'tp', t.tp), color: up, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'TP' }));
+      if (trade.tp !== undefined) {
+        this.lines.push(cc.candles.createPriceLine({ price: at(trade, 'tp', trade.tp), color: up, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'TP' }));
       }
     }
 

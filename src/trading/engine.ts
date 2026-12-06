@@ -1,4 +1,5 @@
 import type { Candle } from '../types';
+import { t } from '../i18n';
 
 // Paper trading during bar replay: orders, fills, stop-loss and take-profit, profit and loss.
 // No money and no broker: a trade's result is in R (how many times the risk it made or lost)
@@ -56,12 +57,12 @@ export interface TradeEvent {
 /** Why an order cannot be placed, or null if it can. */
 export function orderProblem(o: NewOrder, marketPrice: number): string | null {
   const entry = o.price ?? marketPrice;
-  if (!(o.risk > 0)) return 'Enter the dollars to risk.';
-  if (!Number.isFinite(o.sl)) return 'Set a stop loss: the risk is measured to it.';
-  if (!Number.isFinite(entry) || entry <= 0) return 'Enter a price.';
+  if (!(o.risk > 0)) return t('trading.enterRisk');
+  if (!Number.isFinite(o.sl)) return t('trading.setStop');
+  if (!Number.isFinite(entry) || entry <= 0) return t('trading.enterPrice');
   const long = o.side === 'buy';
-  if (long ? o.sl >= entry : o.sl <= entry) return `The stop loss must be ${long ? 'below' : 'above'} the entry.`;
-  if (o.tp !== undefined && (long ? o.tp <= entry : o.tp >= entry)) return `The take profit must be ${long ? 'above' : 'below'} the entry.`;
+  if (long ? o.sl >= entry : o.sl <= entry) return t(long ? 'trading.slBelowEntry' : 'trading.slAboveEntry');
+  if (o.tp !== undefined && (long ? o.tp <= entry : o.tp >= entry)) return t(long ? 'trading.tpAboveEntry' : 'trading.tpBelowEntry');
   return null;
 }
 
@@ -184,10 +185,10 @@ export class PaperAccount {
   }
 
   /** An open trade's stop and target must stay on their sides of the current price. */
-  private openProblem(t: Trade, sl: number, tp: number | undefined, marketPrice: number): string | null {
-    const long = t.side === 'buy';
-    if (long ? sl >= marketPrice : sl <= marketPrice) return `The stop loss must be ${long ? 'below' : 'above'} the current price.`;
-    if (tp !== undefined && (long ? tp <= marketPrice : tp >= marketPrice)) return `The take profit must be ${long ? 'above' : 'below'} the current price.`;
+  private openProblem(trade: Trade, sl: number, tp: number | undefined, marketPrice: number): string | null {
+    const long = trade.side === 'buy';
+    if (long ? sl >= marketPrice : sl <= marketPrice) return t(long ? 'trading.slBelowPrice' : 'trading.slAbovePrice');
+    if (tp !== undefined && (long ? tp <= marketPrice : tp >= marketPrice)) return t(long ? 'trading.tpAbovePrice' : 'trading.tpBelowPrice');
     return null;
   }
 

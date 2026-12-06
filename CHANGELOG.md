@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- ChartDesk speaks Turkish: Settings → Appearance → Language. The first start follows the
+  computer's language (Turkish on a Turkish system), else English; a change applies after a
+  restart (the "Restart now" button). Dates, numbers and the time scale's months follow the
+  language. Indicator and level names (RSI, MACD, EMA, VWAP, POC, PDH…), symbols, keys and the
+  trading terms traders keep in English (long/short, stop loss, take profit, killzone) stay as
+  they are. The choice goes into backups like the other settings. More languages can follow.
 - Rectangle: a middle line, from the new button on its bar (a dashed line across the box's
   middle, for the 50% of a range or a fair value gap). Kept in templates like its other looks.
 - Live prices come back by themselves after the computer sleeps or the network changes. A

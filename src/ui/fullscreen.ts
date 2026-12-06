@@ -1,6 +1,7 @@
 import { desktopWindow, IS_DESKTOP } from '../desktop';
 import { IS_MAC } from '../platform';
 import { ICONS } from './tools';
+import { t } from '../i18n';
 
 /** Keyboard Lock API (Chrome, Edge, Opera): lets the page receive Esc while in full screen. */
 interface KeyboardLock {
@@ -74,7 +75,7 @@ export function setupFullscreen(button: HTMLButtonElement, canEscape: () => bool
       escLocked = false;
     }
     button.innerHTML = on ? ICONS.exitFullscreen : ICONS.fullscreen;
-    button.dataset.tip = on ? `Exit full screen (${FULLSCREEN_KEYS}, Esc)` : `Full screen (${FULLSCREEN_KEYS})`;
+    button.dataset.tip = t(on ? 'app.exitFullScreen' : 'app.fullScreen', { keys: FULLSCREEN_KEYS });
     button.removeAttribute('title');
     button.classList.toggle('active', on);
   };
@@ -100,7 +101,7 @@ export function setupFullscreen(button: HTMLButtonElement, canEscape: () => bool
 
 function showState(button: HTMLButtonElement, on: boolean): void {
   button.innerHTML = on ? ICONS.exitFullscreen : ICONS.fullscreen;
-  button.dataset.tip = on ? `Exit full screen (${FULLSCREEN_KEYS}, Esc)` : `Full screen (${FULLSCREEN_KEYS})`;
+  button.dataset.tip = t(on ? 'app.exitFullScreen' : 'app.fullScreen', { keys: FULLSCREEN_KEYS });
   button.removeAttribute('title');
   button.classList.toggle('active', on);
 }

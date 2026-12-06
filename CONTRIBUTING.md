@@ -85,6 +85,17 @@ Pull requests for new sources are welcome.
 Data always goes from the source straight to your own machine. This project does not
 run a server or redistribute anyone's market data.
 
+## Translating
+
+Every text in the interface comes from `t('area.key', { name })` in
+[`src/i18n/`](src/i18n/index.ts). English is the source: one file per area in `src/i18n/en/`
+(settings, drawings, indicators, alerts, trading…). Each other language has the same files in
+its own folder (`src/i18n/tr/`), typed against English, so `npm run typecheck` fails on a
+missing or extra key, and `tests/i18n.test.ts` fails when a translation drops or adds a
+`{placeholder}`. A new language: copy `src/i18n/tr/` to its code, translate, add it to
+`LANGUAGES`, `DICTIONARIES` and `LOCALES` in `src/i18n/index.ts`. `index.html` names its
+texts with `data-i18n` attributes.
+
 ## Project structure
 
 ```
@@ -95,6 +106,7 @@ src/
   drawings/                  drawing tools (model, geometry, rendering, mouse handling, storage)
   providers/                 data sources (Binance, Bybit, Hyperliquid, cTrader, CSV)
   alerts/                    price and indicator alerts (checking, drawing on the chart, notifications)
+  i18n/                      the interface's texts: English, and each translation
   ui/                        toolbar, symbol search, watchlist, menus and dialogs
 tests/                       unit tests (npm test)
 e2e/                         click-through tests in a browser (npm run e2e)

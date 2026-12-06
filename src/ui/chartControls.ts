@@ -3,6 +3,7 @@ import type { ChartController } from '../chart/ChartController';
 import { AUTO_SCALE_KEYS } from './fullscreen';
 import { ICONS } from './tools';
 import { $ } from '../app/dom';
+import { t } from '../i18n';
 
 export interface ChartControls {
   /** Puts the controls in place and shows which are on. */
@@ -50,7 +51,7 @@ export function setupChartControls(cc: ChartController, wrap: HTMLElement, toggl
     sync();
   });
   auto.addEventListener('click', toggleAutoScale);
-  auto.title = `Auto-fit the price scale (${AUTO_SCALE_KEYS})`;
+  auto.title = t('app.autoScale', { keys: AUTO_SCALE_KEYS });
 
   // Dragging or wheeling the price scale turns auto-scale off; refresh the button afterwards.
   const syncSoon = () => requestAnimationFrame(sync);

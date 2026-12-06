@@ -1,5 +1,6 @@
 import { TF_LABELS, TF_SECONDS, TIMEFRAMES, type Candle, type Timeframe } from '../types';
 import type { DataProvider, SymbolInfo } from './types';
+import { t } from '../i18n';
 
 interface Dataset {
   candles: Candle[];
@@ -16,7 +17,7 @@ interface Dataset {
  */
 export class CsvProvider implements DataProvider {
   readonly id = 'csv';
-  readonly name = 'CSV file';
+  readonly name = t('providers.csvName');
   readonly freeSymbolInput = false;
 
   private datasets = new Map<string, Dataset>();
@@ -46,11 +47,11 @@ export class CsvProvider implements DataProvider {
 
   async getCandles(symbol: string, tf: Timeframe): Promise<Candle[]> {
     const ds = this.datasets.get(symbol);
-    if (!ds) throw new Error('Open a CSV file first.');
+    if (!ds) throw new Error(t('providers.openCsvFirst'));
     const target = TF_SECONDS[tf];
     const base = this.baseTimeframe(symbol);
     if (target < TF_SECONDS[base]) {
-      throw new Error(`This file has ${TF_LABELS[base]} bars. Pick ${TF_LABELS[base]} or higher.`);
+      throw new Error(t('providers.csvTimeframe', { timeframe: TF_LABELS[base] }));
     }
     if (tf === base) return ds.candles.slice();
     return resample(ds.candles, target);
@@ -61,7 +62,7 @@ export class CsvProvider implements DataProvider {
 
 export function parseCsv(text: string): Candle[] {
   const lines = text.split(/\r?\n/).filter((l) => l.trim() !== '');
-  if (lines.length < 2) throw new Error('The file has no data rows.');
+  if (lines.length < 2) throw new Error(t('providers.csvNoRows'));
 
   const delim = detectDelimiter(lines[0]);
   const header = lines[0].split(delim).map((h) => h.replace(/[<>"']/g, '').trim().toLowerCase());
@@ -76,7 +77,7 @@ export function parseCsv(text: string): Candle[] {
   const iVol = col('tickvol', 'tick_volume', 'volume', 'vol', 'real_volume', 'v');
 
   if ((iDate < 0 && iTime < 0) || iOpen < 0 || iHigh < 0 || iLow < 0 || iClose < 0) {
-    throw new Error('Could not find the columns. The first row must be a header with date/time, open, high, low, close.');
+    throw new Error(t('providers.csvNoColumns'));
   }
 
   const out: Candle[] = [];
@@ -99,7 +100,7 @@ export function parseCsv(text: string): Candle[] {
     out.push(candle);
   }
 
-  if (out.length === 0) throw new Error('No valid rows found in the file.');
+  if (out.length === 0) throw new Error(t('providers.csvNoValidRows'));
 
   out.sort((a, b) => a.time - b.time);
   // Drop duplicate timestamps (keep the last one).

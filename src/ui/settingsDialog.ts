@@ -1,5 +1,6 @@
 import { enhanceSelect } from './selectMenu';
 import { defaultAppearance, FONT_SIZES, withTheme, type Appearance, type Theme } from '../chart/appearance';
+import { t, language, LANGUAGES, saveLanguage, type Language } from '../i18n';
 
 /**
  * The chart settings dialog. Every change is applied right away through `onChange`.
@@ -16,79 +17,86 @@ export function createSettingsDialog(
   dialog.id = 'settingsDialog';
   dialog.innerHTML = `
     <form method="dialog">
-      <h2>Settings</h2>
+      <h2>${t('settings.title')}</h2>
       <div class="settings-body">
         <nav class="settings-tabs" role="tablist"></nav>
         <div class="settings-pages">
-          <section class="settings-page" data-title="Appearance">
-            <h3>Theme</h3>
+          <section class="settings-page" data-title="${t('settings.appearance')}">
+            <h3>${t('settings.language')}</h3>
+            <div class="settings-row">
+              <select data-language>${LANGUAGES.map((l) => `<option value="${l.code}"${l.code === language() ? ' selected' : ''}>${l.name}</option>`).join('')}</select>
+              <button type="button" class="hidden" data-restart>${t('settings.restartNow')}</button>
+            </div>
+            <p class="hint hidden" data-language-hint>${t('settings.languageHint')}</p>
+
+            <h3>${t('settings.theme')}</h3>
             <div class="segmented" data-field="theme">
-              <button type="button" value="dark">Dark</button>
-              <button type="button" value="light">Light</button>
+              <button type="button" value="dark">${t('settings.dark')}</button>
+              <button type="button" value="light">${t('settings.light')}</button>
             </div>
-            <p class="hint">Changes the app's colors. The chart's background, grid and text follow it, unless you picked your own; candle colors stay as set.</p>
+            <p class="hint">${t('settings.themeHint')}</p>
 
-            <h3>Text</h3>
+            <h3>${t('settings.text')}</h3>
             <div class="settings-row">
-              <label>Color <input type="color" data-field="textColor" /></label>
-              <label>Size <select data-field="fontSize">${FONT_SIZES.map((s) => `<option value="${s}">${s}px</option>`).join('')}</select></label>
+              <label>${t('settings.color')} <input type="color" data-field="textColor" /></label>
+              <label>${t('settings.size')} <select data-field="fontSize">${FONT_SIZES.map((s) => `<option value="${s}">${s}px</option>`).join('')}</select></label>
             </div>
-            <p class="hint">Price and time scales, and the symbol name on the chart.</p>
+            <p class="hint">${t('settings.textHint')}</p>
           </section>
 
-          <section class="settings-page" data-title="Chart">
-            <h3>Candles</h3>
+          <section class="settings-page" data-title="${t('settings.chart')}">
+            <h3>${t('settings.candles')}</h3>
             <div class="candle-grid">
-              <span></span><span class="col-head">Up</span><span class="col-head">Down</span>
-              <span class="row-head">Body</span>
-              <input type="color" data-field="upColor" title="Body, up" />
-              <input type="color" data-field="downColor" title="Body, down" />
-              <label class="row-head"><input type="checkbox" data-field="borders" /> Borders</label>
-              <input type="color" data-field="borderUpColor" title="Border, up" />
-              <input type="color" data-field="borderDownColor" title="Border, down" />
-              <label class="row-head"><input type="checkbox" data-field="wicks" /> Wicks</label>
-              <input type="color" data-field="wickUpColor" title="Wick, up" />
-              <input type="color" data-field="wickDownColor" title="Wick, down" />
+              <span></span><span class="col-head">${t('settings.up')}</span><span class="col-head">${t('settings.down')}</span>
+              <span class="row-head">${t('settings.body')}</span>
+              <input type="color" data-field="upColor" title="${t('settings.bodyUp')}" />
+              <input type="color" data-field="downColor" title="${t('settings.bodyDown')}" />
+              <label class="row-head"><input type="checkbox" data-field="borders" /> ${t('settings.borders')}</label>
+              <input type="color" data-field="borderUpColor" title="${t('settings.borderUp')}" />
+              <input type="color" data-field="borderDownColor" title="${t('settings.borderDown')}" />
+              <label class="row-head"><input type="checkbox" data-field="wicks" /> ${t('settings.wicks')}</label>
+              <input type="color" data-field="wickUpColor" title="${t('settings.wickUp')}" />
+              <input type="color" data-field="wickDownColor" title="${t('settings.wickDown')}" />
             </div>
 
-            <h3>Background</h3>
+            <h3>${t('settings.background')}</h3>
             <div class="settings-row">
-              <label>Color <input type="color" data-field="background" /></label>
+              <label>${t('settings.color')} <input type="color" data-field="background" /></label>
             </div>
 
-            <h3>Grid</h3>
+            <h3>${t('settings.grid')}</h3>
             <div class="settings-row">
-              <label><input type="checkbox" data-field="gridVert" /> Vertical lines</label>
-              <label><input type="checkbox" data-field="gridHorz" /> Horizontal lines</label>
-              <label>Color <input type="color" data-field="gridColor" /></label>
+              <label><input type="checkbox" data-field="gridVert" /> ${t('settings.gridVert')}</label>
+              <label><input type="checkbox" data-field="gridHorz" /> ${t('settings.gridHorz')}</label>
+              <label>${t('settings.color')} <input type="color" data-field="gridColor" /></label>
             </div>
 
-            <h3>Price scale</h3>
+            <h3>${t('settings.priceScale')}</h3>
             <div class="settings-row">
-              <label><input type="checkbox" data-field="countdown" /> Countdown to bar close</label>
-              <label><input type="checkbox" data-field="indicatorLabels" /> Indicator values</label>
+              <label><input type="checkbox" data-field="countdown" /> ${t('settings.countdown')}</label>
+              <label><input type="checkbox" data-field="indicatorLabels" /> ${t('settings.indicatorValues')}</label>
             </div>
 
-            <h3>Volume</h3>
+            <h3>${t('settings.volume')}</h3>
             <div class="settings-row">
-              <label><input type="checkbox" data-field="showVolume" /> Show volume</label>
+              <label><input type="checkbox" data-field="showVolume" /> ${t('settings.showVolume')}</label>
             </div>
           </section>
 
-          <section class="settings-page" data-title="Backup">
-            <h3>Backup</h3>
+          <section class="settings-page" data-title="${t('settings.backup')}">
+            <h3>${t('settings.backup')}</h3>
             <div class="settings-row">
-              <button type="button" id="backupExport">Export backup…</button>
-              <button type="button" id="backupImport">Restore from file…</button>
+              <button type="button" id="backupExport">${t('settings.exportBackup')}</button>
+              <button type="button" id="backupImport">${t('settings.restoreBackup')}</button>
             </div>
-            <p class="hint">Drawings, alerts, watchlist and settings are kept only in this browser. Export a backup now and then, or to move to another computer.</p>
+            <p class="hint">${t('settings.backupHint')}</p>
           </section>
         </div>
       </div>
 
       <div class="dialog-actions spread">
-        <button type="button" id="settingsReset">Reset to defaults</button>
-        <button value="close" class="primary">Done</button>
+        <button type="button" id="settingsReset">${t('settings.reset')}</button>
+        <button value="close" class="primary">${t('settings.done')}</button>
       </div>
     </form>`;
   document.body.append(dialog);
@@ -98,7 +106,7 @@ export function createSettingsDialog(
     if (!section) continue;
     const page = document.createElement('section');
     page.className = 'settings-page';
-    page.dataset.title = section.querySelector('h3')?.textContent ?? 'More';
+    page.dataset.title = section.querySelector('h3')?.textContent ?? t('settings.more');
     page.append(...section.childNodes);
     pagesEl.append(page);
   }
@@ -171,6 +179,16 @@ export function createSettingsDialog(
     onChange(defaultAppearance(get().theme));
     sync();
   });
+  // The language: saved at once, applied after a restart (the UI is built once).
+  const languageSelect = dialog.querySelector<HTMLSelectElement>('[data-language]')!;
+  const restart = dialog.querySelector<HTMLButtonElement>('[data-restart]')!;
+  languageSelect.addEventListener('change', () => {
+    saveLanguage(languageSelect.value as Language);
+    const changed = languageSelect.value !== language();
+    restart.classList.toggle('hidden', !changed);
+    dialog.querySelector('[data-language-hint]')!.classList.toggle('hidden', !changed);
+  });
+  restart.addEventListener('click', () => location.reload());
   dialog.querySelector('#backupExport')!.addEventListener('click', () => backup.onExport());
   dialog.querySelector('#backupImport')!.addEventListener('click', () => backup.onImport());
   dialog.addEventListener('click', (e) => {

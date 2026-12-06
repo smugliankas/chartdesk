@@ -6,6 +6,7 @@ import { IS_MAC, modifierHeld } from '../platform';
 import { menuJustClosedBy, showContextMenu } from './contextMenu';
 import { canvasToBlob, copyImage, renderSnapshot, snapshotFileName } from './snapshot';
 import { ICONS } from './tools';
+import { t } from '../i18n';
 
 export const SNAPSHOT_DOWNLOAD_KEYS = IS_MAC ? '⌥⌘S' : 'Ctrl+Alt+S';
 export const SNAPSHOT_COPY_KEYS = IS_MAC ? '⇧⌘S' : 'Ctrl+Shift+S';
@@ -44,7 +45,7 @@ export function setupSnapshot({ button, cc, drawings, describe, report, fail }: 
     if (cc.barCount === 0) return;
     try {
       const { symbol, timeframe } = describe();
-      if (await saveFile(await canvasToBlob(make()), snapshotFileName(symbol, timeframe))) report('Chart image saved.');
+      if (await saveFile(await canvasToBlob(make()), snapshotFileName(symbol, timeframe))) report(t('app.imageSaved'));
     } catch (err) {
       fail(err);
     }
@@ -54,7 +55,7 @@ export function setupSnapshot({ button, cc, drawings, describe, report, fail }: 
     if (cc.barCount === 0) return;
     try {
       await copyImage(canvasToBlob(make()));
-      report('Chart image copied. Paste it anywhere.');
+      report(t('app.imageCopied'));
     } catch (err) {
       fail(err);
     }
@@ -65,8 +66,8 @@ export function setupSnapshot({ button, cc, drawings, describe, report, fail }: 
     if (menuJustClosedBy(button)) return; // a second click closes the menu
     const r = button.getBoundingClientRect();
     showContextMenu(r.left, r.bottom + 4, [
-      { label: 'Download image', shortcut: SNAPSHOT_DOWNLOAD_KEYS, disabled: cc.barCount === 0, action: () => void download() },
-      { label: 'Copy image', shortcut: SNAPSHOT_COPY_KEYS, disabled: cc.barCount === 0, action: () => void copy() },
+      { label: t('app.downloadImage'), shortcut: SNAPSHOT_DOWNLOAD_KEYS, disabled: cc.barCount === 0, action: () => void download() },
+      { label: t('app.copyImage'), shortcut: SNAPSHOT_COPY_KEYS, disabled: cc.barCount === 0, action: () => void copy() },
     ], undefined, { opener: button });
   });
 

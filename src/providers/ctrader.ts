@@ -1,6 +1,7 @@
 import type { Candle, Timeframe } from '../types';
 import type { BrokerAccount, DataProvider, Quote, SymbolInfo } from './types';
 import { onWake } from './wake';
+import { t } from '../i18n';
 
 // cTrader Open API (Spotware), JSON over WebSocket: prices from the person's own broker.
 // Desktop app only: signing in needs the app's secret and a local redirect (see src-tauri/src/ctrader.rs).
@@ -186,12 +187,12 @@ export class CTraderError extends Error {
   }
 }
 
-const NOT_CONNECTED = 'Connect your cTrader account first: the Connect button next to the symbol.';
+const NOT_CONNECTED = t('providers.notConnected');
 
 export class CTraderProvider implements DataProvider {
   readonly id = 'ctrader';
-  readonly name = 'cTrader (your broker)';
-  readonly description = "Prices from your own broker through cTrader. Sign in with your cTrader ID; a free demo account works. Desktop app only.";
+  readonly name = t('providers.ctraderName');
+  readonly description = t('providers.ctraderDescription');
   readonly freeSymbolInput = true;
   readonly defaultSymbol = 'EURUSD';
   readonly account: BrokerAccount;
@@ -225,7 +226,7 @@ export class CTraderProvider implements DataProvider {
       label: () => {
         const s = this.stored();
         if (!s?.accountId) return null;
-        return `${s.broker ?? 'cTrader'} ${s.login ?? s.accountId}${s.isLive ? '' : ' (demo)'}`;
+        return `${s.broker ?? 'cTrader'} ${s.login ?? s.accountId}${s.isLive ? '' : ` ${t('providers.demo')}`}`;
       },
       async connect() {
         const t = await self.deps.login();
@@ -497,7 +498,7 @@ export class CTraderProvider implements DataProvider {
   private async find(symbol: string): Promise<LightSymbol> {
     const want = normalizeSymbol(symbol);
     const s = (await this.symbols()).find((x) => normalizeSymbol(x.symbolName ?? '') === want);
-    if (!s) throw new Error(`cTrader: your broker has no symbol ${symbol}.`);
+    if (!s) throw new Error(t('providers.noSymbol', { symbol }));
     return s;
   }
 
@@ -599,7 +600,7 @@ export class CTraderProvider implements DataProvider {
     }
     for (const p of this.pending.values()) {
       clearTimeout(p.timer);
-      p.reject(new CTraderError('DISCONNECTED', 'cTrader connection closed.'));
+      p.reject(new CTraderError('DISCONNECTED', t('providers.closed')));
     }
     this.pending.clear();
   }
@@ -617,14 +618,14 @@ export class CTraderProvider implements DataProvider {
     const stored = this.stored();
     if (!stored) throw new CTraderError('NOT_CONNECTED', NOT_CONNECTED);
     const app = await this.deps.app();
-    if (!app) throw new CTraderError('NOT_SET_UP', "cTrader isn't set up in this build of ChartDesk.");
+    if (!app) throw new CTraderError('NOT_SET_UP', t('providers.notSetUp'));
     const hosts = this.deps.hosts ?? HOSTS;
     const url = stored.isLive ? hosts.live : hosts.demo;
 
     await new Promise<void>((resolve, reject) => {
       const ws = this.deps.createSocket(url);
       this.socket = ws;
-      const unreachable = () => new CTraderError('NETWORK', `Can't reach cTrader (${new URL(url).host}). This network may be blocking it.`);
+      const unreachable = () => new CTraderError('NETWORK', t('providers.unreachable', { source: 'cTrader', host: new URL(url).host }));
       let opened = false;
       ws.onopen = () => {
         opened = true;
@@ -649,7 +650,7 @@ export class CTraderProvider implements DataProvider {
     if (!token.accountId) {
       const res = await this.send(PT.ACCOUNTS_BY_TOKEN_REQ, { accessToken: token.accessToken });
       const accounts = (res.ctidTraderAccount as { ctidTraderAccountId: number; isLive?: boolean; traderLogin?: number; brokerTitleShort?: string }[] | undefined) ?? [];
-      if (accounts.length === 0) throw new CTraderError('NO_ACCOUNTS', 'This cTrader ID has no trading accounts. Open a demo account with a cTrader broker first.');
+      if (accounts.length === 0) throw new CTraderError('NO_ACCOUNTS', t('providers.noAccounts'));
       // A demo account first: it never risks anything, and its server is the one we're on.
       const a = accounts.find((x) => !x.isLive) ?? accounts[0];
       token = { ...token, accountId: a.ctidTraderAccountId, isLive: !!a.isLive, broker: a.brokerTitleShort, login: a.traderLogin };
@@ -754,7 +755,7 @@ export class CTraderProvider implements DataProvider {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(clientMsgId);
-        reject(new CTraderError('TIMEOUT', 'cTrader did not answer in time.'));
+        reject(new CTraderError('TIMEOUT', t('providers.timeout')));
       }, REQUEST_TIMEOUT_MS);
       this.pending.set(clientMsgId, { resolve, reject, timer });
       this.raw({ clientMsgId, payloadType, payload });

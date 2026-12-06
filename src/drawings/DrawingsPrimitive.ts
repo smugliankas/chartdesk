@@ -37,6 +37,7 @@ import {
   type Position,
   type VolumeProfileDrawing,
 } from './model';
+import { t } from '../i18n';
 
 type RenderTarget = Parameters<IPrimitivePaneRenderer['draw']>[0];
 
@@ -824,8 +825,8 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
           hasVolume = true;
         }
       }
-      text = `${bars} bars, ${bars < 0 ? '−' : ''}${formatDuration(p2.time - p1.time)}`;
-      if (hasVolume) text += `\nVol ${formatVolume(volume)}`;
+      text = t('drawings.bars', { n: bars, duration: `${bars < 0 ? '−' : ''}${formatDuration(p2.time - p1.time)}` });
+      if (hasVolume) text += `\n${t('drawings.volume', { volume: formatVolume(volume) })}`;
       where = 'below';
       labelY = bottom;
     }
@@ -865,10 +866,10 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
     const rr = risk > 0 ? (reward / risk).toFixed(2) : '∞';
 
     const cx = left + w / 2;
-    label(ctx, `Target ${this.cc.formatPrice(d.tp)} (${pct(reward)}%)`, cx, yT, yT < yE ? 'above' : 'below', profit);
-    label(ctx, `Stop ${this.cc.formatPrice(d.sl)} (${pct(risk)}%)`, cx, yS, yS < yE ? 'above' : 'below', loss);
+    label(ctx, t('drawings.target', { price: this.cc.formatPrice(d.tp), pct: pct(reward) }), cx, yT, yT < yE ? 'above' : 'below', profit);
+    label(ctx, t('drawings.stop', { price: this.cc.formatPrice(d.sl), pct: pct(risk) }), cx, yS, yS < yE ? 'above' : 'below', loss);
     // Just under the entry line, so the line itself stays visible.
-    label(ctx, `${d.type === 'long' ? 'Long' : 'Short'} · R:R ${rr}`, cx, yE + 2, 'below', '#3a4154');
+    label(ctx, `${t(d.type === 'long' ? 'drawings.long' : 'drawings.short')} · R:R ${rr}`, cx, yE + 2, 'below', '#3a4154');
   }
 
   private drawMeasure(ctx: CanvasRenderingContext2D, p1: Point, p2: Point): void {
@@ -895,7 +896,7 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
     const sign = diff >= 0 ? '+' : '−';
     const text =
       `${sign}${this.cc.formatPrice(Math.abs(diff))} (${sign}${Math.abs(pct).toFixed(2)}%)\n` +
-      `${Math.abs(bars)} bars, ${formatDuration(p2.time - p1.time)}`;
+      t('drawings.bars', { n: Math.abs(bars), duration: formatDuration(p2.time - p1.time) });
     ctx.font = LABEL_FONT;
     label(ctx, text, (a.x + b.x) / 2, Math.max(a.y, b.y) + 8, 'below', color);
     ctx.restore();

@@ -2,6 +2,7 @@ import { formatClockTime } from '../format';
 import { alertDescription, type AlertManager, type PriceAlert } from '../alerts/AlertManager';
 import { notificationPermission, requestNotificationPermission } from '../alerts/notify';
 import { ICONS } from './tools';
+import { t } from '../i18n';
 
 export interface AlertsPanelContext {
   /** Whether the current data source has live prices (alerts need them). */
@@ -24,7 +25,7 @@ interface Options {
 /** The bell button's dropdown: add an alert, see all alerts, re-arm or delete them. */
 export function createAlertsPanel({ button, manager, context, onAdd, onSelect }: Options): { sync: () => void } {
   button.innerHTML = `${ICONS.bell}<span class="badge hidden"></span>`;
-  button.title = 'Alerts';
+  button.title = t('alerts.alerts');
   const badge = button.querySelector<HTMLSpanElement>('.badge')!;
 
   const panel = document.createElement('div');
@@ -57,7 +58,7 @@ export function createAlertsPanel({ button, manager, context, onAdd, onSelect }:
     const ctx = context();
     const keep = priceInput?.value;
     panel.replaceChildren();
-    panel.append(el('h3', undefined, 'Alerts'));
+    panel.append(el('h3', undefined, t('alerts.alerts')));
 
     // Add row
     if (ctx.canAlert) {
@@ -65,9 +66,9 @@ export function createAlertsPanel({ button, manager, context, onAdd, onSelect }:
       priceInput = el('input');
       priceInput.type = 'number';
       priceInput.step = 'any';
-      priceInput.placeholder = 'Price';
+      priceInput.placeholder = t('alerts.price');
       priceInput.value = prefill && ctx.price !== undefined ? ctx.format(ctx.price) : (keep ?? '');
-      const add = el('button', 'primary', 'Add alert');
+      const add = el('button', 'primary', t('alerts.addAlert'));
       add.type = 'submit';
       row.append(priceInput, add);
       row.addEventListener('submit', (e) => {
@@ -80,29 +81,29 @@ export function createAlertsPanel({ button, manager, context, onAdd, onSelect }:
       panel.append(row);
     } else {
       priceInput = null;
-      panel.append(el('p', 'muted', 'Alerts need live data, e.g. Binance.'));
+      panel.append(el('p', 'muted', t('alerts.needLive')));
     }
 
     // Notification permission
     const perm = notificationPermission();
     if (perm === 'default') {
-      const b = el('button', 'link', 'Turn on desktop notifications');
+      const b = el('button', 'link', t('alerts.turnOnNotifications'));
       b.type = 'button';
       b.addEventListener('click', () => void requestNotificationPermission().then(() => render()));
       panel.append(b);
     } else if (perm === 'denied') {
-      panel.append(el('p', 'muted small', 'Desktop notifications are blocked in this browser. You will still get a sound and an on-screen alert.'));
+      panel.append(el('p', 'muted small', t('alerts.notificationsBlocked')));
     }
 
     // List
     const list = el('div', 'alert-list');
     const sorted = [...manager.all].sort((a, b) => Number(!!a.triggeredAt) - Number(!!b.triggeredAt) || b.createdAt - a.createdAt);
-    if (sorted.length === 0) list.append(el('p', 'muted', 'No alerts yet.'));
+    if (sorted.length === 0) list.append(el('p', 'muted', t('alerts.noAlerts')));
     for (const a of sorted) {
       const row = el('div', 'alert-row' + (a.triggeredAt ? ' triggered' : ''));
       const info = el('button', 'alert-info');
       info.type = 'button';
-      info.title = `Show ${a.symbol}`;
+      info.title = t('alerts.showSymbol', { symbol: a.symbol });
       info.append(el('strong', undefined, a.symbol), el('span', undefined, alertDescription(a)));
       info.addEventListener('click', () => {
         panel.classList.add('hidden');
@@ -111,19 +112,19 @@ export function createAlertsPanel({ button, manager, context, onAdd, onSelect }:
       const status = el(
         'span',
         'alert-status',
-        a.triggeredAt ? `Fired ${formatClockTime(a.triggeredAt / 1000)}` : 'Active',
+        a.triggeredAt ? t('alerts.fired', { time: formatClockTime(a.triggeredAt / 1000) }) : t('alerts.active'),
       );
       const actions = el('span', 'alert-actions');
       if (a.triggeredAt) {
         const rearm = el('button', 'icon', '↻');
         rearm.type = 'button';
-        rearm.title = 'Turn on again';
+        rearm.title = t('alerts.turnOnAgain');
         rearm.addEventListener('click', () => manager.rearm(a.id));
         actions.append(rearm);
       }
       const del = el('button', 'icon', '×');
       del.type = 'button';
-      del.title = 'Delete';
+      del.title = t('alerts.delete');
       del.addEventListener('click', () => manager.remove(a.id));
       actions.append(del);
       row.append(info, status, actions);
@@ -132,7 +133,7 @@ export function createAlertsPanel({ button, manager, context, onAdd, onSelect }:
     panel.append(list);
 
     if (manager.all.some((a) => a.triggeredAt)) {
-      const clear = el('button', 'link', 'Clear fired alerts');
+      const clear = el('button', 'link', t('alerts.clearFired'));
       clear.type = 'button';
       clear.addEventListener('click', () => manager.clearTriggered());
       panel.append(clear);

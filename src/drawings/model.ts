@@ -1,5 +1,6 @@
 import { APP_FONT } from '../chart/appearance';
 import type { Timeframe } from '../types';
+import { t } from '../i18n';
 /** A point on the chart in real time (UNIX seconds) and price. */
 export interface Point {
   time: number;
@@ -368,9 +369,12 @@ export function formatDuration(seconds: number): string {
   const d = Math.floor(s / 86400);
   const h = Math.floor((s % 86400) / 3600);
   const m = Math.floor((s % 3600) / 60);
-  if (d > 0) return h ? `${d}d ${h}h` : `${d}d`;
-  if (h > 0) return m ? `${h}h ${m}m` : `${h}h`;
-  return `${m}m`;
+  const days = t('drawings.days', { n: d });
+  const hours = t('drawings.hours', { n: h });
+  const minutes = t('drawings.minutes', { n: m });
+  if (d > 0) return h ? `${days} ${hours}` : days;
+  if (h > 0) return m ? `${hours} ${minutes}` : hours;
+  return minutes;
 }
 
 /** Compact volume: 950, 12.3K, 4.56M, 1.2B. */

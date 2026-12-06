@@ -2,6 +2,7 @@ import type { IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesPrimitive, Seri
 import { APP_FONT, labelTextColor, withAlpha } from '../chart/appearance';
 import type { ChartController } from '../chart/ChartController';
 import { profit, rMultiple, type Trade } from './engine';
+import { formatAmount } from '../format';
 
 type RenderTarget = Parameters<IPrimitivePaneRenderer['draw']>[0];
 
@@ -10,7 +11,7 @@ function resultText(t: Trade): string {
   const r = Math.round(rMultiple(t) * 100) / 100;
   const p = Math.round(profit(t) * 100) / 100;
   const sign = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '');
-  const money = Math.abs(p).toLocaleString(undefined, { maximumFractionDigits: 2 });
+  const money = formatAmount(Math.abs(p));
   return `${sign(r)}${Math.abs(r)}R · ${sign(p)}$${money}`;
 }
 

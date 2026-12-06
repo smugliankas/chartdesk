@@ -88,6 +88,8 @@ gaps, liquidity), and it follows TradingView's habits, so it feels familiar from
 - Chart images: download as PNG or copy to paste anywhere.
 - Dark and light themes; candle, background, grid and text colors; text size; a countdown to the
   bar's close.
+- In English or Turkish (Settings → Appearance → Language); the first start follows your
+  computer's language.
 
 ### Screenshots
 
@@ -209,7 +211,7 @@ Recently released:
   replay trade's stop and target on the chart
 - **v0.6**: trading in bar replay · alerts with the desktop window closed
 
-Next: a Turkish interface, and signed installers. What changed in each version:
+Next: more interface languages after Turkish, and signed installers. What changed in each version:
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Privacy

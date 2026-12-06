@@ -1,5 +1,6 @@
 import type { SymbolInfo } from '../providers';
 import { attachSymbolSearch } from './symbolSearch';
+import { t } from '../i18n';
 
 interface Options {
   search: (query: string, partial: (items: SymbolInfo[]) => void) => Promise<SymbolInfo[]> | null;
@@ -18,9 +19,9 @@ export function setupQuickSearch({ search, onPick, canOpen, watchlist }: Options
   const overlay = document.createElement('div');
   overlay.className = 'quick-search hidden';
   overlay.innerHTML = `
-    <div class="quick-search-box" role="dialog" aria-label="Symbol search">
-      <div class="quick-search-title">Symbol search</div>
-      <div class="symbol-box"><input type="text" spellcheck="false" autocomplete="off" placeholder="Symbol" /></div>
+    <div class="quick-search-box" role="dialog" aria-label="${t('watchlist.symbolSearch')}">
+      <div class="quick-search-title">${t('watchlist.symbolSearch')}</div>
+      <div class="symbol-box"><input type="text" spellcheck="false" autocomplete="off" placeholder="${t('watchlist.symbol')}" /></div>
     </div>`;
   document.body.append(overlay);
   const input = overlay.querySelector<HTMLInputElement>('input')!;

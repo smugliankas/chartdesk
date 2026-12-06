@@ -2,6 +2,7 @@ import type { ChartController } from '../chart/ChartController';
 import { ICONS } from '../ui/tools';
 import type { AlertManager, PriceAlert } from './AlertManager';
 import type { AlertsPrimitive } from './AlertsPrimitive';
+import { t } from '../i18n';
 
 interface Options {
   /** Element that holds the chart and overlays (#chartWrap). */
@@ -31,7 +32,7 @@ export function attachAlertInteraction({ host, chartEl, cc, manager, primitive, 
   const priceEl = tag.querySelector<HTMLSpanElement>('.alert-tag-price')!;
   const remove = document.createElement('button');
   remove.className = 'alert-tag-remove';
-  remove.title = 'Delete alert';
+  remove.title = t('alerts.deleteAlert');
   remove.textContent = '×';
   tag.append(remove);
   host.append(tag);

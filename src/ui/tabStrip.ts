@@ -3,6 +3,7 @@ import { TF_LABELS } from '../types';
 import { showContextMenu } from './contextMenu';
 import { symbolIcon } from '../symbols/icon';
 import { ICONS } from './tools';
+import { t } from '../i18n';
 
 interface Options {
   /** What a tab's tooltip calls its source ("Binance"). */
@@ -29,14 +30,14 @@ export function createTabStrip(host: HTMLElement, o: Options): (state: TabsState
   const strip = document.createElement('nav');
   strip.id = 'tabStrip';
   strip.setAttribute('role', 'tablist');
-  strip.setAttribute('aria-label', 'Charts');
+  strip.setAttribute('aria-label', t('watchlist.charts'));
   const list = document.createElement('div');
   list.className = 'tab-list';
   const add = document.createElement('button');
   add.type = 'button';
   add.className = 'tab-add';
   add.innerHTML = ICONS.add;
-  add.setAttribute('aria-label', 'New tab');
+  add.setAttribute('aria-label', t('watchlist.newTab'));
   add.addEventListener('click', () => o.onAdd());
   strip.append(list, add);
   // More tabs than fit scroll sideways; a mouse wheel's up and down scrolls them too.
@@ -63,11 +64,11 @@ export function createTabStrip(host: HTMLElement, o: Options): (state: TabsState
     el.setAttribute('aria-selected', String(tab.id === state.active));
     el.tabIndex = tab.id === state.active ? 0 : -1;
     const tf = TF_LABELS[tab.timeframe];
-    el.setAttribute('aria-label', `${tab.symbol || 'No symbol'} · ${tf} · ${o.sourceName(tab.provider)}`);
+    el.setAttribute('aria-label', `${tab.symbol || t('watchlist.noSymbol')} · ${tf} · ${o.sourceName(tab.provider)}`);
 
     const name = document.createElement('span');
     name.className = 'tab-symbol';
-    name.textContent = tab.symbol || 'New chart';
+    name.textContent = tab.symbol || t('watchlist.newChart');
     const time = document.createElement('span');
     time.className = 'tab-tf';
     time.textContent = tf;
@@ -78,7 +79,7 @@ export function createTabStrip(host: HTMLElement, o: Options): (state: TabsState
       close.type = 'button';
       close.className = 'tab-close';
       close.innerHTML = ICONS.close;
-      close.setAttribute('aria-label', 'Close tab');
+      close.setAttribute('aria-label', t('watchlist.closeTab'));
       close.addEventListener('pointerdown', (e) => e.stopPropagation());
       close.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -112,9 +113,9 @@ export function createTabStrip(host: HTMLElement, o: Options): (state: TabsState
       e.preventDefault();
       const many = (current?.tabs.length ?? 1) > 1;
       showContextMenu(e.clientX, e.clientY, [
-        { label: 'Duplicate tab', action: () => o.onDuplicate(tab.id) },
-        { label: 'Close tab', disabled: !many, action: () => o.onClose(tab.id) },
-        { label: 'Close other tabs', disabled: !many, action: () => o.onCloseOthers(tab.id) },
+        { label: t('watchlist.duplicateTab'), action: () => o.onDuplicate(tab.id) },
+        { label: t('watchlist.closeTab'), disabled: !many, action: () => o.onClose(tab.id) },
+        { label: t('watchlist.closeOthers'), disabled: !many, action: () => o.onCloseOthers(tab.id) },
       ]);
     });
     el.addEventListener('pointerdown', (e) => startDrag(e, el, tab.id));

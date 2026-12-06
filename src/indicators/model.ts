@@ -1,6 +1,7 @@
 import type { Source } from './math';
 import { DEFAULT_LEVELS, type LevelDef, type LevelLineStyle } from './levels';
 import { DEFAULT_SESSION_ZONE, DEFAULT_SESSIONS, type SessionDef } from './sessions';
+import { t } from '../i18n';
 
 export type IndicatorKind = 'ma' | 'bb' | 'vwap' | 'vp' | 'svp' | 'supertrend' | 'rsi' | 'stoch' | 'macd' | 'atr' | 'sessions' | 'killzones' | 'levels';
 
@@ -84,6 +85,19 @@ export type NumberField = 'slow' | 'signal' | 'kSmooth' | 'dSmooth' | 'valueArea
 export const INDICATOR_GROUPS = ['Trend', 'Oscillators', 'Volatility', 'Volume', 'Sessions & levels'] as const;
 export type IndicatorGroup = (typeof INDICATOR_GROUPS)[number];
 
+/** A group's name in the UI's language ("All" too). */
+export function groupName(g: IndicatorGroup | 'All'): string {
+  const keys = {
+    All: 'indicators.groupAll',
+    Trend: 'indicators.groupTrend',
+    Oscillators: 'indicators.groupOscillators',
+    Volatility: 'indicators.groupVolatility',
+    Volume: 'indicators.groupVolume',
+    'Sessions & levels': 'indicators.groupSessions',
+  } as const;
+  return t(keys[g]);
+}
+
 export interface IndicatorInfo {
   name: string;
   group: IndicatorGroup;
@@ -106,94 +120,94 @@ export interface IndicatorInfo {
 
 export const INDICATORS: Record<IndicatorKind, IndicatorInfo> = {
   ma: {
-    name: 'Moving Averages',
+    name: t('indicators.nameMa'),
     group: 'Trend',
     short: 'MA',
-    description: 'MA and EMA lines in one indicator: EMA 20, MA 20 and MA 50 to start; turn others on in its settings.',
+    description: t('indicators.descMa'),
     pane: 'main',
     lengths: [0],
     fields: ['source'],
   },
   bb: {
-    name: 'Bollinger Bands',
+    name: t('indicators.nameBb'),
     group: 'Volatility',
     short: 'BB',
-    description: 'A moving average with bands two standard deviations above and below it.',
+    description: t('indicators.descBb'),
     pane: 'main',
     lengths: [20],
     fields: ['length', 'source', 'mult'],
   },
   vwap: {
-    name: 'VWAP',
+    name: t('indicators.nameVwap'),
     group: 'Volume',
     short: 'VWAP',
-    description: 'The average price weighted by volume, starting over each day.',
+    description: t('indicators.descVwap'),
     pane: 'main',
     lengths: [1],
     fields: ['source'],
   },
   vp: {
-    name: 'Volume Profile (Visible Range)',
+    name: t('indicators.nameVp'),
     group: 'Volume',
     short: 'VRVP',
-    description: 'Volume at each price over the bars on screen, as bars from the right edge: the point of control (POC) and the value area (VAH, VAL) marked.',
+    description: t('indicators.descVp'),
     pane: 'main',
     lengths: [24],
     fields: ['length', 'valueArea', 'widthPct'],
-    labels: { length: 'Rows', valueArea: 'Value area %', widthPct: 'Width %' },
+    labels: { length: t('indicators.rows'), valueArea: t('indicators.valueArea'), widthPct: t('indicators.widthPct') },
   },
   svp: {
-    name: 'Session Volume Profile',
+    name: t('indicators.nameSvp'),
     group: 'Volume',
     short: 'SVP',
-    description: 'A volume profile for each Asia, London and New York session, over its own bars: its point of control (POC) and value area (VAH, VAL) marked.',
+    description: t('indicators.descSvp'),
     pane: 'main',
     lengths: [24],
     fields: ['length', 'valueArea', 'widthPct'],
-    labels: { length: 'Rows', valueArea: 'Value area %', widthPct: 'Width %' },
+    labels: { length: t('indicators.rows'), valueArea: t('indicators.valueArea'), widthPct: t('indicators.widthPct') },
   },
   supertrend: {
-    name: 'Supertrend',
+    name: t('indicators.nameSupertrend'),
     group: 'Trend',
     short: 'Supertrend',
-    description: 'A line a few ATRs from price that follows the trend: under it, green, while it rises; over it, red, while it falls.',
+    description: t('indicators.descSupertrend'),
     pane: 'main',
     lengths: [10],
     fields: ['length', 'mult'],
-    labels: { length: 'ATR length', mult: 'Factor' },
+    labels: { length: t('indicators.atrLength'), mult: t('indicators.factor') },
   },
   sessions: {
-    name: 'Sessions',
+    name: t('indicators.nameSessions'),
     group: 'Sessions & levels',
-    short: 'Sessions',
-    description: 'Asia, London and New York as boxes over their hours, in the time zone you choose.',
+    short: t('indicators.shortSessions'),
+    description: t('indicators.descSessions'),
     pane: 'main',
     lengths: [0],
     fields: [],
   },
   killzones: {
-    name: 'ICT Killzones',
+    name: t('indicators.nameKillzones'),
     group: 'Sessions & levels',
     short: 'Killzones',
-    description: "The hours ICT watches: Asia, London and New York AM, with London Close and NY PM to turn on.",
+    description: t('indicators.descKillzones'),
     pane: 'main',
     lengths: [0],
     fields: [],
   },
   levels: {
-    name: 'Previous Day/Week/Month High & Low',
+    name: t('indicators.nameLevels'),
     group: 'Sessions & levels',
     short: 'PDH/PDL',
-    description: "Yesterday's, last week's and last month's high and low (PDH, PDL, PWH, PWL…), from the source's own daily, weekly and monthly bars.",
+    description: t('indicators.descLevels'),
     pane: 'main',
     lengths: [0],
     fields: [],
   },
   rsi: {
-    name: 'Relative Strength Index',
+    name: t('indicators.nameRsi'),
     group: 'Oscillators',
     short: 'RSI',
-    description: 'Momentum from 0 to 100, in its own pane; 70 and 30 mark the usual extremes.',
+    description: t('indicators.descRsi'),
     pane: 'own',
     lengths: [14],
     fields: ['length', 'source'],
@@ -201,33 +215,33 @@ export const INDICATORS: Record<IndicatorKind, IndicatorInfo> = {
     guides: [70, 50, 30],
   },
   stoch: {
-    name: 'Stochastic',
+    name: t('indicators.nameStoch'),
     group: 'Oscillators',
     short: 'Stoch',
-    description: 'Where the close sits in the recent range, 0 to 100 (%K), with its average (%D); 80 and 20 mark the extremes.',
+    description: t('indicators.descStoch'),
     pane: 'own',
     lengths: [14],
     fields: ['length', 'kSmooth', 'dSmooth'],
-    labels: { length: '%K length', kSmooth: '%K smoothing', dSmooth: '%D smoothing' },
+    labels: { length: t('indicators.kLength'), kSmooth: t('indicators.kSmoothing'), dSmooth: t('indicators.dSmoothing') },
     percent: true,
     guides: [80, 50, 20],
   },
   macd: {
-    name: 'MACD',
+    name: t('indicators.nameMacd'),
     group: 'Oscillators',
     short: 'MACD',
-    description: 'The fast EMA less the slow one, its signal line and the histogram between them, in its own pane.',
+    description: t('indicators.descMacd'),
     pane: 'own',
     lengths: [12],
     fields: ['length', 'slow', 'source', 'signal'],
-    labels: { length: 'Fast length', slow: 'Slow length', signal: 'Signal length' },
+    labels: { length: t('indicators.fastLength'), slow: t('indicators.slowLength'), signal: t('indicators.signalLength') },
     guides: [0],
   },
   atr: {
-    name: 'Average True Range',
+    name: t('indicators.nameAtr'),
     group: 'Volatility',
     short: 'ATR',
-    description: "How far price moves in a bar, on average (Wilder's average of the true range), in its own pane.",
+    description: t('indicators.descAtr'),
     pane: 'own',
     lengths: [14],
     fields: ['length'],
@@ -257,7 +271,7 @@ export function defaultSource(kind: IndicatorKind): IndicatorConfig['source'] {
 function levelsTitle(c: IndicatorConfig): string {
   const names = { day: 'PDH/PDL', week: 'PWH/PWL', month: 'PMH/PML' };
   const on = (c.levels ?? []).filter((l) => l.on).map((l) => names[l.period]);
-  return on.length ? on.join(' ') : 'Previous High & Low';
+  return on.length ? on.join(' ') : t('indicators.previousHighLow');
 }
 
 /**

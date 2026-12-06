@@ -12,6 +12,7 @@
 
 import type { Candle, Timeframe } from '../types';
 import { TF_SECONDS } from '../types';
+import { t } from '../i18n';
 
 export type LevelPeriod = 'day' | 'week' | 'month';
 
@@ -21,9 +22,9 @@ export const LEVEL_PERIODS: readonly LevelPeriod[] = ['day', 'week', 'month'];
 export const PERIOD_TIMEFRAME: Record<LevelPeriod, Timeframe> = { day: '1d', week: '1w', month: '1M' };
 
 export const PERIOD_NAMES: Record<LevelPeriod, { name: string; high: string; low: string }> = {
-  day: { name: 'Previous day', high: 'PDH', low: 'PDL' },
-  week: { name: 'Previous week', high: 'PWH', low: 'PWL' },
-  month: { name: 'Previous month', high: 'PMH', low: 'PML' },
+  day: { name: t('indicators.previousDay'), high: 'PDH', low: 'PDL' },
+  week: { name: t('indicators.previousWeek'), high: 'PWH', low: 'PWL' },
+  month: { name: t('indicators.previousMonth'), high: 'PMH', low: 'PML' },
 };
 
 /** One period's setting: shown or not, and its color. */

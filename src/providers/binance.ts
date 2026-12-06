@@ -1,6 +1,7 @@
 import type { Candle, Timeframe } from '../types';
 import { liveSocket, reach } from './socket';
 import type { DataProvider, Quote, SymbolInfo } from './types';
+import { t } from '../i18n';
 
 // Binance's public market-data-only endpoints. No API key or account needed.
 const REST_URL = 'https://data-api.binance.vision/api/v3';
@@ -23,8 +24,8 @@ interface MiniTicker {
 
 export class BinanceProvider implements DataProvider {
   readonly id = 'binance';
-  readonly name = 'Binance (crypto)';
-  readonly description = 'Binance spot market: crypto. Public data, no account needed.';
+  readonly name = t('providers.binanceName');
+  readonly description = t('providers.binanceDescription');
   readonly freeSymbolInput = true;
   readonly defaultSymbol = 'BTCUSDT';
 

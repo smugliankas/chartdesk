@@ -1,4 +1,5 @@
 import { desktopUpdater, IS_DESKTOP, type AvailableUpdate } from '../desktop';
+import { t } from '../i18n';
 
 /** How long after a look the desktop app looks again while it stays open. */
 const CHECK_EVERY_MS = 3600_000;
@@ -38,8 +39,8 @@ export function setupUpdates(): HTMLElement | null {
     </div>
     <div class="update-bar hidden"><span></span></div>
     <div class="update-actions">
-      <button type="button" class="update-later">Later</button>
-      <button type="button" class="update-now confirm-primary">Update and restart</button>
+      <button type="button" class="update-later">${t('settings.later')}</button>
+      <button type="button" class="update-now confirm-primary">${t('settings.updateNow')}</button>
     </div>`;
   document.body.append(card);
   const title = card.querySelector<HTMLElement>('.update-title')!;
@@ -50,12 +51,12 @@ export function setupUpdates(): HTMLElement | null {
   const now = card.querySelector<HTMLButtonElement>('.update-now')!;
 
   const showCard = (u: AvailableUpdate) => {
-    title.textContent = `ChartDesk ${u.version} is available`;
-    detail.textContent = `You have ${u.current}. The update takes a few seconds; your drawings and settings stay.`;
+    title.textContent = t('settings.available', { version: u.version });
+    detail.textContent = t('settings.youHave', { current: u.current });
     bar.classList.add('hidden');
     later.disabled = false;
     now.disabled = false;
-    now.textContent = 'Update and restart';
+    now.textContent = t('settings.updateNow');
     card.classList.remove('hidden');
   };
 
@@ -73,19 +74,19 @@ export function setupUpdates(): HTMLElement | null {
     later.disabled = true;
     for (const b of [now, sectionInstall]) {
       b.disabled = true;
-      b.textContent = 'Updating…';
+      b.textContent = t('settings.updating');
     }
     const say = (text: string, error = false) => {
       detail.textContent = text;
       setSectionStatus(text, error);
     };
-    say('Downloading…');
+    say(t('settings.downloading'));
     bar.classList.remove('hidden');
     fill.style.width = '0%';
     try {
       await desktopUpdater.install((percent) => {
         fill.style.width = `${percent}%`;
-        say(percent >= 100 ? 'Installing… ChartDesk will start again.' : `Downloading… ${percent}%`);
+        say(percent >= 100 ? t('settings.installing') : t('settings.downloadingPercent', { percent }));
       });
     } catch (e) {
       // The check that found it may be stale (e.g. after a long sleep): look again, then offer a retry.
@@ -95,7 +96,7 @@ export function setupUpdates(): HTMLElement | null {
       later.disabled = false;
       for (const b of [now, sectionInstall]) {
         b.disabled = false;
-        b.textContent = 'Try again';
+        b.textContent = t('settings.tryAgain');
       }
       found = await desktopUpdater.check().catch(() => found);
     }
@@ -107,7 +108,7 @@ export function setupUpdates(): HTMLElement | null {
   async function check(manual: boolean): Promise<void> {
     if (installing) return;
     lastCheck = Date.now();
-    if (manual) setSectionStatus('Checking…');
+    if (manual) setSectionStatus(t('settings.checking'));
     try {
       found = await desktopUpdater.check();
     } catch (e) {
@@ -117,7 +118,7 @@ export function setupUpdates(): HTMLElement | null {
     }
     showInSection(found);
     if (!found) {
-      if (manual) setSectionStatus('ChartDesk is up to date.');
+      if (manual) setSectionStatus(t('settings.upToDate'));
       return;
     }
     // Asked from Settings: the section has its own button, so no card behind the dialog.
@@ -138,13 +139,13 @@ export function setupUpdates(): HTMLElement | null {
   // --- the settings section ------------------------------------------------------------
   const section = document.createElement('div');
   section.innerHTML = `
-    <h3>Updates</h3>
+    <h3>${t('settings.updates')}</h3>
     <div class="settings-row">
       <span class="update-version">ChartDesk</span>
-      <button type="button" class="update-check">Check for updates</button>
-      <button type="button" class="update-install confirm-primary hidden">Update and restart</button>
+      <button type="button" class="update-check">${t('settings.checkForUpdates')}</button>
+      <button type="button" class="update-install confirm-primary hidden">${t('settings.updateNow')}</button>
     </div>
-    <p class="hint update-status">ChartDesk looks for updates when it starts and every hour, and installs them when you say so.</p>`;
+    <p class="hint update-status">${t('settings.updatesHint')}</p>`;
   const version = section.querySelector<HTMLElement>('.update-version')!;
   const status = section.querySelector<HTMLElement>('.update-status')!;
   const sectionInstall = section.querySelector<HTMLButtonElement>('.update-install')!;
@@ -157,8 +158,8 @@ export function setupUpdates(): HTMLElement | null {
     sectionInstall.classList.toggle('hidden', !u);
     if (!u) return;
     sectionInstall.disabled = false;
-    sectionInstall.textContent = 'Update and restart';
-    setSectionStatus(`Version ${u.version} is available (you have ${u.current}). The update takes a few seconds; your drawings and settings stay.`);
+    sectionInstall.textContent = t('settings.updateNow');
+    setSectionStatus(t('settings.versionAvailable', { version: u.version, current: u.current }));
   }
 
   function setSectionStatus(text: string, error = false): void {

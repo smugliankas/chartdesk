@@ -1,6 +1,7 @@
 import type { Candle, Timeframe } from '../types';
 import { COMMODITY_NAMES, getJson, liveSocket, pctText, stepDecimals } from './socket';
 import type { DataProvider, Quote, SymbolInfo } from './types';
+import { t } from '../i18n';
 
 // Bybit v5 public market data. No API key or account needed.
 const REST_URL = 'https://api.bybit.com/v5/market';
@@ -78,9 +79,8 @@ function marketName(s: Instrument): string {
 
 export class BybitTradFiProvider implements DataProvider {
   readonly id = 'bybit-tradfi';
-  readonly name = 'Bybit TradFi (forex, gold, stocks)';
-  readonly description =
-    'Bybit perpetual futures on traditional markets. Futures prices, trading 24/7 (weekends too), so they can differ a little from your broker.';
+  readonly name = t('providers.bybitName');
+  readonly description = t('providers.bybitDescription');
   readonly freeSymbolInput = true;
   readonly defaultSymbol = 'EURUSDUSDT';
 

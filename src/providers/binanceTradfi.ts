@@ -1,6 +1,7 @@
 import type { Candle, Timeframe } from '../types';
 import { COMMODITY_NAMES, getJson, liveSocket, pctText, stepDecimals } from './socket';
 import type { DataProvider, Quote, SymbolInfo } from './types';
+import { t } from '../i18n';
 
 // Binance USDⓈ-M futures, public market data. No API key or account needed.
 const REST_URL = 'https://fapi.binance.com/fapi/v1';
@@ -34,12 +35,12 @@ interface Market {
 }
 
 const KIND_NAMES: Record<string, string> = {
-  EQUITY: 'US stock / ETF',
-  HK_EQUITY: 'Hong Kong stock',
-  KR_EQUITY: 'Korean stock',
-  CN_EQUITY: 'Chinese stock',
-  FX: 'Forex',
-  PREMARKET: 'Pre-IPO',
+  EQUITY: t('markets.usStock'),
+  HK_EQUITY: t('markets.hkStock'),
+  KR_EQUITY: t('markets.krStock'),
+  CN_EQUITY: t('markets.cnStock'),
+  FX: t('markets.forex'),
+  PREMARKET: t('markets.preIpo'),
 };
 
 /**
@@ -51,9 +52,8 @@ const KIND_NAMES: Record<string, string> = {
  */
 export class BinanceTradFiProvider implements DataProvider {
   readonly id = 'binance-tradfi';
-  readonly name = 'Binance TradFi (gold, oil, stocks)';
-  readonly description =
-    'Binance perpetual futures on traditional markets. Futures prices, trading 24/7 (weekends too), so they can differ a little from your broker.';
+  readonly name = t('providers.tradfiName');
+  readonly description = t('providers.tradfiDescription');
   readonly freeSymbolInput = true;
   readonly defaultSymbol = 'XAUUSDT';
 
@@ -91,7 +91,7 @@ export class BinanceTradFiProvider implements DataProvider {
           if (s.status !== 'TRADING' || !s.underlyingSubType?.includes('TradFi')) continue;
           const tick = s.filters?.find((f) => f.filterType === 'PRICE_FILTER')?.tickSize;
           const name =
-            s.underlyingType === 'COMMODITY' ? (COMMODITY_NAMES[s.baseAsset] ?? 'Commodity') : (KIND_NAMES[s.underlyingType] ?? '');
+            s.underlyingType === 'COMMODITY' ? (COMMODITY_NAMES[s.baseAsset] ?? t('markets.commodity')) : (KIND_NAMES[s.underlyingType] ?? '');
           map.set(s.symbol, { symbol: s.symbol, name, decimals: tick ? stepDecimals(tick) : undefined });
         }
         return map;

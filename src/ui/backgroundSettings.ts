@@ -1,5 +1,6 @@
 import type { AlertManager } from '../alerts/AlertManager';
 import { IS_DESKTOP } from '../desktop';
+import { t } from '../i18n';
 
 const KEY = 'chartdesk:background';
 
@@ -46,14 +47,12 @@ export function setupBackgroundAlerts(alerts: AlertManager): HTMLElement | null 
   const section = document.createElement('section');
   const mac = /Mac/.test(navigator.platform);
   section.innerHTML = `
-    <h3>Alerts</h3>
-    <p class="hint">ChartDesk checks your alerts itself, on the live prices it receives, so they work while it runs.</p>
+    <h3>${t('settings.alerts')}</h3>
+    <p class="hint">${t('settings.bgHint')}</p>
     <div class="settings-row">
-      <label><input type="checkbox" class="bg-enabled" /> Keep watching alerts after the window is closed</label>
+      <label><input type="checkbox" class="bg-enabled" /> ${t('settings.bgEnabled')}</label>
     </div>
-    <p class="hint">With alerts waiting, closing the window leaves ChartDesk running ${
-      mac ? 'in the menu bar' : 'in the notification area, by the clock'
-    }: its icon opens it again, or quits it. Alerts still sound, show and go to Telegram. With no alert waiting, closing the window quits as usual.</p>`;
+    <p class="hint">${t(mac ? 'settings.bgMac' : 'settings.bgOther')}</p>`;
   const box = section.querySelector<HTMLInputElement>('.bg-enabled')!;
   box.checked = enabled();
   box.addEventListener('change', () => {

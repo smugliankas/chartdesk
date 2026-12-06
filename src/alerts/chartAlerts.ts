@@ -7,6 +7,8 @@ import { alertTarget, type AlertManager, type PriceAlert } from './AlertManager'
 import { describeCondition, formatValue, operandName, type IndicatorAlertSpec } from './indicatorAlerts';
 import { flashTitle, playAlertSound, requestNotificationPermission, showBrowserNotification, showToast } from './notify';
 import { notifyTelegram } from './telegram';
+import { formatNow } from '../format';
+import { t } from '../i18n';
 
 /** Drawings an alert can sit on. */
 export const ALERTABLE: readonly Drawing['type'][] = ['hline', 'hray', 'cross', 'trend', 'ray', 'extended', 'arrow'];
@@ -84,7 +86,7 @@ export function setupChartAlerts({ alerts, cc, drawings, status, chart }: ChartA
 
   const canAlert = (): boolean => {
     if (chart().live) return true;
-    status.set('Alerts need live data, e.g. Binance.', true);
+    status.set(t('alerts.needLive'), true);
     return false;
   };
 
@@ -93,7 +95,7 @@ export function setupChartAlerts({ alerts, cc, drawings, status, chart }: ChartA
     const { providerId, symbol } = chart();
     const a = alerts.add({ providerId, symbol, price, priceText: cc.formatPrice(price), currentPrice: cc.lastCandle?.close, drawingId });
     void requestNotificationPermission();
-    noteSet(a, `Alert set: ${symbol} crossing ${a.priceText}`);
+    noteSet(a, t('alerts.setPrice', { symbol, price: a.priceText }));
   };
 
   const addOnDrawing = (d: Drawing): void => {
@@ -113,7 +115,7 @@ export function setupChartAlerts({ alerts, cc, drawings, status, chart }: ChartA
       line,
     });
     void requestNotificationPermission();
-    noteSet(a, `Alert set: ${symbol} crossing the ${alertTarget(a)}`);
+    noteSet(a, t('alerts.setLine', { symbol, line: alertTarget(a) }));
   };
 
   const addOnIndicator = (spec: IndicatorAlertSpec): void => {
@@ -121,7 +123,7 @@ export function setupChartAlerts({ alerts, cc, drawings, status, chart }: ChartA
     const { providerId, symbol } = chart();
     const a = alerts.add({ providerId, symbol, price: 0, priceText: '', indicator: spec });
     void requestNotificationPermission();
-    noteSet(a, `Alert set: ${symbol} ${describeCondition(spec)}`);
+    noteSet(a, t('alerts.setIndicator', { symbol, condition: describeCondition(spec) }));
   };
 
   const hasActive = (drawingId: string) => alerts.all.some((a) => a.drawingId === drawingId && !a.triggeredAt);
@@ -160,19 +162,19 @@ export function setupChartAlerts({ alerts, cc, drawings, status, chart }: ChartA
       // "NAS100: Price crossed up EMA 20 · 4H", "RSI 14 is now 29.85".
       const spec = a.indicator;
       title = `${a.symbol}: ${describeCondition(spec, true)}`;
-      body = `${operandName(spec, spec.left)} is now ${spec.left.kind === 'price' ? value.toFixed(spec.decimals) : formatValue(spec, value)}`;
+      body = t('alerts.valueNow', { name: operandName(spec, spec.left), value: spec.left.kind === 'price' ? value.toFixed(spec.decimals) : formatValue(spec, value) });
     } else {
       const decimals = a.priceText.split('.')[1]?.length ?? 2;
-      title = `${a.symbol} crossed ${a.line ? 'the ' : ''}${alertTarget(a)}`;
-      body = `Price is now ${value.toFixed(decimals)}`;
+      title = a.line ? t('alerts.crossedLine', { symbol: a.symbol, line: alertTarget(a) }) : t('alerts.crossedPrice', { symbol: a.symbol, price: a.priceText });
+      body = t('alerts.priceNow', { price: value.toFixed(decimals) });
     }
     playAlertSound();
     showToast(title, body);
     showBrowserNotification(title, body);
     flashTitle(title);
-    const when = new Date().toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-    notifyTelegram(`ChartDesk alert\n${title}\n${body} · ${shortSourceName(a.providerId)}\n${when}`, (message) =>
-      showToast('Telegram message not sent', message),
+    const when = formatNow();
+    notifyTelegram(`${t('alerts.telegramTitle')}\n${title}\n${body} · ${shortSourceName(a.providerId)}\n${when}`, (message) =>
+      showToast(t('alerts.telegramFailed'), message),
     );
   });
 

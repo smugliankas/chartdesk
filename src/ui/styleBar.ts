@@ -30,6 +30,7 @@ import {
 import { shownOn } from '../drawings/model';
 import { TF_LABELS, TIMEFRAMES, type Timeframe } from '../types';
 import { ICONS } from './tools';
+import { t } from '../i18n';
 
 const lineIcon = (width: number, dash = '') =>
   `<svg viewBox="0 0 24 24" width="20" height="20"><line x1="3" y1="12" x2="21" y2="12" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" ${dash ? `stroke-dasharray="${dash}"` : ''}/></svg>`;
@@ -40,7 +41,7 @@ const STYLE_ICONS: Record<LineStyle, string> = {
   dotted: lineIcon(2, '0.1 4'),
 };
 
-const STYLE_NAMES: Record<LineStyle, string> = { solid: 'Solid', dashed: 'Dashed', dotted: 'Dotted' };
+const STYLE_NAMES: Record<LineStyle, string> = { solid: t('drawings.solid'), dashed: t('drawings.dashed'), dotted: t('drawings.dotted') };
 
 const LEVELS_ICON =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h16"/><path d="M17 10l2 2-2 2"/></svg>';
@@ -55,15 +56,28 @@ const TEMPLATE_ICON =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a1 1 0 011 1v15l-6-4-6 4V5a1 1 0 011-1z"/></svg>';
 
 const LABEL_POS_NAMES: Record<LabelPos, string> = {
-  'top-left': 'Above, left',
-  'top-center': 'Above, middle',
-  'top-right': 'Above, right',
-  'middle-left': 'On the line, left',
-  'middle-center': 'On the line, middle',
-  'middle-right': 'On the line, right',
-  'bottom-left': 'Below, left',
-  'bottom-center': 'Below, middle',
-  'bottom-right': 'Below, right',
+  'top-left': t('drawings.posTopLeft'),
+  'top-center': t('drawings.posTopCenter'),
+  'top-right': t('drawings.posTopRight'),
+  'middle-left': t('drawings.posMiddleLeft'),
+  'middle-center': t('drawings.posMiddleCenter'),
+  'middle-right': t('drawings.posMiddleRight'),
+  'bottom-left': t('drawings.posBottomLeft'),
+  'bottom-center': t('drawings.posBottomCenter'),
+  'bottom-right': t('drawings.posBottomRight'),
+};
+
+/** The same places inside a box (rectangle). */
+const BOX_POS_NAMES: Record<LabelPos, string> = {
+  'top-left': t('drawings.boxTopLeft'),
+  'top-center': t('drawings.boxTopCenter'),
+  'top-right': t('drawings.boxTopRight'),
+  'middle-left': t('drawings.boxMiddleLeft'),
+  'middle-center': t('drawings.boxMiddleCenter'),
+  'middle-right': t('drawings.boxMiddleRight'),
+  'bottom-left': t('drawings.boxBottomLeft'),
+  'bottom-center': t('drawings.boxBottomCenter'),
+  'bottom-right': t('drawings.boxBottomRight'),
 };
 
 const LABEL_SIZES: readonly number[] = [10, 11, 12, 13, 14, 16, 18, 20, 24];
@@ -141,7 +155,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
   }
   const custom = document.createElement('label');
   custom.className = 'palette-custom';
-  custom.textContent = 'Custom…';
+  custom.textContent = t('drawings.custom');
   const picker = document.createElement('input');
   picker.type = 'color';
   picker.addEventListener('input', () => setColor(picker.value, true));
@@ -175,20 +189,20 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
 
   // --- color --------------------------------------------------------------
   const colorGroup = group();
-  const lineColor = swatchButton(colorGroup, 'Color', 'color');
-  const fillColor = swatchButton(colorGroup, 'Fill color', 'fillColor');
+  const lineColor = swatchButton(colorGroup, t('drawings.color'), 'color');
+  const fillColor = swatchButton(colorGroup, t('drawings.fillColor'), 'fillColor');
   fillColor.swatch.classList.add('fill');
 
   // --- position zones ---------------------------------------------------------
   const zoneGroup = group();
-  const profitColor = swatchButton(zoneGroup, 'Target zone color', 'profitColor');
-  const lossColor = swatchButton(zoneGroup, 'Stop zone color', 'lossColor');
+  const profitColor = swatchButton(zoneGroup, t('drawings.profitColor'), 'profitColor');
+  const lossColor = swatchButton(zoneGroup, t('drawings.lossColor'), 'lossColor');
 
   // --- volume profile: up and down colors, and its settings ------------------------
   const profileGroup = group();
-  const upColor = swatchButton(profileGroup, 'Up volume color', 'upColor');
-  const downColor = swatchButton(profileGroup, 'Down volume color', 'downColor');
-  const profileButton = button(profileGroup, ICONS.settings, 'Rows, value area and width', () => {
+  const upColor = swatchButton(profileGroup, t('drawings.upVolume'), 'upColor');
+  const downColor = swatchButton(profileGroup, t('drawings.downVolume'), 'downColor');
+  const profileButton = button(profileGroup, ICONS.settings, t('drawings.profileSettings'), () => {
     const open = !profileMenu.classList.contains('hidden');
     closePopovers();
     if (!open) {
@@ -201,9 +215,9 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
   profileMenu.className = 'levels-menu profile-menu hidden';
   bar.append(profileMenu);
   const PROFILE_FIELDS = [
-    { key: 'rows', label: 'Rows' },
-    { key: 'valueArea', label: 'Value area %' },
-    { key: 'widthPct', label: 'Width %' },
+    { key: 'rows', label: t('drawings.rows') },
+    { key: 'valueArea', label: t('drawings.valueArea') },
+    { key: 'widthPct', label: t('drawings.widthPct') },
   ] as const;
   const profileInputs = new Map<(typeof PROFILE_FIELDS)[number]['key'], HTMLInputElement>();
   for (const { key, label: text } of PROFILE_FIELDS) {
@@ -251,14 +265,14 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
 
   // --- rectangle: the middle line ----------------------------------------------------
   const midGroup = group();
-  const midButton = button(midGroup, MID_LINE_ICON, 'Middle line', () => {
+  const midButton = button(midGroup, MID_LINE_ICON, t('drawings.middleLine'), () => {
     const rects = drawings.styleTargets.filter((t) => t.type === 'rect');
     drawings.setStyle({ midLine: !rects.every((t) => t.type === 'rect' && t.midLine) });
   });
 
   // --- Fibonacci levels ---------------------------------------------------------
   const fibGroup = group();
-  const levelsButton = button(fibGroup, LEVELS_ICON, 'Levels and trend line', () => {
+  const levelsButton = button(fibGroup, LEVELS_ICON, t('drawings.levels'), () => {
     const open = !levelsMenu.classList.contains('hidden');
     closePopovers();
     if (!open) {
@@ -294,12 +308,12 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
   const trendBox = document.createElement('input');
   trendBox.type = 'checkbox';
   trendBox.addEventListener('change', () => drawings.setStyle({ trendLine: trendBox.checked }));
-  trendLabel.append(trendBox, 'Trend line');
+  trendLabel.append(trendBox, t('drawings.trendLine'));
   levelsMenu.append(trendLabel);
 
   // --- text on the drawing, and where it sits ---------------------------------------
   const labelGroup = group();
-  const labelButton = button(labelGroup, LABEL_ICON, 'Text on the drawing', () => {
+  const labelButton = button(labelGroup, LABEL_ICON, t('drawings.labelText'), () => {
     const open = !labelMenu.classList.contains('hidden');
     closePopovers();
     if (!open) {
@@ -316,7 +330,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
 
   const labelInput = document.createElement('input');
   labelInput.type = 'text';
-  labelInput.placeholder = 'Text, e.g. FVG';
+  labelInput.placeholder = t('drawings.labelPlaceholder');
   labelInput.spellcheck = false;
   // Shown as you type; one undo step when you leave the box or press Enter.
   labelInput.addEventListener('input', () => drawings.setStyle({ label: labelInput.value }, true));
@@ -330,7 +344,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
 
   const posTitle = document.createElement('div');
   posTitle.className = 'tf-title';
-  posTitle.textContent = 'Position';
+  posTitle.textContent = t('drawings.position');
   const posGrid = document.createElement('div');
   posGrid.className = 'label-grid';
   const posButtons = new Map<LabelPos, HTMLButtonElement>();
@@ -350,13 +364,13 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
   const sizeSelect = document.createElement('select');
   for (const size of LABEL_SIZES) sizeSelect.append(new Option(`${size}px`, String(size)));
   sizeSelect.addEventListener('change', () => drawings.setStyle({ labelSize: Number(sizeSelect.value) }));
-  sizeRow.append('Size', sizeSelect);
+  sizeRow.append(t('drawings.size'), sizeSelect);
   labelMenu.append(labelInput, posTitle, posGrid, sizeRow);
   enhanceSelect(sizeSelect);
 
   // --- templates: named styles for this kind of drawing ----------------------------------
   const templateGroup = group();
-  const templateButton = button(templateGroup, TEMPLATE_ICON, 'Templates', () => {
+  const templateButton = button(templateGroup, TEMPLATE_ICON, t('drawings.templates'), () => {
     const open = !templateMenu.classList.contains('hidden');
     closePopovers();
     if (!open) {
@@ -376,11 +390,11 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
   saveRow.className = 'template-save';
   const nameInput = document.createElement('input');
   nameInput.type = 'text';
-  nameInput.placeholder = 'Name, e.g. FVG';
+  nameInput.placeholder = t('drawings.templateName');
   nameInput.spellcheck = false;
   const saveButton = document.createElement('button');
   saveButton.type = 'submit';
-  saveButton.textContent = 'Save';
+  saveButton.textContent = t('drawings.save');
   saveRow.append(nameInput, saveButton);
   saveRow.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -391,7 +405,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
   });
   const saveTitle = document.createElement('div');
   saveTitle.className = 'tf-title';
-  saveTitle.textContent = 'Save this style as a template';
+  saveTitle.textContent = t('drawings.saveTemplate');
   templateMenu.append(templateList, saveTitle, saveRow);
 
   function renderTemplates(): void {
@@ -402,10 +416,10 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     if (list.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'template-empty';
-      empty.textContent = 'No templates for this tool yet.';
+      empty.textContent = t('drawings.noTemplates');
       templateList.append(empty);
     }
-    for (const t of list) {
+    for (const tpl of list) {
       const row = document.createElement('div');
       row.className = 'template-row';
       const apply = document.createElement('button');
@@ -417,26 +431,26 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
       const isBox = d.type === 'rect' || d.type === 'channel';
       sample.className = 'template-sample' + (isBox ? ' box' : '');
       const css = getComputedStyle(document.body);
-      const color = readable(t.style.color ?? d.color, css.getPropertyValue('--panel').trim(), css.getPropertyValue('--text').trim());
+      const color = readable(tpl.style.color ?? d.color, css.getPropertyValue('--panel').trim(), css.getPropertyValue('--text').trim());
       sample.style.borderColor = color;
-      sample.style.borderStyle = t.style.lineStyle ?? 'solid';
-      sample.style.borderWidth = `${Math.max(isBox ? 1.5 : 2, t.style.width ?? DEFAULT_WIDTH)}px`;
-      if (isBox) sample.style.background = withAlpha(t.style.fillColor ?? color, 0.18);
+      sample.style.borderStyle = tpl.style.lineStyle ?? 'solid';
+      sample.style.borderWidth = `${Math.max(isBox ? 1.5 : 2, tpl.style.width ?? DEFAULT_WIDTH)}px`;
+      if (isBox) sample.style.background = withAlpha(tpl.style.fillColor ?? color, 0.18);
       const name = document.createElement('span');
-      name.textContent = t.name;
+      name.textContent = tpl.name;
       apply.append(sample, name);
-      apply.title = `Apply "${t.name}"`;
+      apply.title = t('drawings.applyTemplate', { name: tpl.name });
       apply.addEventListener('click', () => {
-        drawings.applyTemplate(t.name);
+        drawings.applyTemplate(tpl.name);
         closePopovers();
       });
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'template-remove';
       remove.textContent = '×';
-      remove.title = `Delete "${t.name}"`;
+      remove.title = t('drawings.deleteTemplate', { name: tpl.name });
       remove.addEventListener('click', () => {
-        drawings.deleteTemplate(d.type, t.name);
+        drawings.deleteTemplate(d.type, tpl.name);
         renderTemplates();
       });
       row.append(apply, remove);
@@ -446,7 +460,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
 
   // --- timeframes the drawing shows on -----------------------------------------
   const tfGroup = group();
-  const tfButton = button(tfGroup, TIMEFRAMES_ICON, 'Show on timeframes', () => {
+  const tfButton = button(tfGroup, TIMEFRAMES_ICON, t('drawings.showOnTimeframes'), () => {
     const open = !tfMenu.classList.contains('hidden');
     closePopovers();
     if (!open) {
@@ -461,7 +475,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
 
   const tfTitle = document.createElement('div');
   tfTitle.className = 'tf-title';
-  tfTitle.textContent = 'Show on timeframes';
+  tfTitle.textContent = t('drawings.showOnTimeframes');
   const presets = document.createElement('div');
   presets.className = 'tf-presets';
   tfMenu.append(tfTitle, presets);
@@ -479,10 +493,10 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     return { button: b, label, pick };
   };
   const presetButtons = [
-    preset(() => 'All', () => undefined),
-    preset(() => `Only ${TF_LABELS[current() ?? '1h']}`, (i) => [TIMEFRAMES[i]]),
-    preset(() => `${TF_LABELS[current() ?? '1h']} and above`, (i) => TIMEFRAMES.slice(i)),
-    preset(() => `${TF_LABELS[current() ?? '1h']} and below`, (i) => TIMEFRAMES.slice(0, i + 1)),
+    preset(() => t('drawings.all'), () => undefined),
+    preset(() => t('drawings.only', { timeframe: TF_LABELS[current() ?? '1h'] }), (i) => [TIMEFRAMES[i]]),
+    preset(() => t('drawings.andAbove', { timeframe: TF_LABELS[current() ?? '1h'] }), (i) => TIMEFRAMES.slice(i)),
+    preset(() => t('drawings.andBelow', { timeframe: TF_LABELS[current() ?? '1h'] }), (i) => TIMEFRAMES.slice(0, i + 1)),
   ];
 
   const tfGrid = document.createElement('div');
@@ -513,7 +527,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
   // --- font size ------------------------------------------------------------
   const fontGroup = group();
   const fontSelect = document.createElement('select');
-  fontSelect.title = 'Font size';
+  fontSelect.title = t('drawings.fontSize');
   for (const size of FONT_SIZES) fontSelect.append(new Option(`${size}px`, String(size)));
   fontSelect.addEventListener('change', () => drawings.setStyle({ fontSize: Number(fontSelect.value) }));
   fontGroup.append(fontSelect);
@@ -521,19 +535,19 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
 
   // --- alert (horizontal and sloped lines) --------------------------------------
   const alertGroup = group();
-  const alertButton = button(alertGroup, ICONS.bell, 'Alert when price crosses this line', () => {
+  const alertButton = button(alertGroup, ICONS.bell, t('drawings.alertOnLine'), () => {
     const d = drawings.styleTarget;
     if (d && alerts) alerts.toggle(d);
   });
 
   // --- lock -------------------------------------------------------------------
   const lockGroup = group();
-  const lockButton = button(lockGroup, ICONS.unlock, 'Lock', () => drawings.toggleLock());
+  const lockButton = button(lockGroup, ICONS.unlock, t('drawings.lock'), () => drawings.toggleLock());
 
   // --- delete -----------------------------------------------------------------
   const deleteGroup = group();
   // With the brush on, nothing is selected: the trash deletes the stroke just drawn.
-  const deleteButton = button(deleteGroup, ICONS.trash, 'Delete (Del)', () =>
+  const deleteButton = button(deleteGroup, ICONS.trash, t('drawings.deleteKey'), () =>
     drawings.styleTarget?.id === TOOL_STYLE_ID ? drawings.deleteLastStroke() : drawings.deleteSelected(),
   );
   deleteButton.classList.add('danger');
@@ -577,7 +591,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     const toolMode = d.id === TOOL_STYLE_ID;
     for (const g of [tfGroup, alertGroup, lockGroup]) g.classList.toggle('tool-hidden', toolMode);
     deleteGroup.classList.toggle('tool-hidden', toolMode && !drawings.lastStrokeId);
-    deleteButton.dataset.tip = toolMode ? 'Delete the last stroke (Del)' : 'Delete (Del)';
+    deleteButton.dataset.tip = t(toolMode ? 'drawings.deleteStroke' : 'drawings.deleteKey');
     deleteButton.removeAttribute('title');
     // Several drawings: every setting any of them has, each change going to those it fits.
     // What only makes sense for one drawing (its text, alert, Fibonacci levels, templates)
@@ -616,13 +630,13 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     alertButton.classList.toggle('active', !!alerts?.has(d.id));
     lockButton.innerHTML = allLocked ? ICONS.lock : ICONS.unlock;
     lockButton.classList.toggle('active', allLocked);
-    lockButton.dataset.tip = allLocked ? 'Unlock' : many ? 'Lock them (stops them from being moved)' : 'Lock (stops it from being moved)';
+    lockButton.dataset.tip = t(allLocked ? 'drawings.unlock' : many ? 'drawings.lockMany' : 'drawings.lockOne');
     lockButton.removeAttribute('title');
     for (const g of [colorGroup, zoneGroup, profileGroup, widthGroup, lineStyleGroup, midGroup, fibGroup, tfGroup, fontGroup, labelGroup, templateGroup]) g.classList.toggle('locked', allLocked);
     if (!support.fib) levelsMenu.classList.add('hidden');
 
     const limited = !!d.timeframes;
-    tfButton.dataset.tip = limited ? `Shown on ${d.timeframes!.map((t) => TF_LABELS[t]).join(', ')}` : 'Show on timeframes (all)';
+    tfButton.dataset.tip = limited ? t('drawings.shownOn', { list: d.timeframes!.map((tf) => TF_LABELS[tf]).join(', ') }) : t('drawings.showOnAll');
     tfButton.removeAttribute('title');
     for (const [tf, box] of tfChecks) box.checked = shownOn(d, tf);
     const tfNow = current();
@@ -639,7 +653,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     lineColor.swatch.classList.toggle('ring', support.fill);
     lineColor.swatch.style.background = support.fill ? 'transparent' : colorOf;
     lineColor.swatch.style.borderColor = support.fill ? colorOf : '';
-    lineColor.button.dataset.tip = support.fill ? 'Border color' : d.type === 'vprofile' && targets.every((t) => t.type === 'vprofile') ? 'POC color' : 'Color';
+    lineColor.button.dataset.tip = support.fill ? t('drawings.borderColor') : d.type === 'vprofile' && targets.every((x) => x.type === 'vprofile') ? t('drawings.pocColor') : t('drawings.color');
     lineColor.button.removeAttribute('title');
     fillColor.button.classList.toggle('hidden', !support.fill);
     fillColor.swatch.style.background = withAlpha(currentColor('fillColor'), 0.55);
@@ -673,7 +687,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
       for (const [p, b] of posButtons) b.classList.toggle('active', p === pos);
       sizeSelect.value = String(d.labelSize ?? DEFAULT_LABEL_SIZE);
       const isBox = d.type === 'rect';
-      for (const [p, b] of posButtons) b.title = isBox ? LABEL_POS_NAMES[p].replace('Above', 'Top').replace('On the line', 'Middle').replace('Below', 'Bottom') : LABEL_POS_NAMES[p];
+      for (const [p, b] of posButtons) b.title = (isBox ? BOX_POS_NAMES : LABEL_POS_NAMES)[p];
     }
     syncMenuButtons();
     if (!templateMenu.classList.contains('hidden')) renderTemplates();

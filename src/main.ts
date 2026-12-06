@@ -5,6 +5,7 @@ import '@fontsource/roboto/latin-ext-500.css';
 import '@fontsource/roboto/latin-700.css';
 import '@fontsource/roboto/latin-ext-700.css';
 import './style.css';
+import { plural, t, translatePage } from './i18n';
 import type { CandlestickData, Time } from 'lightweight-charts';
 import { AlertManager } from './alerts/AlertManager';
 import { AlertsPrimitive } from './alerts/AlertsPrimitive';
@@ -71,6 +72,9 @@ import { createWatchlist } from './ui/watchlist';
 
 // --- elements ----------------------------------------------------------------
 
+// index.html's texts in the UI's language, before anything reads them.
+translatePage();
+
 const providerSelect = $<HTMLSelectElement>('provider');
 const symbolInput = $<HTMLInputElement>('symbol');
 const csvButton = $<HTMLLabelElement>('csvButton');
@@ -108,7 +112,7 @@ const indicatorsUi = setupIndicatorsUi({
   manager: indicators,
   onAlert: (config) => {
     // A replay's bars are the past: an alert on them would never see a live price.
-    if (replay.active) return status.set('Alerts are not set during a bar replay.', true);
+    if (replay.active) return status.set(t('app.alertsInReplay'), true);
     if (!chartAlerts.canAlert() || cc.barCount === 0) return;
     openIndicatorAlertDialog({
       config,
@@ -124,7 +128,7 @@ const countdown = new BarCountdown(cc);
 cc.candles.attachPrimitive(countdown);
 
 // The date is on the replay bar; the status line only says that this is a replay.
-const status = createStatusLine($('status'), () => (replay.active ? `Replay${replay.atEnd ? ' · end of the data' : ''}` : ''));
+const status = createStatusLine($('status'), () => (replay.active ? t(replay.atEnd ? 'app.replayEnd' : 'app.replay') : ''));
 
 function syncCountdown(): void {
   // No countdown in a replay: the bar on screen is not the live one.
@@ -155,7 +159,7 @@ const tradeLines = attachTradeLineDrag({ host: chartWrap, chartEl, cc, trading, 
 
 const replayButton = $<HTMLButtonElement>('replay');
 replayButton.innerHTML = ICONS.replay;
-replayButton.title = 'Bar replay: pick a bar, then play the chart forward from there';
+replayButton.title = t('app.replayButton');
 replayButton.addEventListener('click', () => {
   if (replay.isSelecting) replay.cancelSelecting();
   else replay.startSelecting();
@@ -224,7 +228,7 @@ dropAlertsOfRemovedIndicators();
 indicators.onChange(() => {
   const n = dropAlertsOfRemovedIndicators();
   if (!n) return;
-  const text = `Deleted the indicator's ${n === 1 ? 'alert' : `${n} alerts`} with it.`;
+  const text = plural(n, 'app.indicatorAlertDeletedOne', 'app.indicatorAlertDeletedOther');
   status.set(text);
   setTimeout(() => status.text === text && status.ready(), 4000);
 });
@@ -235,8 +239,13 @@ const settingsDialog = createSettingsDialog(() => cc.appearance, applyAppearance
   onExport: async () => {
     const s = await downloadBackup();
     if (!s) return; // "Save as" cancelled
-    const n = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
-    status.set(`Backup saved: ${n(s.drawings, 'drawing')} on ${n(s.drawingSymbols.length, 'symbol')}, ${n(s.alerts, 'alert')}.`);
+    status.set(
+      t('app.backupSaved', {
+        drawings: plural(s.drawings, 'settings.drawingsOne', 'settings.drawingsOther'),
+        symbols: plural(s.drawingSymbols.length, 'settings.symbolsOne', 'settings.symbolsOther'),
+        alerts: plural(s.alerts, 'settings.alertsOne', 'settings.alertsOther'),
+      }),
+    );
   },
   onImport: () => chooseAndRestoreBackup((message) => status.set(message, true)),
 }, [setupTelegramSettings(), alertsInBackground, setupUpdates()]);
@@ -271,10 +280,10 @@ const syncTimeframeUi = createTimeframeBar($('timeframes'), (tf) => {
 });
 
 undoButton.innerHTML = ICONS.undo;
-undoButton.title = `Undo (${MOD}Z)`;
+undoButton.title = t('app.undo', { key: `${MOD}Z` });
 undoButton.addEventListener('click', () => drawings.undo());
 redoButton.innerHTML = ICONS.redo;
-redoButton.title = `Redo (${MOD}⇧Z)`;
+redoButton.title = t('app.redo', { key: `${MOD}⇧Z` });
 redoButton.addEventListener('click', () => drawings.redo());
 
 providerSelect.addEventListener('change', () => {
@@ -298,7 +307,7 @@ function showNoChart(): void {
   stopLive = null;
   liveTimeframe = null;
   syncCountdown();
-  status.set('Open a CSV file to start.');
+  status.set(t('app.openCsvToStart'));
 }
 
 // The symbol box searches every source; picking a result from another source switches to it.
@@ -333,7 +342,7 @@ csvFile.addEventListener('change', async () => {
   csvFile.value = '';
   if (!file) return;
   try {
-    status.set(`Reading ${file.name}…`);
+    status.set(t('app.reading', { file: file.name }));
     symbol = await csv.loadFile(file);
     symbolInput.value = symbol;
     const base = csv.baseTimeframe(symbol);
@@ -352,7 +361,7 @@ function syncProviderUi(): void {
   symbolInput.value = symbol;
   symbolInput.disabled = !provider.freeSymbolInput;
   csvButton.classList.toggle('hidden', provider.id !== csv.id);
-  providerSelect.title = provider.description ?? 'Data source';
+  providerSelect.title = provider.description ?? t('page.dataSource');
   syncAccountUi();
 }
 
@@ -441,7 +450,7 @@ let selectionNote: string | null = null;
 function syncSelectionNote(): void {
   const n = drawings.selectedIds.length;
   if (n > 1) {
-    selectionNote = `${n} drawings selected · drag one to move them all, ${IS_MAC ? 'Delete' : 'Del'} removes them`;
+    selectionNote = t('app.selectedMany', { n, key: IS_MAC ? 'Delete' : 'Del' });
     status.set(selectionNote);
   } else if (selectionNote) {
     if (status.text === selectionNote) status.ready();
@@ -486,7 +495,6 @@ setupChartMenu({
   drawingEntries: (d) => {
     if (!replay.active || (d.type !== 'long' && d.type !== 'short') || trading.price === undefined) return [];
     const side = d.type === 'long' ? 'buy' : 'sell';
-    const verb = side === 'buy' ? 'Buy' : 'Sell';
     const place = (price?: number) => {
       try {
         trading.place({ side, price, sl: d.sl, tp: d.tp, risk: trading.risk });
@@ -496,8 +504,15 @@ setupChartMenu({
       }
     };
     return [
-      { label: `${verb} ${pendingKind(side, d.entry.price, trading.price)} at ${cc.formatPrice(d.entry.price)} · risk $${trading.risk}`, action: () => place(d.entry.price) },
-      { label: `${verb} now at market · risk $${trading.risk}`, action: () => place() },
+      {
+        label: t('trading.placeAt', {
+          order: t(side === 'buy' ? 'trading.buyKind' : 'trading.sellKind', { kind: pendingKind(side, d.entry.price, trading.price) }),
+          price: cc.formatPrice(d.entry.price),
+          risk: trading.risk,
+        }),
+        action: () => place(d.entry.price),
+      },
+      { label: t(side === 'buy' ? 'trading.buyNow' : 'trading.sellNow', { risk: trading.risk }), action: () => place() },
     ];
   },
 });
@@ -543,17 +558,17 @@ async function load(): Promise<void> {
   if (provider.account && !provider.account.isConnected()) {
     cc.setData([], TF_SECONDS[timeframe]);
     showLegend(undefined);
-    status.set(`Connect your ${shortSourceName(provider.id)} account to see its charts: the button next to the symbol.`);
+    status.set(t('app.connectAccount', { source: shortSourceName(provider.id) }));
     return;
   }
-  status.set(`Loading ${symbol} ${TF_LABELS[timeframe]}…`);
+  status.set(t('app.loading', { symbol, timeframe: TF_LABELS[timeframe] }));
   const done = startLoading();
   if (cc.barCount > 0) chartEl.classList.add('loading');
 
   try {
     let candles = await provider.getCandles(symbol, timeframe);
     if (seq !== loadSeq) return; // a newer request has started
-    if (candles.length === 0) throw new Error(`No data for ${symbol}.`);
+    if (candles.length === 0) throw new Error(t('app.noData', { symbol }));
     // Previous day/week/month highs and lows come from this source's own bars of those periods.
     const source = provider;
     const sym = symbol;
@@ -639,7 +654,7 @@ async function loadOlder(): Promise<void> {
   if (historyLoading || historyDone || !provider.getCandlesBefore || before === undefined) return;
   const seq = loadSeq;
   historyLoading = true;
-  status.set('Loading older bars…');
+  status.set(t('app.loadingOlder'));
   const done = startLoading();
   try {
     const older = await provider.getCandlesBefore(symbol, timeframe, before);
@@ -698,8 +713,8 @@ function showLegend(c: Candle | undefined): void {
   const cls = c.close >= c.open ? 'up' : 'down';
   const f = (n: number) => cc.formatPrice(n);
   legendEl.innerHTML =
-    `<b></b>O <span class="${cls}">${f(c.open)}</span>  H <span class="${cls}">${f(c.high)}</span>  ` +
-    `L <span class="${cls}">${f(c.low)}</span>  C <span class="${cls}">${f(c.close)}</span>`;
+    `<b></b>${t('app.legendOpen')} <span class="${cls}">${f(c.open)}</span>  ${t('app.legendHigh')} <span class="${cls}">${f(c.high)}</span>  ` +
+    `${t('app.legendLow')} <span class="${cls}">${f(c.low)}</span>  ${t('app.legendClose')} <span class="${cls}">${f(c.close)}</span>`;
   // Symbol names come from user input or file names, so set them as text, never as HTML.
   legendEl.querySelector('b')!.textContent = `${symbol} · ${TF_LABELS[timeframe]}`;
 }
@@ -887,5 +902,5 @@ drawings.setTool('cursor');
 // Drawings are read from the browser's database first, then the chart loads.
 void initDrawingStorage().then(() => {
   if (provider.freeSymbolInput && symbol) void load();
-  else status.set('Open a CSV file to start.');
+  else status.set(t('app.openCsvToStart'));
 });

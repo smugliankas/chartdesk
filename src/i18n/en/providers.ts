@@ -1,0 +1,40 @@
+// Data sources: their names, descriptions and messages; the broker sign-in button.
+export default {
+  binanceName: 'Binance (crypto)',
+  binanceDescription: 'Binance spot market: crypto. Public data, no account needed.',
+  tradfiName: 'Binance TradFi (gold, oil, stocks)',
+  tradfiDescription: 'Binance perpetual futures on traditional markets. Futures prices, trading 24/7 (weekends too), so they can differ a little from your broker.',
+  bybitName: 'Bybit TradFi (forex, gold, stocks)',
+  bybitDescription: 'Bybit perpetual futures on traditional markets. Futures prices, trading 24/7 (weekends too), so they can differ a little from your broker.',
+  hyperliquidName: 'Hyperliquid (indices, forex, gold, stocks)',
+  hyperliquidDescription:
+    'trade.xyz perpetual futures on Hyperliquid: indices, forex, metals, oil and stocks. Futures prices, trading 24/7 (weekends too), so they can differ a little from your broker. Only the latest 5,000 bars of each timeframe are available.',
+  ctraderName: 'cTrader (your broker)',
+  ctraderDescription: 'Prices from your own broker through cTrader. Sign in with your cTrader ID; a free demo account works. Desktop app only.',
+  csvName: 'CSV file',
+  unreachable: "Can't reach {source} ({host}). This network may be blocking it.",
+  noMarket: 'Hyperliquid has no market {symbol}. Search for one with the symbol box.',
+  // CSV
+  openCsvFirst: 'Open a CSV file first.',
+  csvTimeframe: 'This file has {timeframe} bars. Pick {timeframe} or higher.',
+  csvNoRows: 'The file has no data rows.',
+  csvNoColumns: 'Could not find the columns. The first row must be a header with date/time, open, high, low, close.',
+  csvNoValidRows: 'No valid rows found in the file.',
+  // cTrader
+  notConnected: 'Connect your cTrader account first: the Connect button next to the symbol.',
+  noSymbol: 'cTrader: your broker has no symbol {symbol}.',
+  closed: 'cTrader connection closed.',
+  notSetUp: "cTrader isn't set up in this build of ChartDesk.",
+  noAccounts: 'This cTrader ID has no trading accounts. Open a demo account with a cTrader broker first.',
+  timeout: 'cTrader did not answer in time.',
+  demo: '(demo)',
+  // the sign-in button
+  connect: 'Connect {name}',
+  signedIn: 'Signed in to {name}. Click to disconnect.',
+  signInWith: 'Sign in with your {name} ID in your browser',
+  signingIn: 'Sign in to {name} in your browser, then come back here…',
+  connected: 'Connected: {name}',
+  disconnectTitle: 'Disconnect {name}?',
+  disconnectMessage: 'ChartDesk will forget this sign-in. Your drawings stay; connect again any time to see these charts.',
+  disconnect: 'Disconnect',
+};

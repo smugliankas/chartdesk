@@ -3,6 +3,7 @@ import { ICONS } from '../ui/tools';
 import { profit, rMultiple, type Trade } from './engine';
 import { formatMoney, formatR, type ReplayTrading } from './replayTrading';
 import { stats, type Stats, type TradingSession } from './sessions';
+import { t, plural } from '../i18n';
 
 interface Options {
   trading: ReplayTrading;
@@ -23,7 +24,7 @@ export function createTradesPanel({ trading, formatPrice, replayActive }: Option
   view.className = 'panel-view';
   view.id = 'tradesPanel';
   view.innerHTML = `
-    <div class="wl-header dl-header"><h3>Trades</h3><span class="muted tp-where"></span></div>
+    <div class="wl-header dl-header"><h3>${t('trading.trades')}</h3><span class="muted tp-where"></span></div>
     <div class="tp-body"></div>`;
   const where = view.querySelector<HTMLElement>('.tp-where')!;
   const body = view.querySelector<HTMLElement>('.tp-body')!;
@@ -47,36 +48,36 @@ export function createTradesPanel({ trading, formatPrice, replayActive }: Option
       c.append(el('span', 'tp-stat-label', label), el('span', `tp-stat-value ${cls}`, value));
       grid.append(c);
     };
-    cell('Result', formatMoney(s.profit), signClass(s.profit));
-    cell('In R', formatR(s.totalR), signClass(s.totalR));
-    cell('Trades', String(s.trades));
-    cell('Win rate', s.trades ? pct(s.winRate) : '–');
-    cell('Average', s.trades ? formatR(s.averageR) : '–', signClass(s.averageR));
-    cell('Profit factor', s.trades ? factor(s.profitFactor) : '–');
-    cell('Deepest fall', s.maxDrawdown ? formatMoney(-s.maxDrawdown) : '$0', s.maxDrawdown ? 'loss' : '');
-    cell('Best / worst', s.trades ? `${formatR(s.bestR)} / ${formatR(s.worstR)}` : '–');
+    cell(t('trading.result'), formatMoney(s.profit), signClass(s.profit));
+    cell(t('trading.inR'), formatR(s.totalR), signClass(s.totalR));
+    cell(t('trading.trades'), String(s.trades));
+    cell(t('trading.winRate'), s.trades ? pct(s.winRate) : '–');
+    cell(t('trading.average'), s.trades ? formatR(s.averageR) : '–', signClass(s.averageR));
+    cell(t('trading.profitFactor'), s.trades ? factor(s.profitFactor) : '–');
+    cell(t('trading.deepestFall'), s.maxDrawdown ? formatMoney(-s.maxDrawdown) : '$0', s.maxDrawdown ? 'loss' : '');
+    cell(t('trading.bestWorst'), s.trades ? `${formatR(s.bestR)} / ${formatR(s.worstR)}` : '–');
     return grid;
   }
 
-  function sideTag(t: Trade): HTMLElement {
-    const long = t.side === 'buy';
-    return el('span', `tp-side ${long ? 'gain' : 'loss'}`, long ? 'Long' : 'Short');
+  function sideTag(trade: Trade): HTMLElement {
+    const long = trade.side === 'buy';
+    return el('span', `tp-side ${long ? 'gain' : 'loss'}`, t(long ? 'drawings.long' : 'drawings.short'));
   }
 
   /** An open position or pending order, with its stop and target editable. */
-  function liveRow(t: Trade): HTMLElement {
+  function liveRow(trade: Trade): HTMLElement {
     const row = el('div', 'tp-row live');
     const top = el('div', 'tp-row-top');
-    const what = t.status === 'pending' ? `${t.kind} ${formatPrice(t.price)}` : `@ ${formatPrice(t.entryPrice!)}`;
-    top.append(sideTag(t), el('span', 'tp-what', what));
+    const what = trade.status === 'pending' ? `${trade.kind} ${formatPrice(trade.price)}` : `@ ${formatPrice(trade.entryPrice!)}`;
+    top.append(sideTag(trade), el('span', 'tp-what', what));
     const price = trading.price;
-    if (t.status === 'open' && price !== undefined) {
-      const r = rMultiple(t, price);
-      top.append(el('span', `tp-r ${signClass(r)}`, `${formatR(r)} · ${formatMoney(profit(t, price))}`));
-    } else top.append(el('span', 'tp-r muted', 'Waiting'));
-    const close = el('button', 'tp-close', t.status === 'pending' ? 'Cancel' : 'Close');
-    close.dataset.tip = t.status === 'pending' ? 'Cancel this order' : 'Close at the current price';
-    close.addEventListener('click', () => trading.close(t.id));
+    if (trade.status === 'open' && price !== undefined) {
+      const r = rMultiple(trade, price);
+      top.append(el('span', `tp-r ${signClass(r)}`, `${formatR(r)} · ${formatMoney(profit(trade, price))}`));
+    } else top.append(el('span', 'tp-r muted', t('trading.waiting')));
+    const close = el('button', 'tp-close', t(trade.status === 'pending' ? 'trading.cancel' : 'trading.close'));
+    close.dataset.tip = t(trade.status === 'pending' ? 'trading.cancelOrder' : 'trading.closeAtPrice');
+    close.addEventListener('click', () => trading.close(trade.id));
     top.append(close);
 
     const levels = el('div', 'tp-levels');
@@ -86,12 +87,12 @@ export function createTradesPanel({ trading, formatPrice, replayActive }: Option
       input.type = 'text';
       input.inputMode = 'decimal';
       input.value = value === undefined ? '' : formatPrice(value);
-      input.placeholder = label === 'TP' ? 'none' : '';
+      input.placeholder = label === 'TP' ? t('trading.none') : '';
       const commit = () => {
         const text = input.value.trim().replace(',', '.');
         const v = text === '' ? null : Number(text);
         try {
-          if (v !== null && !Number.isFinite(v)) throw new Error('Enter a price.');
+          if (v !== null && !Number.isFinite(v)) throw new Error(t('trading.enterPrice'));
           apply(v);
           row.classList.remove('has-error');
         } catch (err) {
@@ -108,23 +109,23 @@ export function createTradesPanel({ trading, formatPrice, replayActive }: Option
       wrap.append(el('span', 'muted', label), input);
       levels.append(wrap);
     };
-    field('SL', t.sl, (v) => {
-      if (v === null) throw new Error('A stop loss is needed.');
-      trading.modify(t.id, { sl: v });
+    field('SL', trade.sl, (v) => {
+      if (v === null) throw new Error(t('trading.stopNeeded'));
+      trading.modify(trade.id, { sl: v });
     });
-    field('TP', t.tp, (v) => trading.modify(t.id, { tp: v }));
+    field('TP', trade.tp, (v) => trading.modify(trade.id, { tp: v }));
     const problem = el('p', 'tp-problem');
     row.append(top, levels, problem);
     return row;
   }
 
-  function closedRow(t: Trade): HTMLElement {
+  function closedRow(trade: Trade): HTMLElement {
     const row = el('div', 'tp-row');
-    const r = rMultiple(t);
-    const reason = { sl: 'stop', tp: 'target', manual: 'closed', end: 'session end' }[t.exitReason ?? 'manual'];
+    const r = rMultiple(trade);
+    const reason = t(({ sl: 'trading.reasonStop', tp: 'trading.reasonTarget', manual: 'trading.reasonClosed', end: 'trading.reasonEnd' } as const)[trade.exitReason ?? 'manual']);
     const top = el('div', 'tp-row-top');
-    top.append(sideTag(t), el('span', 'tp-what', `${formatPrice(t.entryPrice!)} → ${formatPrice(t.exitPrice!)}`), el('span', `tp-r ${signClass(r)}`, `${formatR(r)} · ${formatMoney(profit(t))}`));
-    const detail = el('div', 'tp-detail muted', `${formatDateTime(t.entryTime!)} · ${reason}`);
+    top.append(sideTag(trade), el('span', 'tp-what', `${formatPrice(trade.entryPrice!)} → ${formatPrice(trade.exitPrice!)}`), el('span', `tp-r ${signClass(r)}`, `${formatR(r)} · ${formatMoney(profit(trade))}`));
+    const detail = el('div', 'tp-detail muted', `${formatDateTime(trade.entryTime!)} · ${reason}`);
     row.append(top, detail);
     return row;
   }
@@ -139,7 +140,7 @@ export function createTradesPanel({ trading, formatPrice, replayActive }: Option
     head.classList.toggle('open', open);
     const name = el('span', 'tp-session-name', `${s.symbol} · ${s.timeframe}`);
     const when = el('span', 'tp-session-when muted', `${formatDateTime(s.from)} → ${formatDateTime(s.to)}`);
-    const result = el('span', `tp-session-result ${signClass(st.profit)}`, `${formatR(st.totalR)} · ${st.trades} trade${st.trades === 1 ? '' : 's'}`);
+    const result = el('span', `tp-session-result ${signClass(st.profit)}`, `${formatR(st.totalR)} · ${plural(st.trades, 'trading.tradeOne', 'trading.tradeOther')}`);
     const text = el('span', 'tp-session-text');
     text.append(name, when);
     head.append(text, result);
@@ -152,8 +153,8 @@ export function createTradesPanel({ trading, formatPrice, replayActive }: Option
     if (open) {
       const inner = el('div', 'tp-session-body');
       inner.append(statGrid(st));
-      for (const t of [...s.trades].filter((x) => x.status === 'closed').reverse()) inner.append(closedRow(t));
-      const remove = el('button', 'tp-remove', 'Delete this session');
+      for (const trade of [...s.trades].filter((x) => x.status === 'closed').reverse()) inner.append(closedRow(trade));
+      const remove = el('button', 'tp-remove', t('trading.deleteSession'));
       remove.addEventListener('click', () => {
         expanded.delete(s.id);
         trading.deleteSession(s.id);
@@ -181,7 +182,7 @@ export function createTradesPanel({ trading, formatPrice, replayActive }: Option
       return;
     }
     const session = trading.current;
-    where.textContent = session ? `${session.symbol} · replay` : '';
+    where.textContent = session ? t('trading.replayWhere', { symbol: session.symbol }) : '';
     body.replaceChildren();
 
     if (!session) {
@@ -190,28 +191,28 @@ export function createTradesPanel({ trading, formatPrice, replayActive }: Option
           'p',
           'muted tp-hint',
           replayActive()
-            ? 'Place an order with the ticket on the chart, or right-click a long or short position drawing.'
-            : 'Start a bar replay to trade the past: the replay button in the top bar.',
+            ? t('trading.hintInReplay')
+            : t('trading.hintStart'),
         ),
       );
     } else {
       const trades = trading.trades;
       body.append(statGrid(stats(trades)));
-      const live = trades.filter((t) => t.status === 'open' || t.status === 'pending');
+      const live = trades.filter((trade) => trade.status === 'open' || trade.status === 'pending');
       if (live.length) {
-        body.append(el('h4', 'tp-heading', 'Open and pending'));
-        for (const t of live) body.append(liveRow(t));
+        body.append(el('h4', 'tp-heading', t('trading.openAndPending')));
+        for (const trade of live) body.append(liveRow(trade));
       }
-      const closed = trades.filter((t) => t.status === 'closed').reverse();
+      const closed = trades.filter((trade) => trade.status === 'closed').reverse();
       if (closed.length) {
-        body.append(el('h4', 'tp-heading', 'Closed'));
-        for (const t of closed) body.append(closedRow(t));
+        body.append(el('h4', 'tp-heading', t('trading.closed')));
+        for (const trade of closed) body.append(closedRow(trade));
       }
     }
 
     const past = trading.pastSessions;
     if (past.length) {
-      body.append(el('h4', 'tp-heading', 'Past sessions'));
+      body.append(el('h4', 'tp-heading', t('trading.pastSessions')));
       body.append(statGrid(stats(past.flatMap((s) => s.trades))));
       for (const s of past) body.append(sessionBlock(s));
     }
