@@ -1524,12 +1524,13 @@ function lookDefaults(type: DrawingType, color: string): DrawingStyle {
     ...(s.fib && (type === 'fib' || type === 'fibext') ? { levels: [...fibDefaultLevels(type)], trendLine: true } : {}),
     ...(s.label ? { labelPos: DEFAULT_LABEL_POS, labelSize: DEFAULT_LABEL_SIZE } : {}),
     ...(s.profile ? { ...PROFILE_DEFAULTS } : {}),
+    ...(type === 'rect' ? { midLine: false } : {}),
   };
 }
 
 /** The style properties a drawing has set (what a template keeps). */
 function styleOf(d: Drawing): DrawingStyle {
-  const keys = ['color', 'width', 'lineStyle', 'fontSize', 'profitColor', 'lossColor', 'fillColor', 'levels', 'trendLine', 'label', 'labelPos', 'labelSize', 'rows', 'valueArea', 'widthPct', 'upColor', 'downColor'] as const;
+  const keys = ['color', 'width', 'lineStyle', 'fontSize', 'profitColor', 'lossColor', 'fillColor', 'levels', 'trendLine', 'midLine', 'label', 'labelPos', 'labelSize', 'rows', 'valueArea', 'widthPct', 'upColor', 'downColor'] as const;
   const out: Record<string, unknown> = {};
   for (const k of keys) {
     const v = (d as unknown as Record<string, unknown>)[k];
@@ -1556,6 +1557,7 @@ function drawingStyleFor(d: Drawing, patch: DrawingStyle): DrawingStyle {
   if (support.fill && clean.color && !patch.fillColor && !(d as { fillColor?: string }).fillColor) clean.fillColor = d.color;
   if (support.fib && patch.levels) clean.levels = [...patch.levels].sort((x, y) => x - y);
   if (support.fib && patch.trendLine !== undefined) clean.trendLine = patch.trendLine;
+  if (d.type === 'rect' && patch.midLine !== undefined) clean.midLine = patch.midLine;
   if (support.label && patch.label !== undefined) clean.label = patch.label;
   if (support.label && patch.labelPos) clean.labelPos = patch.labelPos;
   if (support.label && patch.labelSize) clean.labelSize = patch.labelSize;

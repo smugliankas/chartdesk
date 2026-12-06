@@ -57,8 +57,11 @@ export type TrendLine = Base & { type: 'trend'; p1: Point; p2: Point };
 export type Ray = Base & { type: 'ray'; p1: Point; p2: Point };
 /** Passes through p1 and p2 and continues in both directions. */
 export type ExtendedLine = Base & { type: 'extended'; p1: Point; p2: Point };
-/** `fillColor`: the inside; without one the inside follows the border color. */
-export type Rectangle = Base & { type: 'rect'; p1: Point; p2: Point; fillColor?: string };
+/**
+ * `fillColor`: the inside; without one the inside follows the border color. `midLine`: a dashed
+ * line across the middle (the box's half, the 50% of a range or an FVG).
+ */
+export type Rectangle = Base & { type: 'rect'; p1: Point; p2: Point; fillColor?: string; midLine?: boolean };
 /** `levels`: the levels shown (all when missing). `trendLine`: the dashed diagonal (shown unless false). */
 export type FibRetracement = Base & { type: 'fib'; p1: Point; p2: Point; levels?: number[]; trendLine?: boolean };
 /**
@@ -200,6 +203,8 @@ export interface DrawingStyle {
   fillColor?: string;
   levels?: number[];
   trendLine?: boolean;
+  /** Rectangle: the dashed middle line. */
+  midLine?: boolean;
   label?: string;
   labelPos?: LabelPos;
   labelSize?: number;

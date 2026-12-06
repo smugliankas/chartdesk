@@ -2,19 +2,30 @@
 // and a toast that stays on screen until dismissed.
 
 let audio: AudioContext | null = null;
+/** When the last alert sound started (audio clock), so alerts firing together beep once. */
+let lastSoundAt = -Infinity;
+const SOUND_GAP = 0.6;
+
+function audioContext(): AudioContext | null {
+  try {
+    audio ??= new AudioContext();
+    if (audio.state === 'suspended') void audio.resume().catch(() => {});
+  } catch {
+    /* no audio available */
+  }
+  return audio;
+}
 
 /**
- * Browsers only allow sound after the user has interacted with the page,
- * so the audio context is created on the first click or key press.
+ * Browsers only allow sound after the user has interacted with the page, so the audio context
+ * is woken on the first click or key press. The desktop app needs no click (its web view lets
+ * pages play sound), so the context is made at once: an alert that fires before any click,
+ * with the window closed after the app started, still makes its sound.
  */
 export function unlockAudioOnFirstInteraction(): void {
+  audioContext();
   const unlock = () => {
-    try {
-      audio ??= new AudioContext();
-      void audio.resume();
-    } catch {
-      /* no audio available */
-    }
+    audioContext();
     window.removeEventListener('pointerdown', unlock);
     window.removeEventListener('keydown', unlock);
   };
@@ -22,20 +33,24 @@ export function unlockAudioOnFirstInteraction(): void {
   window.addEventListener('keydown', unlock);
 }
 
-/** Three short rising beeps. */
+/** Three short rising beeps; alerts that fire together get one, not a pile of them. */
 export function playAlertSound(): void {
-  if (!audio) return;
+  const audio = audioContext();
+  // Not allowed yet (a browser before the first click): beeps put off now would all sound at once later.
+  if (!audio || audio.state !== 'running') return;
+  if (audio.currentTime - lastSoundAt < SOUND_GAP) return;
+  lastSoundAt = audio.currentTime;
   const start = audio.currentTime + 0.02;
   [880, 1046.5, 1318.5].forEach((freq, i) => {
-    const osc = audio!.createOscillator();
-    const gain = audio!.createGain();
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
     osc.type = 'sine';
     osc.frequency.value = freq;
     const t = start + i * 0.16;
     gain.gain.setValueAtTime(0.0001, t);
     gain.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
-    osc.connect(gain).connect(audio!.destination);
+    osc.connect(gain).connect(audio.destination);
     osc.start(t);
     osc.stop(t + 0.15);
   });

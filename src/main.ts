@@ -27,6 +27,7 @@ import { IndicatorManager } from './indicators/IndicatorManager';
 import { IS_MAC } from './platform';
 import { csv, getProvider, PROVIDERS, type DataProvider, type SymbolInfo } from './providers';
 import { searchAll } from './providers/search';
+import { onWake } from './providers/wake';
 import { Replay } from './replay';
 import { createOrderTicket } from './trading/orderTicket';
 import { ReplayTrading } from './trading/replayTrading';
@@ -593,6 +594,9 @@ async function load(): Promise<void> {
           alerts.observe(provider.id, symbol, c.close);
           return;
         }
+        // A bar more than one step after the last: the feed was away, fetch what it missed.
+        const last = cc.lastCandle;
+        if (last && c.time > last.time + TF_SECONDS[timeframe]) void refreshRecent();
         cc.update(c); // the legend follows (see cc.onData below)
         alerts.observe(provider.id, symbol, c.close);
       });
@@ -604,6 +608,30 @@ async function load(): Promise<void> {
     if (seq === loadSeq) chartEl.classList.remove('loading');
   }
 }
+
+let refreshing = false;
+
+/**
+ * Fetches the latest bars again and puts them over the chart's: after a wake from sleep or a
+ * network change, or when the live feed skipped bars, so no hole is left in the chart.
+ */
+async function refreshRecent(): Promise<void> {
+  if (refreshing || replay.active || !liveTimeframe || cc.barCount === 0) return;
+  const seq = loadSeq;
+  refreshing = true;
+  try {
+    const recent = await provider.getCandles(symbol, timeframe);
+    if (seq !== loadSeq || replay.active) return;
+    cc.mergeRecent(recent);
+    showLegend(cc.lastCandle);
+  } catch {
+    /* the live feed keeps the chart going; the next wake or gap tries again */
+  } finally {
+    refreshing = false;
+  }
+}
+
+onWake(() => void refreshRecent());
 
 /** Loads the page of history before the first bar when the user scrolls to the left edge. */
 async function loadOlder(): Promise<void> {

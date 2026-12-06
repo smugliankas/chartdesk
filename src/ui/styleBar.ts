@@ -48,6 +48,9 @@ const LEVELS_ICON =
 const LABEL_ICON =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19h18"/><path d="M7 15l5-11 5 11M8.8 11h6.4"/></svg>';
 
+const MID_LINE_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M7 12h2M11 12h2M15 12h2"/></svg>';
+
 const TEMPLATE_ICON =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a1 1 0 011 1v15l-6-4-6 4V5a1 1 0 011-1z"/></svg>';
 
@@ -245,6 +248,13 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
   for (const s of LINE_STYLES) {
     styleButtons.set(s, button(lineStyleGroup, STYLE_ICONS[s], STYLE_NAMES[s], () => drawings.setStyle({ lineStyle: s })));
   }
+
+  // --- rectangle: the middle line ----------------------------------------------------
+  const midGroup = group();
+  const midButton = button(midGroup, MID_LINE_ICON, 'Middle line', () => {
+    const rects = drawings.styleTargets.filter((t) => t.type === 'rect');
+    drawings.setStyle({ midLine: !rects.every((t) => t.type === 'rect' && t.midLine) });
+  });
 
   // --- Fibonacci levels ---------------------------------------------------------
   const fibGroup = group();
@@ -594,6 +604,9 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     widthGroup.classList.toggle('hidden', !support.line);
     lineStyleGroup.classList.toggle('hidden', !support.line);
     fibGroup.classList.toggle('hidden', !support.fib);
+    const rects = targets.filter((t) => t.type === 'rect');
+    midGroup.classList.toggle('hidden', rects.length === 0);
+    midButton.classList.toggle('active', rects.length > 0 && rects.every((t) => t.type === 'rect' && t.midLine));
     profileGroup.classList.toggle('hidden', !support.profile);
     if (!support.profile) profileMenu.classList.add('hidden');
     fontGroup.classList.toggle('hidden', !support.font);
@@ -605,7 +618,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     lockButton.classList.toggle('active', allLocked);
     lockButton.dataset.tip = allLocked ? 'Unlock' : many ? 'Lock them (stops them from being moved)' : 'Lock (stops it from being moved)';
     lockButton.removeAttribute('title');
-    for (const g of [colorGroup, zoneGroup, profileGroup, widthGroup, lineStyleGroup, fibGroup, tfGroup, fontGroup, labelGroup, templateGroup]) g.classList.toggle('locked', allLocked);
+    for (const g of [colorGroup, zoneGroup, profileGroup, widthGroup, lineStyleGroup, midGroup, fibGroup, tfGroup, fontGroup, labelGroup, templateGroup]) g.classList.toggle('locked', allLocked);
     if (!support.fib) levelsMenu.classList.add('hidden');
 
     const limited = !!d.timeframes;

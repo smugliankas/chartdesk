@@ -1,5 +1,5 @@
 import type { Candle, Timeframe } from '../types';
-import { reach } from './socket';
+import { liveSocket, reach } from './socket';
 import type { DataProvider, Quote, SymbolInfo } from './types';
 
 // Binance's public market-data-only endpoints. No API key or account needed.
@@ -119,40 +119,18 @@ export class BinanceProvider implements DataProvider {
 
     // …then one combined stream of 24h mini tickers for all symbols.
     const streams = list.map((s) => `${s.toLowerCase()}@miniTicker`).join('/');
-    let ws: WebSocket | null = null;
-    let stopped = false;
-    let attempt = 0;
-    let retryTimer: ReturnType<typeof setTimeout> | undefined;
-    const connect = () => {
-      ws = new WebSocket(`${WS_URL.replace(/\/ws$/, '')}/stream?streams=${streams}`);
-      ws.onmessage = (ev) => {
-        attempt = 0;
-        const d = (JSON.parse(String(ev.data)) as { data?: { s: string; c: string; o: string } }).data;
+    return liveSocket(`${WS_URL.replace(/\/ws$/, '')}/stream?streams=${streams}`, {
+      onMessage: (msg) => {
+        const d = (msg as { data?: { s: string; c: string; o: string } }).data;
         if (d) onQuote(toQuote(d.s, d.c, d.o));
-      };
-      ws.onclose = () => {
-        if (!stopped) retryTimer = setTimeout(connect, Math.min(30_000, 1000 * 2 ** attempt++));
-      };
-    };
-    connect();
-    return () => {
-      stopped = true;
-      clearTimeout(retryTimer);
-      ws?.close();
-    };
+      },
+    });
   }
 
   subscribe(symbol: string, tf: Timeframe, onCandle: (candle: Candle) => void): () => void {
-    let ws: WebSocket | null = null;
-    let stopped = false;
-    let attempt = 0;
-    let retryTimer: ReturnType<typeof setTimeout> | undefined;
-
-    const connect = () => {
-      ws = new WebSocket(`${WS_URL}/${symbol.toLowerCase()}@kline_${tf}`);
-      ws.onmessage = (ev) => {
-        attempt = 0;
-        const k = (JSON.parse(String(ev.data)) as KlineMessage).k;
+    return liveSocket(`${WS_URL}/${symbol.toLowerCase()}@kline_${tf}`, {
+      onMessage: (msg) => {
+        const k = (msg as KlineMessage).k;
         if (!k) return;
         onCandle({
           time: Math.floor(k.t / 1000),
@@ -162,20 +140,8 @@ export class BinanceProvider implements DataProvider {
           close: Number(k.c),
           volume: Number(k.v),
         });
-      };
-      ws.onclose = () => {
-        if (stopped) return;
-        // Reconnect with exponential backoff, capped at 30 s.
-        retryTimer = setTimeout(connect, Math.min(30_000, 1000 * 2 ** attempt++));
-      };
-    };
-
-    connect();
-    return () => {
-      stopped = true;
-      clearTimeout(retryTimer);
-      ws?.close();
-    };
+      },
+    });
   }
 }
 

@@ -591,3 +591,33 @@ test('draws a fixed range volume profile, sets its rows, and keeps it after a re
   await app.keyboard.press('Delete');
   await expect(rows).toHaveCount(0);
 });
+
+test('a rectangle gets a middle line from its bar, kept after a reload', async ({ app }) => {
+  const area = await plotArea(app);
+  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.keyboard.press('Alt+R');
+  await app.mouse.click(area.x + area.width * 0.3, area.y + area.height * 0.3);
+  await app.mouse.click(area.x + area.width * 0.6, area.y + area.height * 0.6);
+
+  const bar = app.locator('#styleBar');
+  await expect(bar).toBeVisible();
+  const mid = bar.locator('.sb-button[title="Middle line"], .sb-button[data-tip="Middle line"]');
+  await expect(mid).toBeVisible();
+  await expect(mid).not.toHaveClass(/active/);
+  await mid.click();
+  await expect(mid).toHaveClass(/active/);
+
+  // Not offered on other drawings: a trend line's bar has no middle line.
+  await app.keyboard.press('Escape');
+  await app.keyboard.press('Alt+T');
+  await app.mouse.click(area.x + area.width * 0.2, area.y + area.height * 0.8);
+  await app.mouse.click(area.x + area.width * 0.25, area.y + area.height * 0.7);
+  await expect(bar).toBeVisible();
+  await expect(mid).toBeHidden();
+
+  await app.reload();
+  await expect(app.locator('#legend')).toContainText('BTCUSDT');
+  await showDrawingsList(app);
+  await app.locator('#drawingsList .dl-name', { hasText: 'Rectangle' }).click();
+  await expect(mid).toHaveClass(/active/);
+});

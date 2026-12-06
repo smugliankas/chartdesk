@@ -1,7 +1,11 @@
+import { onWake } from './wake';
+
 /**
  * A WebSocket that reconnects on its own (backoff 1 s, 2 s, 4 s … up to 30 s) until stopped.
  * `onOpen` runs on every (re)connect, for sending subscriptions. With `ping`, that message is
  * sent every `pingMs` to keep the connection alive (Bybit closes quiet connections).
+ * After a wake from sleep or when the network comes back (src/providers/wake.ts) it connects
+ * again at once, since the old connection may be dead without having closed.
  */
 export function liveSocket(
   url: string,
@@ -38,9 +42,26 @@ export function liveSocket(
     };
   };
 
+  /** Drops the connection that may be dead and opens a new one now. */
+  const renew = () => {
+    if (stopped) return;
+    clearTimeout(retryTimer);
+    clearInterval(pingTimer);
+    const old = ws;
+    if (old) {
+      old.onclose = null;
+      old.onmessage = null;
+      old.close();
+    }
+    attempt = 0;
+    connect();
+  };
+
   connect();
+  const stopWake = onWake(renew);
   return () => {
     stopped = true;
+    stopWake();
     clearTimeout(retryTimer);
     clearInterval(pingTimer);
     ws?.close();

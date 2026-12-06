@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Rectangle: a middle line, from the new button on its bar (a dashed line across the box's
+  middle, for the 50% of a range or a fair value gap). Kept in templates like its other looks.
+- Live prices come back by themselves after the computer sleeps or the network changes. A
+  connection could die quietly then, without closing, so prices stood still and alerts
+  stayed silent until the chart was reloaded. Bars missed while away are fetched and filled
+  in, so the chart has no hole.
+- Desktop app: an alert's sound plays even before anything in the window was clicked (after
+  the app starts with its window closed, for example). Alerts that fire together sound once
+  instead of over each other.
+
 ## v0.11.0
 
 Volume profiles per session and over a range you pick, and a calmer brush with ⌘/Ctrl held.

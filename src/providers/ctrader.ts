@@ -1,5 +1,6 @@
 import type { Candle, Timeframe } from '../types';
 import type { BrokerAccount, DataProvider, Quote, SymbolInfo } from './types';
+import { onWake } from './wake';
 
 // cTrader Open API (Spotware), JSON over WebSocket: prices from the person's own broker.
 // Desktop app only: signing in needs the app's secret and a local redirect (see src-tauri/src/ctrader.rs).
@@ -218,6 +219,7 @@ export class CTraderProvider implements DataProvider {
 
   constructor(private readonly deps: CTraderDeps) {
     const self = this;
+    onWake(() => this.renewAfterWake());
     this.account = {
       isConnected: () => this.stored() !== null,
       label: () => {
@@ -673,6 +675,18 @@ export class CTraderProvider implements DataProvider {
     if (ws !== this.socket) return;
     this.closeSocket();
     this.scheduleReconnect();
+  }
+
+  /**
+   * After a wake from sleep or a network change the connection may be dead without having
+   * closed: drop it, and connect again at once if live prices are wanted.
+   */
+  private renewAfterWake(): void {
+    if (!this.socket) return;
+    this.closeSocket();
+    if (this.spotSubs.size === 0 && this.barSubs.size === 0) return;
+    this.reconnectDelay = 1000;
+    this.ensureReady().catch(() => this.scheduleReconnect());
   }
 
   /** Keeps live prices coming: reconnects (waiting longer each time) while something is subscribed. */

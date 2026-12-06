@@ -490,6 +490,14 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
         ctx.fillStyle = color;
         ctx.globalAlpha = 1;
         ctx.strokeRect(x, y, w, h);
+        if (d.midLine) {
+          ctx.save();
+          ctx.lineWidth = 1;
+          ctx.globalAlpha = 0.7;
+          ctx.setLineDash([4, 4]);
+          line(ctx, x, y + h / 2, x + w, y + h / 2);
+          ctx.restore();
+        }
         break;
       }
 

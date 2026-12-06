@@ -282,6 +282,29 @@ export class ChartController {
     return add.length;
   }
 
+  /**
+   * Puts the latest bars from the source over the chart's own (after the live feed was away:
+   * bars it missed, and the last ones' final prices), without moving what the user is looking
+   * at; a view that showed the last bar keeps showing it. Returns how many bars were added.
+   */
+  mergeRecent(recent: Candle[]): number {
+    if (recent.length === 0 || this.data.length === 0) return 0;
+    const from = recent[0].time;
+    const keep = this.data.filter((c) => c.time < from);
+    const merged = [...keep, ...recent.filter((c, i) => i === 0 || c.time > recent[i - 1].time)];
+    const added = merged.length - this.data.length;
+    const ts = this.chart.timeScale();
+    const range = ts.getVisibleLogicalRange();
+    const followLast = this.isLastBarVisible();
+    this.data = merged;
+    this.pushToSeries();
+    if (range) {
+      const shift = followLast ? Math.max(0, added) : 0;
+      ts.setVisibleLogicalRange({ from: range.from + shift, to: range.to + shift });
+    }
+    return added;
+  }
+
   private pushToSeries(): void {
     this.times = this.data.map((c) => c.time);
     this.candles.setData(this.data.map(toCandleData));
