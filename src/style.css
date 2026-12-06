@@ -1846,6 +1846,26 @@ body.light #tooltip {
   text-transform: none;
 }
 
+/* Volume profile settings: a number per row, its name on the left. */
+.profile-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.profile-menu label {
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  cursor: default;
+}
+
+.profile-menu input[type='number'] {
+  width: 72px;
+  height: 26px;
+}
+
 .label-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

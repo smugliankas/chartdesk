@@ -529,3 +529,65 @@ test('draws a Fibonacci extension with three clicks and picks its levels', async
   await expect(level('4.236')).not.toBeChecked();
   await expect(level('1.618')).toBeChecked();
 });
+
+test('draws a fixed range volume profile, sets its rows, and keeps it after a reload', async ({ app }) => {
+  const area = await plotArea(app);
+  // From the measuring tools' group (long, short, ranges), as in TradingView.
+  const group = app.locator('#sidebar .tool-group').filter({ has: app.locator('[data-tip^="Long position"]') });
+  await group.locator('.tool-more').click();
+  await app.locator('.context-menu .context-item', { hasText: 'Fixed range volume profile' }).click();
+  await app.mouse.click(area.x + area.width * 0.3, area.y + area.height * 0.5);
+  await app.mouse.click(area.x + area.width * 0.6, area.y + area.height * 0.5);
+
+  await showDrawingsList(app);
+  const rows = app.locator('#drawingsList .dl-name');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Fixed range volume profile');
+
+  // Selected once drawn: its colors and settings in the style bar, not a text or font.
+  const bar = app.locator('#styleBar');
+  await expect(bar).toBeVisible();
+  const tip = (t: string) => bar.locator(`.sb-button[title="${t}"], .sb-button[data-tip="${t}"]`);
+  await expect(tip('Up volume color')).toBeVisible();
+  await expect(tip('Down volume color')).toBeVisible();
+  await expect(tip('Text on the drawing')).toBeHidden();
+  await tip('Rows, value area and width').click();
+  const field = (name: string) => bar.locator(`.profile-menu input[name="${name}"]`);
+  await expect(field('rows')).toHaveValue('24');
+  await expect(field('valueArea')).toHaveValue('70');
+  await expect(field('widthPct')).toHaveValue('30');
+  await field('rows').fill('12');
+  await field('rows').press('Enter');
+  // More than 100% is brought back to 100.
+  await tip('Rows, value area and width').click();
+  await field('valueArea').fill('150');
+  await field('valueArea').press('Enter');
+  await tip('Rows, value area and width').click();
+  await expect(field('rows')).toHaveValue('12');
+  await expect(field('valueArea')).toHaveValue('100');
+
+  // Undo takes the value area back, then the rows.
+  await app.keyboard.press('Escape');
+  await rows.first().click();
+  await app.keyboard.press('ControlOrMeta+KeyZ');
+  await app.keyboard.press('ControlOrMeta+KeyZ');
+  if (!(await bar.isVisible())) await rows.first().click();
+  await tip('Rows, value area and width').click();
+  await expect(field('rows')).toHaveValue('24');
+  await expect(field('valueArea')).toHaveValue('70');
+  await app.keyboard.press('ControlOrMeta+Shift+KeyZ');
+  await app.keyboard.press('Escape');
+
+  // Saved with the symbol's drawings, settings included.
+  await app.reload();
+  await expect(app.locator('#legend')).toContainText('BTCUSDT');
+  await showDrawingsList(app);
+  await expect(rows).toHaveCount(1);
+  await rows.first().click();
+  await tip('Rows, value area and width').click();
+  await expect(field('rows')).toHaveValue('12');
+  await app.keyboard.press('Escape');
+  await rows.first().click();
+  await app.keyboard.press('Delete');
+  await expect(rows).toHaveCount(0);
+});

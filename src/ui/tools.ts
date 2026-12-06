@@ -24,6 +24,8 @@ export const ICONS = {
   channel: svg('<path d="M3 15L16 4M8 20L21 9"/><path d="M5.5 17.5l13-11" stroke-dasharray="2 2.2"/>'),
   pricerange: svg('<path d="M4 4h16M4 20h16M12 7v10M9 9.5L12 6.5l3 3M9 14.5l3 3 3-3"/>'),
   daterange: svg('<path d="M4 4v16M20 4v16M7 12h10M9.5 9L6.5 12l3 3M14.5 9l3 3-3 3"/>'),
+  // Rows of volume growing from the range's left edge, the longest (the point of control) in the middle.
+  vprofile: svg('<path d="M4 3v18M20 3v18" stroke-dasharray="2 2"/><path d="M4 6h5M4 9.5h9M4 13h13M4 16.5h8M4 20h4"/>'),
   brush: svg('<path d="M20.5 3.5 11 13"/><path d="M11 13c-1.9-1.4-4.7-.6-5.4 1.6-.5 1.7-1.2 3.3-3.1 4.2 2.6 1.6 6.4 1.4 8.2-.6 1.2-1.4 1.3-3.6.3-5.2z"/>'),
   more: '<svg viewBox="0 0 6 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5L4.5 5l-3 3.5"/></svg>',
   vline: svg('<path d="M12 3v18"/><circle cx="12" cy="12" r="1.6"/>'),
@@ -92,6 +94,7 @@ export const TOOLS: readonly ToolDef[] = [
   { id: 'short', title: 'Short position', key: 'KeyS' },
   { id: 'pricerange', title: 'Price range' },
   { id: 'daterange', title: 'Date range' },
+  { id: 'vprofile', title: 'Fixed range volume profile' },
   { id: 'measure', title: 'Measure', key: 'KeyM', keyLabel: 'Shift + click' },
   { id: 'text', title: 'Text', key: 'KeyN' },
 ];
@@ -110,7 +113,7 @@ export const TOOL_GROUPS: readonly (readonly ToolId[])[] = [
   ['fib', 'fibext', 'channel'],
   ['rect'],
   ['brush'],
-  ['long', 'short', 'pricerange', 'daterange', 'measure'],
+  ['long', 'short', 'pricerange', 'daterange', 'vprofile', 'measure'],
   ['text'],
 ];
 

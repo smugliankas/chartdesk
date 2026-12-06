@@ -44,7 +44,8 @@ gaps, liquidity), and it follows TradingView's habits, so it feels familiar from
   symbol and stay in place when you switch timeframes.
 - Trend line, ray, extended line, arrow, horizontal line and ray, vertical and cross line,
   Fibonacci retracement and trend-based extension, parallel channel, rectangle, brush,
-  long/short position, price and date range, text notes.
+  long/short position, price and date range, **fixed range volume profile** (the volume of
+  the bars between two points you pick, with its POC and value area), text notes.
 - Templates (a dashed "FVG" box, a dotted "Liquidity" line), text on lines and boxes, and a
   magnet that snaps to a bar's open, high, low or close.
 - Show a drawing only on the timeframes you choose (for example 4H and above).

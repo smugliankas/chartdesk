@@ -19,6 +19,8 @@ import {
   LINE_STYLES,
   LINE_WIDTHS,
   PALETTE,
+  PROFILE_DEFAULTS,
+  PROFILE_RANGES,
   styleSupport,
   type Drawing,
   type DrawingStyle,
@@ -67,7 +69,7 @@ const TIMEFRAMES_ICON =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>';
 
 /** Which color the palette is currently picking. */
-type ColorTarget = 'color' | 'fillColor' | 'profitColor' | 'lossColor';
+type ColorTarget = 'color' | 'fillColor' | 'profitColor' | 'lossColor' | 'upColor' | 'downColor';
 
 export interface LineAlertHooks {
   /** Whether alerts can be set on this kind of drawing. */
@@ -145,9 +147,13 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
   palette.append(custom);
 
   const currentColor = (target: ColorTarget): string => {
-    const d = withSupport(target === 'color' ? 'color' : target === 'fillColor' ? 'fill' : 'zones') ?? drawings.styleTarget;
+    const kind = target === 'color' ? 'color' : target === 'fillColor' ? 'fill' : target === 'upColor' || target === 'downColor' ? 'profile' : 'zones';
+    const d = withSupport(kind) ?? drawings.styleTarget;
     if (!d) return '#000000';
     if (target === 'color') return d.color;
+    if (target === 'upColor' || target === 'downColor') {
+      return d.type === 'vprofile' ? (d[target] ?? PROFILE_DEFAULTS[target]) : d.color;
+    }
     if (target === 'fillColor') return fillOf(d) ?? d.color;
     if (d.type !== 'long' && d.type !== 'short') return d.color;
     return target === 'profitColor' ? (d.profitColor ?? DEFAULT_PROFIT_COLOR) : (d.lossColor ?? DEFAULT_LOSS_COLOR);
@@ -174,6 +180,58 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
   const zoneGroup = group();
   const profitColor = swatchButton(zoneGroup, 'Target zone color', 'profitColor');
   const lossColor = swatchButton(zoneGroup, 'Stop zone color', 'lossColor');
+
+  // --- volume profile: up and down colors, and its settings ------------------------
+  const profileGroup = group();
+  const upColor = swatchButton(profileGroup, 'Up volume color', 'upColor');
+  const downColor = swatchButton(profileGroup, 'Down volume color', 'downColor');
+  const profileButton = button(profileGroup, ICONS.settings, 'Rows, value area and width', () => {
+    const open = !profileMenu.classList.contains('hidden');
+    closePopovers();
+    if (!open) {
+      profileMenu.style.left = `${profileGroup.offsetLeft}px`;
+      profileMenu.classList.remove('hidden');
+    }
+    syncMenuButtons();
+  });
+  const profileMenu = document.createElement('div');
+  profileMenu.className = 'levels-menu profile-menu hidden';
+  bar.append(profileMenu);
+  const PROFILE_FIELDS = [
+    { key: 'rows', label: 'Rows' },
+    { key: 'valueArea', label: 'Value area %' },
+    { key: 'widthPct', label: 'Width %' },
+  ] as const;
+  const profileInputs = new Map<(typeof PROFILE_FIELDS)[number]['key'], HTMLInputElement>();
+  for (const { key, label: text } of PROFILE_FIELDS) {
+    const row = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'number';
+    const [min, max] = PROFILE_RANGES[key];
+    input.min = String(min);
+    input.max = String(max);
+    input.step = '1';
+    input.name = key;
+    // Shown as it changes (arrows, typing); one undo step when the box is left or Enter pressed.
+    const apply = (live: boolean) => {
+      const v = Number(input.value);
+      if (input.value === '' || !Number.isFinite(v)) return;
+      const clamped = Math.min(max, Math.max(min, key === 'rows' ? Math.round(v) : v));
+      if (!live) input.value = String(clamped);
+      drawings.setStyle({ [key]: clamped }, live);
+    };
+    input.addEventListener('input', () => apply(true));
+    input.addEventListener('change', () => apply(false));
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        apply(false);
+        closePopovers();
+      }
+    });
+    row.append(text, input);
+    profileMenu.append(row);
+    profileInputs.set(key, input);
+  }
 
   // --- line width & style ---------------------------------------------------
   const widthGroup = group();
@@ -477,6 +535,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     tfMenu.classList.add('hidden');
     labelMenu.classList.add('hidden');
     templateMenu.classList.add('hidden');
+    profileMenu.classList.add('hidden');
     syncMenuButtons();
   }
 
@@ -486,6 +545,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     labelButton.classList.toggle('active', open(labelMenu));
     templateButton.classList.toggle('active', open(templateMenu));
     levelsButton.classList.toggle('active', open(levelsMenu));
+    profileButton.classList.toggle('active', open(profileMenu));
     tfButton.classList.toggle('active', !!drawings.styleTarget?.timeframes || open(tfMenu));
   }
   document.addEventListener('keydown', (e) => {
@@ -524,6 +584,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
       font: any('font'),
       fib: any('fib') && sameKind,
       label: any('label') && !many,
+      profile: any('profile'),
     };
     const allLocked = targets.every((t) => t.locked);
     templateGroup.classList.toggle('hidden', many && !sameKind);
@@ -533,6 +594,8 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     widthGroup.classList.toggle('hidden', !support.line);
     lineStyleGroup.classList.toggle('hidden', !support.line);
     fibGroup.classList.toggle('hidden', !support.fib);
+    profileGroup.classList.toggle('hidden', !support.profile);
+    if (!support.profile) profileMenu.classList.add('hidden');
     fontGroup.classList.toggle('hidden', !support.font);
     labelGroup.classList.toggle('hidden', !support.label);
     if (!support.label) labelMenu.classList.add('hidden');
@@ -542,7 +605,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     lockButton.classList.toggle('active', allLocked);
     lockButton.dataset.tip = allLocked ? 'Unlock' : many ? 'Lock them (stops them from being moved)' : 'Lock (stops it from being moved)';
     lockButton.removeAttribute('title');
-    for (const g of [colorGroup, zoneGroup, widthGroup, lineStyleGroup, fibGroup, tfGroup, fontGroup, labelGroup, templateGroup]) g.classList.toggle('locked', allLocked);
+    for (const g of [colorGroup, zoneGroup, profileGroup, widthGroup, lineStyleGroup, fibGroup, tfGroup, fontGroup, labelGroup, templateGroup]) g.classList.toggle('locked', allLocked);
     if (!support.fib) levelsMenu.classList.add('hidden');
 
     const limited = !!d.timeframes;
@@ -563,13 +626,22 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     lineColor.swatch.classList.toggle('ring', support.fill);
     lineColor.swatch.style.background = support.fill ? 'transparent' : colorOf;
     lineColor.swatch.style.borderColor = support.fill ? colorOf : '';
-    lineColor.button.dataset.tip = support.fill ? 'Border color' : 'Color';
+    lineColor.button.dataset.tip = support.fill ? 'Border color' : d.type === 'vprofile' && targets.every((t) => t.type === 'vprofile') ? 'POC color' : 'Color';
     lineColor.button.removeAttribute('title');
     fillColor.button.classList.toggle('hidden', !support.fill);
     fillColor.swatch.style.background = withAlpha(currentColor('fillColor'), 0.55);
     fillColor.swatch.style.borderColor = currentColor('fillColor');
     profitColor.swatch.style.background = currentColor('profitColor');
     lossColor.swatch.style.background = currentColor('lossColor');
+    upColor.swatch.style.background = currentColor('upColor');
+    downColor.swatch.style.background = currentColor('downColor');
+    const profile = targets.find((t) => t.type === 'vprofile');
+    if (profile && profile.type === 'vprofile') {
+      for (const [key, input] of profileInputs) {
+        // Don't overwrite what is being typed.
+        if (document.activeElement !== input) input.value = String(profile[key] ?? PROFILE_DEFAULTS[key]);
+      }
+    }
     const line = withSupport('line') ?? d;
     // With several drawings, a width or style is lit only when they all share it.
     const lines = targets.filter((t) => styleSupport(t.type).line);

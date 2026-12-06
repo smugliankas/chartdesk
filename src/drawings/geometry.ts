@@ -15,6 +15,7 @@ export function handlesOf(d: Drawing): { part: HandlePart; point: Point }[] {
     case 'fib':
     case 'pricerange':
     case 'daterange':
+    case 'vprofile':
       return [
         { part: 'p1', point: d.p1 },
         { part: 'p2', point: d.p2 },
@@ -59,6 +60,7 @@ export function moveHandle(d: Drawing, part: HandlePart, pt: Point): Drawing {
     case 'fib':
     case 'pricerange':
     case 'daterange':
+    case 'vprofile':
       return part === 'p1' ? { ...d, p1: pt } : part === 'p2' ? { ...d, p2: pt } : d;
     case 'hray':
     case 'cross':
@@ -113,6 +115,7 @@ export function moveWhole(d: Drawing, shiftTime: (t: number) => number, dPrice: 
     case 'fib':
     case 'pricerange':
     case 'daterange':
+    case 'vprofile':
     case 'channel':
       return { ...d, p1: shift(d.p1), p2: shift(d.p2) };
     case 'fibext':

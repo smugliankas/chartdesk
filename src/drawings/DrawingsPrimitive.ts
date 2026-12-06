@@ -6,10 +6,12 @@ import type {
   SeriesAttachedParameter,
   Time,
 } from 'lightweight-charts';
-import { APP_FONT, labelTextColor, readable } from '../chart/appearance';
+import { APP_FONT, labelTextColor, readable, withAlpha } from '../chart/appearance';
 import type { ChartController } from '../chart/ChartController';
-import type { Timeframe } from '../types';
+import type { VolumeProfile } from '../indicators/volumeProfile';
+import type { Candle, Timeframe } from '../types';
 import { extendSegment, handlesOf, segmentCrossesRect } from './geometry';
+import { barsBetween, profileSettings, rangeProfile } from './rangeProfile';
 import {
   DEFAULT_FONT_SIZE,
   DEFAULT_LABEL_POS,
@@ -33,6 +35,7 @@ import {
   type LineStyle,
   type Point,
   type Position,
+  type VolumeProfileDrawing,
 } from './model';
 
 type RenderTarget = Parameters<IPrimitivePaneRenderer['draw']>[0];
@@ -67,6 +70,17 @@ export interface ViewWindow {
   high: number;
 }
 
+/** Volume profile rows in the value area are stronger than the rest, as in the indicators. */
+const IN_AREA_ALPHA = 0.5;
+const OUT_AREA_ALPHA = 0.22;
+
+/** A fixed range volume profile worked out for a drawing, and what it was worked out from. */
+interface ProfileEntry {
+  key: string;
+  candles: readonly Candle[];
+  profile: VolumeProfile | null;
+}
+
 const overlaps = (a1: number, a2: number, b1: number, b2: number) => Math.max(a1, a2) >= b1 && Math.min(a1, a2) <= b2;
 
 /**
@@ -83,7 +97,13 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
     private readonly cc: ChartController,
   ) {
     const renderer: IPrimitivePaneRenderer = { draw: (target) => this.draw(target) };
-    this.views = [{ zOrder: () => 'top', renderer: () => renderer }];
+    // Volume profiles' rows go under the candles (as the Volume Profile indicators' do), so the
+    // candles stay readable through them; everything else, their lines included, on top.
+    const below: IPrimitivePaneRenderer = { draw: () => {}, drawBackground: (target) => this.drawBelow(target) };
+    this.views = [
+      { zOrder: () => 'normal', renderer: () => below },
+      { zOrder: () => 'top', renderer: () => renderer },
+    ];
   }
 
   attached(param: SeriesAttachedParameter<Time>): void {
@@ -119,6 +139,47 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
           visible: () => y !== null,
         };
       });
+  }
+
+  /** Fixed range volume profiles by drawing id, worked out again only when their bars or settings change. */
+  private profiles = new Map<string, ProfileEntry>();
+
+  /**
+   * A fixed range volume profile's rows, from the chart's bars between its two times. Kept
+   * until the drawing's range or settings change, the bars are replaced, or (when the range
+   * reaches the last bar) the last bar moves.
+   */
+  profileOf(d: VolumeProfileDrawing): VolumeProfile | null {
+    const candles = this.cc.candlesView();
+    const bars = barsBetween(candles, d.p1.time, d.p2.time);
+    const { rows, valueArea } = profileSettings(d);
+    const n = candles.length;
+    let key = `${bars?.from}:${bars?.to}:${rows}:${valueArea}:${n}`;
+    if (bars && bars.to === n - 1) {
+      const c = candles[n - 1];
+      key += `:${c.time}:${c.high}:${c.low}:${c.close}:${c.volume}`;
+    }
+    const hit = this.profiles.get(d.id);
+    if (hit && hit.key === key && hit.candles === candles) return hit.profile;
+    const profile = rangeProfile(candles, d);
+    this.profiles.set(d.id, { key, candles, profile });
+    return profile;
+  }
+
+  /**
+   * Where a fixed range volume profile sits on screen: from its first bar's left edge to its
+   * last bar's right edge, from its highest row to its lowest. Null when it has no profile.
+   */
+  profileBox(d: VolumeProfileDrawing): { left: number; right: number; top: number; bottom: number; profile: VolumeProfile } | null {
+    const profile = this.profileOf(d);
+    if (!profile) return null;
+    const a = this.cc.timeToX(Math.min(d.p1.time, d.p2.time));
+    const b = this.cc.timeToX(Math.max(d.p1.time, d.p2.time));
+    const top = this.cc.priceToY(profile.rows[profile.rows.length - 1].high);
+    const bottom = this.cc.priceToY(profile.rows[0].low);
+    if (a === null || b === null || top === null || bottom === null) return null;
+    const half = this.cc.chart.timeScale().options().barSpacing / 2;
+    return { left: a - half, right: b + half, top, bottom, profile };
   }
 
   private levelCache: {
@@ -223,6 +284,11 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
         const t2 = Math.max(d.p1.time, d.p2.time, span.to);
         return overlaps(L(t1), L(t2) + 30, w.from, w.to) && overlaps(Math.min(...prices), Math.max(...prices), w.low, w.high);
       }
+      case 'vprofile': {
+        if (!overlaps(L(d.p1.time), L(d.p2.time), w.from - 1, w.to + 1)) return false;
+        const p = this.profileOf(d);
+        return !p || overlaps(p.rows[0].low, p.rows[p.rows.length - 1].high, w.low, w.high);
+      }
       case 'channel':
         return (
           overlaps(L(d.p1.time), L(d.p2.time), w.from, w.to) &&
@@ -244,6 +310,8 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
       const { drawings, preview, selectedIds, editingId, measure, hidden, timeframe, selectBox, replayHidden } = this.source;
       const size = { w: mediaSize.width, h: mediaSize.height };
       const w = this.viewWindow();
+      // Profiles of deleted drawings go.
+      for (const id of this.profiles.keys()) if (id !== preview?.id && !drawings.some((d) => d.id === id)) this.profiles.delete(id);
       if (!hidden) {
         for (const d of drawings) {
           if (d.id === editingId || d.hidden || !shownOn(d, timeframe) || replayHidden?.has(d.id)) continue;
@@ -255,6 +323,24 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
       if (preview) this.drawOne(ctx, size, preview, true);
       if (measure) this.drawMeasure(ctx, measure.p1, measure.p2);
       if (selectBox) drawSelectBox(ctx, selectBox);
+    });
+  }
+
+  /** The rows of the fixed range volume profiles on screen (under the candles). */
+  private drawBelow(target: RenderTarget): void {
+    const { drawings, preview, selectedIds, editingId, hidden, timeframe, replayHidden } = this.source;
+    const list = hidden ? [] : drawings.filter((d) => d.type === 'vprofile' && d.id !== editingId && !d.hidden && shownOn(d, timeframe) && !replayHidden?.has(d.id));
+    if (preview?.type === 'vprofile') list.push(preview);
+    if (list.length === 0) return;
+    const w = this.viewWindow();
+    target.useMediaCoordinateSpace(({ context: ctx }) => {
+      for (const d of list) {
+        if (d.type !== 'vprofile') continue;
+        const selected = d === preview || selectedIds.includes(d.id);
+        if (!selected && w && !this.inView(d, w)) continue;
+        this.drawProfileRows(ctx, d, selected);
+      }
+      resetState(ctx);
     });
   }
 
@@ -354,6 +440,10 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
         this.drawRange(ctx, d.type, d.p1, d.p2, a, b, color);
         break;
       }
+
+      case 'vprofile':
+        this.drawProfile(ctx, d, color, selected);
+        break;
 
       case 'brush': {
         const pts = d.points.map((p) => this.xy(p)).filter((p): p is { x: number; y: number } => p !== null);
@@ -592,6 +682,84 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
     }
     ctx.fillText(d.label!, inset, ty);
     ctx.restore();
+  }
+
+  /**
+   * Fixed range volume profile, over the candles (its rows are under them: drawProfileRows): the
+   * POC as a line across the range in the drawing's color, line width and style, the value
+   * area's top and bottom (VAH, VAL) dotted. With no bars in it, its two ends are drawn while
+   * selected, so it can still be found and moved.
+   */
+  private drawProfile(ctx: CanvasRenderingContext2D, d: VolumeProfileDrawing, color: string, selected: boolean): void {
+    const box = this.profileBox(d);
+    if (!box) {
+      if (!selected) return;
+      ctx.save();
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      for (const t of [d.p1.time, d.p2.time]) {
+        const x = this.cc.timeToX(t);
+        const y1 = this.cc.priceToY(d.p1.price);
+        const y2 = this.cc.priceToY(d.p2.price);
+        if (x !== null && y1 !== null && y2 !== null) line(ctx, x, Math.min(y1, y2) - 20, x, Math.max(y1, y2) + 20);
+      }
+      ctx.restore();
+      return;
+    }
+    const { profile } = box;
+    const { upColor } = profileSettings(d);
+    const left = Math.round(box.left);
+    const right = Math.round(box.right);
+    const across = (price: number) => {
+      const y = this.cc.priceToY(price);
+      if (y === null) return;
+      const py = Math.round(y) + (ctx.lineWidth % 2 ? 0.5 : 0);
+      line(ctx, left, py, right, py);
+    };
+    ctx.save();
+    ctx.strokeStyle = withAlpha(upColor, 0.7);
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2, 2]);
+    across(profile.rows[profile.vaHigh].high);
+    across(profile.rows[profile.vaLow].low);
+    ctx.restore();
+    const poc = profile.rows[profile.poc];
+    ctx.strokeStyle = color;
+    across((poc.low + poc.high) / 2);
+  }
+
+  /**
+   * A fixed range volume profile's rows (drawn under the candles): a bar per row from the
+   * range's first bar to the right, up volume and down volume side by side, the longest (the
+   * point of control) `widthPct` of the range wide. Selected, the range is shaded lightly.
+   */
+  private drawProfileRows(ctx: CanvasRenderingContext2D, d: VolumeProfileDrawing, selected: boolean): void {
+    const box = this.profileBox(d);
+    if (!box) return;
+    const { profile } = box;
+    const { widthPct, upColor, downColor } = profileSettings(d);
+    const left = Math.round(box.left);
+    const right = Math.round(box.right);
+    if (selected) {
+      ctx.fillStyle = withAlpha(upColor, 0.07);
+      ctx.fillRect(left, box.top, right - left, box.bottom - box.top);
+    }
+    const full = ((right - left) * widthPct) / 100;
+    profile.rows.forEach((row, k) => {
+      const top = this.cc.priceToY(row.high);
+      const bottom = this.cc.priceToY(row.low);
+      if (top === null || bottom === null) return;
+      // A pixel between rows, when they are tall enough to spare it.
+      const y = Math.round(top);
+      const h = Math.max(1, Math.round(bottom) - y - (bottom - top >= 3 ? 1 : 0));
+      const alpha = k >= profile.vaLow && k <= profile.vaHigh ? IN_AREA_ALPHA : OUT_AREA_ALPHA;
+      const upWidth = (row.up / profile.max) * full;
+      const downWidth = (row.down / profile.max) * full;
+      ctx.fillStyle = withAlpha(upColor, alpha);
+      ctx.fillRect(left, y, upWidth, h);
+      ctx.fillStyle = withAlpha(downColor, alpha);
+      ctx.fillRect(left + upWidth, y, downWidth, h);
+    });
   }
 
   /** Price range: the distance between two prices. Date range: the bars and time between two dates. */

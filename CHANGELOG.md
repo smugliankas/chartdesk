@@ -10,6 +10,19 @@
   with their hours in a time zone you choose (New York time to start: Asia 19:00–03:00, London
   03:00–08:00, New York 08:00–17:00, one after another so the profiles don't overlap). Shown on
   charts of an hour a bar or less, like the sessions.
+- Fixed range volume profile (drawing tools, in the group with long/short position and the
+  price and date ranges): click where the range starts and where it ends, and the volume of the
+  bars between them is drawn over that range, row by row in price, with its point of control
+  (POC) as a line across it and the value area's top and bottom (VAH, VAL) dotted, as in
+  TradingView. Like any drawing it is kept with the symbol, can be moved, reshaped from its two
+  ends, locked, hidden, deleted and undone, and follows a new bar when its range reaches the
+  last one. Its bar sets the up and down volume colors, the POC's color, width and style, and
+  (the gear) the rows, value area % and width (a share of the range's width). The profile is
+  drawn under the candles, so they stay readable.
+- Setting a drawing's style to what it already has (Enter in a box, then leaving it) no longer
+  adds an undo step that changes nothing.
+- The app's script is split in two (the chart library on its own), so neither goes over 500 kB
+  and an update of the app alone leaves the library's file in the cache.
 - Brush: holding ⌘/Ctrl no longer makes the crosshair jump to the candles' open, high, low
   and close (the magnet). The brush never used the magnet, but the jumping crosshair looked as
   if the stroke would snap to the candles. The magnet setting does not move it either.

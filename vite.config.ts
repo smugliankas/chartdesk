@@ -38,5 +38,14 @@ export default defineConfig({
     // Symbol icons (flags, coins: src/symbols/icon.ts) stay files next to the page, loaded when
     // one is shown, instead of going into the app's script.
     assetsInlineLimit: (file) => (/node_modules\/(flag-icons|cryptocurrency-icons)\//.test(file) ? false : undefined),
+    // The chart library is its own file, next to the app's script: each stays under Vite's
+    // 500 kB warning, and an app-only change leaves the library's file (and its cache) alone.
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{ name: 'lightweight-charts', test: /node_modules[\\/](lightweight-charts|fancy-canvas)[\\/]/ }],
+        },
+      },
+    },
   },
 });

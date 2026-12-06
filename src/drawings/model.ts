@@ -79,6 +79,24 @@ export type ParallelChannel = Base & { type: 'channel'; p1: Point; p2: Point; of
 export type PriceRange = Base & { type: 'pricerange'; p1: Point; p2: Point };
 /** Measures the time (bars) from p1 to p2. */
 export type DateRange = Base & { type: 'daterange'; p1: Point; p2: Point };
+/**
+ * Fixed range volume profile: the volume of the bars from p1's time to p2's, row by row in
+ * price, drawn over that range (TradingView's tool of the same name). Only the times pick the
+ * bars; the points' prices are where the handles sit. `color` is the point of control's.
+ */
+export type VolumeProfileDrawing = Base & {
+  type: 'vprofile';
+  p1: Point;
+  p2: Point;
+  /** Number of price rows. */
+  rows?: number;
+  /** The value area's share of the volume, in percent. */
+  valueArea?: number;
+  /** How far the longest row reaches, in percent of the range's width. */
+  widthPct?: number;
+  upColor?: string;
+  downColor?: string;
+};
 /** A freehand line. Times can fall between bars. */
 export type Brush = Base & { type: 'brush'; points: Point[] };
 export type VerticalLine = Base & { type: 'vline'; time: number };
@@ -112,17 +130,18 @@ export type Drawing =
   | DateRange
   | Brush
   | TextNote
-  | Position;
+  | Position
+  | VolumeProfileDrawing;
 
 export type DrawingType = Drawing['type'];
 /** Drawn with two clicks and reshaped by two handles, p1 and p2. */
-export type TwoPointDrawing = TrendLine | Ray | ExtendedLine | Arrow | Rectangle | FibRetracement | PriceRange | DateRange;
+export type TwoPointDrawing = TrendLine | Ray | ExtendedLine | Arrow | Rectangle | FibRetracement | PriceRange | DateRange | VolumeProfileDrawing;
 export type TwoPointType = TwoPointDrawing['type'];
 
 /** `measure` is a temporary ruler; it is never saved. */
 export type ToolId = 'cursor' | 'measure' | DrawingType;
 
-export const TWO_POINT_TYPES: readonly TwoPointType[] = ['trend', 'ray', 'extended', 'arrow', 'rect', 'fib', 'pricerange', 'daterange'];
+export const TWO_POINT_TYPES: readonly TwoPointType[] = ['trend', 'ray', 'extended', 'arrow', 'rect', 'fib', 'pricerange', 'daterange', 'vprofile'];
 
 export function isTwoPointType(t: ToolId): t is TwoPointType {
   return (TWO_POINT_TYPES as readonly string[]).includes(t);
@@ -161,7 +180,13 @@ export const DEFAULT_COLORS: Record<DrawingType, string> = {
   text: '#e6e9ef',
   long: '#26a69a',
   short: '#ef5350',
+  vprofile: '#ff5252',
 };
+
+/** A new fixed range volume profile's settings, as the Volume Profile indicators have them. */
+export const PROFILE_DEFAULTS = { rows: 24, valueArea: 70, widthPct: 30, upColor: '#2962ff', downColor: '#fbc02d' } as const;
+/** What the settings may be set to. */
+export const PROFILE_RANGES = { rows: [1, 500], valueArea: [1, 100], widthPct: [5, 100] } as const;
 
 /** The style properties a user can change. */
 export interface DrawingStyle {
@@ -178,6 +203,12 @@ export interface DrawingStyle {
   label?: string;
   labelPos?: LabelPos;
   labelSize?: number;
+  /** Fixed range volume profile: its settings and the colors of up and down volume. */
+  rows?: number;
+  valueArea?: number;
+  widthPct?: number;
+  upColor?: string;
+  downColor?: string;
 }
 
 /** A named style for one kind of drawing (e.g. a dashed rectangle called "FVG"), kept for reuse. */
@@ -213,6 +244,8 @@ export interface StyleSupport {
   fib: boolean;
   /** Text on the drawing, with a position. */
   label: boolean;
+  /** Volume profile: up and down colors, rows, value area, width. */
+  profile: boolean;
 }
 
 /** Which style controls apply to a drawing type. */
@@ -220,23 +253,26 @@ export function styleSupport(type: DrawingType): StyleSupport {
   switch (type) {
     case 'long':
     case 'short':
-      return { color: false, line: false, font: false, zones: true, fill: false, fib: false, label: false };
+      return { color: false, line: false, font: false, zones: true, fill: false, fib: false, label: false, profile: false };
     case 'text':
-      return { color: true, line: false, font: true, zones: false, fill: false, fib: false, label: false };
+      return { color: true, line: false, font: true, zones: false, fill: false, fib: false, label: false, profile: false };
     case 'fib':
     case 'fibext':
-      return { color: true, line: true, font: false, zones: false, fill: false, fib: true, label: false };
+      return { color: true, line: true, font: false, zones: false, fill: false, fib: true, label: false, profile: false };
     case 'pricerange':
     case 'daterange':
-      return { color: true, line: false, font: false, zones: false, fill: false, fib: false, label: false };
+      return { color: true, line: false, font: false, zones: false, fill: false, fib: false, label: false, profile: false };
+    case 'vprofile':
+      // The color and line are the point of control's.
+      return { color: true, line: true, font: false, zones: false, fill: false, fib: false, label: false, profile: true };
     case 'brush':
-      return { color: true, line: true, font: false, zones: false, fill: false, fib: false, label: false };
+      return { color: true, line: true, font: false, zones: false, fill: false, fib: false, label: false, profile: false };
     case 'rect':
     case 'channel':
-      return { color: true, line: true, font: false, zones: false, fill: true, fib: false, label: true };
+      return { color: true, line: true, font: false, zones: false, fill: true, fib: false, label: true, profile: false };
     default:
       // Lines, rays, arrows, horizontal and vertical lines, cross lines.
-      return { color: true, line: true, font: false, zones: false, fill: false, fib: false, label: true };
+      return { color: true, line: true, font: false, zones: false, fill: false, fib: false, label: true, profile: false };
   }
 }
 

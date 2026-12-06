@@ -30,6 +30,7 @@ import {
   type DrawingStyle,
   type DrawingTemplate,
   type DrawingType,
+  PROFILE_DEFAULTS,
   type FibExtension,
   type ParallelChannel,
   type Point,
@@ -287,7 +288,10 @@ export class DrawingManager implements DrawingSource {
       const c = changes.get(x.id);
       return c ? ({ ...x, ...c } as Drawing) : x;
     });
-    if (!live) {
+    // A box's Enter and its "change" when it is left both set the same value: one undo step.
+    const was = new Map(before.map((x) => [x.id, x]));
+    const same = !live && this.drawings.every((x) => !changes.has(x.id) || JSON.stringify(x) === JSON.stringify(was.get(x.id)));
+    if (!live && !same) {
       this.pushHistory(before);
       this.save();
       // New drawings take the look, not the words: the text stays with this drawing (or a template).
@@ -1020,6 +1024,12 @@ export class DrawingManager implements DrawingSource {
         const [x1, y1, x2, y2] = extendSegment(a.x, a.y, b.x, b.y, reach, d.type === 'extended');
         return distToSegment(x, y, x1, y1, x2, y2) <= LINE_TOLERANCE;
       }
+      case 'vprofile': {
+        // Its profile, or the range's ends when no bars lie between them.
+        const box = this.primitive.profileBox(d);
+        if (!box) return Math.abs(x - a.x) <= LINE_TOLERANCE || Math.abs(x - b.x) <= LINE_TOLERANCE;
+        return x >= box.left && x <= box.right && y >= box.top - LINE_TOLERANCE && y <= box.bottom + LINE_TOLERANCE;
+      }
       case 'rect':
       case 'pricerange':
       case 'daterange':
@@ -1436,6 +1446,13 @@ export class DrawingManager implements DrawingSource {
         const y2 = Y(d.sl);
         return x1 !== null && x2 !== null && y1 !== null && y2 !== null && boxOverlap(x1, y1, x2, y2);
       }
+      case 'vprofile': {
+        const b = this.primitive.profileBox(d);
+        if (b) return boxOverlap(b.left, b.top, b.right, b.bottom);
+        const a = this.xy(d.p1);
+        const c = this.xy(d.p2);
+        return !!a && !!c && boxOverlap(a.x, a.y, c.x, c.y);
+      }
       default: {
         // Rectangle, Fibonacci, price and date ranges: the area between their two points.
         const a = this.xy(d.p1);
@@ -1506,12 +1523,13 @@ function lookDefaults(type: DrawingType, color: string): DrawingStyle {
     ...(s.fill ? { fillColor: color } : {}),
     ...(s.fib && (type === 'fib' || type === 'fibext') ? { levels: [...fibDefaultLevels(type)], trendLine: true } : {}),
     ...(s.label ? { labelPos: DEFAULT_LABEL_POS, labelSize: DEFAULT_LABEL_SIZE } : {}),
+    ...(s.profile ? { ...PROFILE_DEFAULTS } : {}),
   };
 }
 
 /** The style properties a drawing has set (what a template keeps). */
 function styleOf(d: Drawing): DrawingStyle {
-  const keys = ['color', 'width', 'lineStyle', 'fontSize', 'profitColor', 'lossColor', 'fillColor', 'levels', 'trendLine', 'label', 'labelPos', 'labelSize'] as const;
+  const keys = ['color', 'width', 'lineStyle', 'fontSize', 'profitColor', 'lossColor', 'fillColor', 'levels', 'trendLine', 'label', 'labelPos', 'labelSize', 'rows', 'valueArea', 'widthPct', 'upColor', 'downColor'] as const;
   const out: Record<string, unknown> = {};
   for (const k of keys) {
     const v = (d as unknown as Record<string, unknown>)[k];
@@ -1541,5 +1559,10 @@ function drawingStyleFor(d: Drawing, patch: DrawingStyle): DrawingStyle {
   if (support.label && patch.label !== undefined) clean.label = patch.label;
   if (support.label && patch.labelPos) clean.labelPos = patch.labelPos;
   if (support.label && patch.labelSize) clean.labelSize = patch.labelSize;
+  if (support.profile) {
+    for (const k of ['rows', 'valueArea', 'widthPct'] as const) if (patch[k] !== undefined && Number.isFinite(patch[k])) clean[k] = patch[k];
+    if (patch.upColor) clean.upColor = patch.upColor;
+    if (patch.downColor) clean.downColor = patch.downColor;
+  }
   return clean;
 }
