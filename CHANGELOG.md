@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.12.0
+
+ChartDesk in Turkish, live prices that come back after sleep, and a middle line for rectangles.
 
 - ChartDesk speaks Turkish: Settings → Appearance → Language. The first start follows the
   computer's language (Turkish on a Turkish system), else English; a change applies after a
