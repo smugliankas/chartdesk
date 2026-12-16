@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- A mouse wheel that clicks moves the chart evenly while it turns: each click carries on from
+  the speed of the one before, instead of the chart speeding up at every click and slowing down
+  before the next (it felt like bumps in the road). Shift + wheel (sideways) gets the same
+  glide; it was treated like a trackpad before.
+
 ## v0.13.2
 
 An even shorter, softer settle after a drag.

@@ -17,8 +17,13 @@ import type { AutoscaleInfo, IChartApi, LogicalRange } from 'lightweight-charts'
 export const TUNING = {
   /** Trackpads (and Mac mice): many small events, the OS adds momentum itself. */
   trackpadTau: 45,
-  /** Wheels that click (Windows, most mice): a few big steps, turned into a glide. */
-  notchTau: 110,
+  /**
+   * Wheels that click (Windows, most mice): a few big steps, turned into a glide by a spring
+   * (critically damped; this is 1/ω in ms). A spring keeps the speed when the next click comes,
+   * so a turning wheel moves the chart evenly; plain easing sped up at each click and slowed down
+   * before the next, which felt like bumps in the road.
+   */
+  notchSpring: 70,
   /** Price scale auto-fit. */
   priceTau: 110,
   /** Sideways: chart pixels moved per wheel pixel. */
@@ -44,13 +49,20 @@ export const TUNING = {
 export type WheelKind = 'trackpad' | 'notch';
 
 /** Whether a wheel event comes from a trackpad (small, smooth deltas) or a wheel that clicks. */
-export function wheelKind(e: Pick<WheelEvent, 'deltaMode' | 'deltaX' | 'deltaY'> & { wheelDeltaY?: number }, previous: WheelKind | null): WheelKind {
+export function wheelKind(
+  e: Pick<WheelEvent, 'deltaMode' | 'deltaX' | 'deltaY'> & { wheelDeltaY?: number; wheelDeltaX?: number },
+  previous: WheelKind | null,
+): WheelKind {
   if (e.deltaMode !== 0) return 'notch';
   // In the middle of a trackpad gesture a delta can happen to look like a click: stay with it.
   if (previous === 'trackpad') return 'trackpad';
-  const legacy = e.wheelDeltaY;
-  if (e.deltaX === 0 && legacy !== undefined && legacy !== 0 && legacy % 120 === 0) return 'notch';
-  if (e.deltaX === 0 && Math.abs(e.deltaY) >= 50 && Number.isInteger(e.deltaY)) return 'notch';
+  // One axis only (Shift turns a wheel's click sideways), in whole steps of 120 or big whole pixels.
+  const legacyY = e.wheelDeltaY;
+  const legacyX = e.wheelDeltaX;
+  const click = (d: number, legacy: number | undefined) =>
+    (legacy !== undefined && legacy !== 0 && legacy % 120 === 0) || (Math.abs(d) >= 50 && Number.isInteger(d));
+  if (e.deltaX === 0 && click(e.deltaY, legacyY)) return 'notch';
+  if (e.deltaY === 0 && click(e.deltaX, legacyX)) return 'notch';
   return 'trackpad';
 }
 
@@ -109,6 +121,19 @@ export function dragGlide(samples: readonly DragSample[], end: DragSample, width
   return (Math.sign(bars) * px) / spacing;
 }
 
+/**
+ * One frame of a critically damped spring pulling `x` (moving at `v` per ms) toward `target`,
+ * after `dt` ms with 1/ω = `w` ms. Returns the new position and speed.
+ */
+export function springStep(x: number, v: number, target: number, dt: number, w: number): [number, number] {
+  if (w <= 0) return [target, 0];
+  const omega = 1 / w;
+  const d = x - target;
+  const k = v + omega * d;
+  const e = Math.exp(-omega * dt);
+  return [target + (d + k * dt) * e, (v - omega * k * dt) * e];
+}
+
 /** One frame of easing: how far toward the target to go after `dt` ms with time constant `tau`. */
 export function easeStep(dt: number, tau: number): number {
   return tau <= 0 ? 1 : 1 - Math.exp(-dt / tau);
@@ -122,6 +147,9 @@ export class SmoothMotion {
   private current: Range | null = null;
   private lastSet: Range | null = null;
   private tau = TUNING.trackpadTau;
+  /** Clicking wheels move by a spring: its speed (bars per ms) at each end of the range. */
+  private spring = false;
+  private speed = { from: 0, to: 0 };
   private frame = 0;
   private lastFrame = 0;
   private lastWheel = 0;
@@ -167,6 +195,7 @@ export class SmoothMotion {
   /** Stops easing where the chart is (something else sets the range now). */
   stop(): void {
     this.target = this.current = this.lastSet = null;
+    this.speed = { from: 0, to: 0 };
   }
 
   /** The bars' numbers moved by `bars` (older bars added in front): the eased range moves with them. */
@@ -260,6 +289,7 @@ export class SmoothMotion {
     this.target = { from: end.from + bars, to: end.to + bars };
     this.lastSet = null;
     this.tau = TUNING.dragTau;
+    this.spring = false;
     this.schedule();
   };
 
@@ -276,7 +306,7 @@ export class SmoothMotion {
     const gap = now - this.lastWheel;
     this.lastWheel = now;
     const newGesture = gap > 200;
-    const kind = wheelKind(e as WheelEvent & { wheelDeltaY?: number }, newGesture ? null : this.kind);
+    const kind = wheelKind(e as WheelEvent & { wheelDeltaY?: number; wheelDeltaX?: number }, newGesture ? null : this.kind);
     this.kind = kind;
     if (newGesture) this.axis = null;
 
@@ -318,7 +348,9 @@ export class SmoothMotion {
       this.lastSet = null;
     }
     this.target = next;
-    this.tau = kind === 'notch' ? TUNING.notchTau : TUNING.trackpadTau;
+    this.tau = TUNING.trackpadTau;
+    if (kind !== 'notch') this.speed = { from: 0, to: 0 };
+    this.spring = kind === 'notch';
     this.schedule();
   };
 
@@ -353,14 +385,22 @@ export class SmoothMotion {
       }
     }
     if (this.target && this.current) {
-      const a = easeStep(dt, this.tau);
       const c = this.current;
       const tgt = this.target;
-      c.from += (tgt.from - c.from) * a;
-      c.to += (tgt.to - c.to) * a;
       const width = ts.width();
+      let still = true;
+      if (this.spring) {
+        [c.from, this.speed.from] = springStep(c.from, this.speed.from, tgt.from, dt, TUNING.notchSpring);
+        [c.to, this.speed.to] = springStep(c.to, this.speed.to, tgt.to, dt, TUNING.notchSpring);
+        // Still moving faster than a hundredth of a pixel a ms.
+        still = Math.max(Math.abs(this.speed.from), Math.abs(this.speed.to)) * barSpacing(c, width) < 0.01;
+      } else {
+        const a = easeStep(dt, this.tau);
+        c.from += (tgt.from - c.from) * a;
+        c.to += (tgt.to - c.to) * a;
+      }
       const px = Math.max(Math.abs(tgt.from - c.from), Math.abs(tgt.to - c.to)) * barSpacing(c, width);
-      if (px < 0.05) {
+      if (px < 0.05 && still) {
         c.from = tgt.from;
         c.to = tgt.to;
       } else {

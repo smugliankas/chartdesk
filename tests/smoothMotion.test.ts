@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barSpacing, easeStep, scrollRange, wheelKind, zoomRange, dragGlide } from '../src/chart/smoothMotion';
+import { barSpacing, easeStep, scrollRange, wheelKind, zoomRange, dragGlide, springStep } from '../src/chart/smoothMotion';
 
 /** Where the library puts bar `i` (lightweight-charts' indexToCoordinate). */
 const xOf = (r: { from: number; to: number }, width: number, i: number) => width - 1 - (r.to - i + 0.5) * barSpacing(r, width);
@@ -12,6 +12,9 @@ describe('smooth motion', () => {
     expect(wheelKind({ deltaMode: 0, deltaX: 0, deltaY: 100 }, null)).toBe('notch');
     expect(wheelKind({ deltaMode: 0, deltaX: 0, deltaY: 4.000244140625, wheelDeltaY: -120 }, null)).toBe('notch');
     expect(wheelKind({ deltaMode: 1, deltaX: 0, deltaY: 3 }, null)).toBe('notch');
+    // Shift + wheel on Windows: the click comes sideways.
+    expect(wheelKind({ deltaMode: 0, deltaX: 100, deltaY: 0 }, null)).toBe('notch');
+    expect(wheelKind({ deltaMode: 0, deltaX: 4.5, deltaY: 0, wheelDeltaX: -120 }, null)).toBe('notch');
     // In the middle of a trackpad swipe a big delta is still the trackpad.
     expect(wheelKind({ deltaMode: 0, deltaX: 0, deltaY: 120, wheelDeltaY: -360 }, 'trackpad')).toBe('trackpad');
   });
@@ -76,5 +79,48 @@ describe('dragGlide', () => {
 
   it('does not glide after a drag that zoomed (the time scale)', () => {
     expect(dragGlide([at(0, 0)], { t: 50, from: 10, to: 150 }, width)).toBe(0);
+  });
+});
+
+describe('springStep', () => {
+  it('settles on the target from rest without overshooting', () => {
+    let x = 0;
+    let v = 0;
+    let max = 0;
+    for (let t = 0; t < 1000; t += 16) {
+      [x, v] = springStep(x, v, 90, 16, 70);
+      max = Math.max(max, x);
+    }
+    expect(x).toBeCloseTo(90, 2);
+    expect(max).toBeLessThanOrEqual(90 + 1e-9);
+  });
+
+  it('keeps its speed when the target moves on (the next click of a wheel)', () => {
+    let x = 0;
+    let v = 0;
+    for (let t = 0; t < 80; t += 16) [x, v] = springStep(x, v, 90, 16, 70);
+    const [, after] = springStep(x, v, 180, 0, 70);
+    expect(after).toBeCloseTo(v, 9);
+  });
+
+  it('turns an evenly turned wheel into a far more even motion than plain easing', () => {
+    // 90 px a click every 120 ms, frames of 16 ms: the slowest frame against the fastest, after the start.
+    const evenness = (stepFn: (x: number, v: number, target: number) => [number, number]) => {
+      let x = 0;
+      let v = 0;
+      let target = 0;
+      const speeds: number[] = [];
+      for (let t = 0; t < 1500; t += 16) {
+        if (t % 120 < 16) target += 90;
+        const before = x;
+        [x, v] = stepFn(x, v, target);
+        if (t > 400) speeds.push(x - before);
+      }
+      return Math.min(...speeds) / Math.max(...speeds);
+    };
+    const spring = evenness((x, v, target) => springStep(x, v, target, 16, 70));
+    const eased = evenness((x, _v, target) => [x + (target - x) * easeStep(16, 110), 0]);
+    expect(spring).toBeGreaterThan(0.6);
+    expect(eased).toBeLessThan(0.45);
   });
 });

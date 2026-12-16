@@ -115,8 +115,10 @@ test('smooth scrolling is on in Settings; the wheel and trackpad still move and 
   await app.mouse.wheel(0, -100);
   await app.waitForTimeout(600);
   expect(await barUnderMouse()).toBe(under);
+  // Zooming out around the middle brings another bar under x = 400.
   await app.mouse.move(400, 450);
   const left = await legend.textContent();
+  await app.mouse.move(700, 450);
   await app.mouse.wheel(0, 300);
   await expect.poll(async () => (await app.mouse.move(400, 451), legend.textContent())).not.toBe(left);
 
