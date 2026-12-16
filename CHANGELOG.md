@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.13.4
+
+Dashed crosshair lines that stay on the mouse; the magnet moves only the lines.
 
 - The crosshair lines are dashed, as in TradingView.
 - With the magnet (or ⌘/Ctrl held while drawing) only the crosshair lines snap to the candle;
