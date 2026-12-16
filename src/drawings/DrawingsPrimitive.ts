@@ -11,6 +11,7 @@ import type { ChartController } from '../chart/ChartController';
 import type { VolumeProfile } from '../indicators/volumeProfile';
 import type { Candle, Timeframe } from '../types';
 import { extendSegment, handlesOnScreen, segmentCrossesRect } from './geometry';
+import { positionPath } from './positionPath';
 import { barsBetween, profileSettings, rangeProfile } from './rangeProfile';
 import {
   DEFAULT_FONT_SIZE,
@@ -850,6 +851,26 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
     const loss = d.lossColor ?? DEFAULT_LOSS_COLOR;
     zone(yE, yT, profit);
     zone(yE, yS, loss);
+
+    // Where the price went, as in TradingView: the part of the zone it reached, darker, up to
+    // the bar where the trade ended (or the last bar), and a dashed line from the entry there.
+    const path = positionPath(d, this.cc.candlesView());
+    const xEnd = path ? this.cc.timeToX(path.time) : null;
+    const yEnd = path ? this.cc.priceToY(path.price) : null;
+    if (path && xEnd !== null && yEnd !== null) {
+      const reached = Math.min(Math.max(xEnd, left), left + w) - left;
+      const inProfit = path.outcome === 'target' || (path.outcome === 'open' && (d.type === 'long' ? path.price > d.entry.price : path.price < d.entry.price));
+      ctx.fillStyle = inProfit ? profit : loss;
+      ctx.globalAlpha = 0.25;
+      ctx.fillRect(left, Math.min(yE, yEnd), reached, Math.abs(yEnd - yE));
+      ctx.globalAlpha = 0.85;
+      ctx.strokeStyle = this.cc.themeColors.text;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      line(ctx, x1, yE, left + reached, yEnd);
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
 
     ctx.strokeStyle = this.cc.themeColors.text;
     ctx.lineWidth = 1;

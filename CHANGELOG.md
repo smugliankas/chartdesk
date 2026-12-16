@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Long and short positions show where the price went, as in TradingView: from the bar after
+  the entry, the part of the zone the price reached is darker, up to the bar where the target or
+  the stop was hit (the whole zone then), or up to the last bar and its close while neither has
+  been. A dashed line runs from the entry to that point. When one bar touches both, it counts
+  as the stop.
 - Drawing handles are smaller, and a click takes the closest one. A rectangle's side handles
   show only on sides long enough for them, so a small box keeps room to be grabbed and moved.
 
