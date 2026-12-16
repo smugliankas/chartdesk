@@ -1324,40 +1324,25 @@ button.link:hover:not(:disabled) {
   cursor: pointer !important;
 }
 
-/* The crosshair lines (main.ts): thin, mostly see-through, in the chart's text color. */
+/* The crosshair lines (ui/crosshair.ts): thin and dashed (6 on, 6 off, as TradingView's), in
+   the chart's text color. Each line only moves across itself, so its dashes stay put. */
 .crosshair-line {
   position: absolute;
   top: 0;
   left: 0;
   z-index: 2;
-  background: var(--crosshair);
   pointer-events: none;
   will-change: transform;
 }
 
 .crosshair-line.vertical {
   width: 1px;
+  background: repeating-linear-gradient(to bottom, var(--crosshair) 0 6px, transparent 6px 12px);
 }
 
 .crosshair-line.horizontal {
   height: 1px;
-}
-
-/* While the magnet pulls the lines off the mouse, the cross sits where they meet (ui/crosshair.ts)
-   and the system's cross is hidden. Drawings' own cursors (set on the element) still show. */
-#chart.cross-snapped {
-  cursor: none;
-}
-
-.crosshair-snap {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 2;
-  width: 20px;
-  height: 20px;
-  pointer-events: none;
-  will-change: transform;
+  background: repeating-linear-gradient(to right, var(--crosshair) 0 6px, transparent 6px 12px);
 }
 
 /* Label shown when hovering an alert line: price and a delete button. */

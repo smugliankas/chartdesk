@@ -10,22 +10,15 @@ import { $ } from '../app/dom';
  *
  * The cross on the mouse is the system's own pointer with a picture of a cross (crossCursor):
  * the system draws it at once, where a cross drawn by the page came one to three frames behind
- * the mouse and made it feel heavy. The lines can't be part of it (a pointer picture is small),
- * so they are drawn a frame ahead, where the mouse is heading (predictPointer), and put back
- * exactly on it when it stops. With the magnet pulling them off the mouse, the system's cross
- * is hidden and ours is drawn where they meet, as in TradingView. Drawings, alert lines and the
- * bell set a cursor of their own.
+ * the mouse and made it feel heavy. TradingView does the same (the system's crosshair pointer,
+ * its lines drawn by the page). The lines can't be part of the pointer (a pointer picture is
+ * small), so they are drawn ahead, where the mouse is heading (predictPointer), and put back
+ * exactly on it when it stops. The magnet moves only the lines; the cross stays on the mouse.
+ * Drawings, alert lines and the bell set a cursor of their own.
  */
 export function setupCrosshair(cc: ChartController, chartEl: HTMLElement, wrap: HTMLElement): void {
   const lineV = $<HTMLDivElement>('crosshairV');
   const lineH = $<HTMLDivElement>('crosshairH');
-  // The cross drawn by the page, shown only while the magnet pulls the lines off the mouse
-  // (the system's cross stays hidden then), so the cross sits where the lines meet.
-  const snapCross = document.createElement('img');
-  snapCross.className = 'crosshair-snap hidden';
-  snapCross.alt = '';
-  wrap.appendChild(snapCross);
-
   let samples: PointerSample[] = [];
   let last: PointerEvent | null = null;
   let settle = 0;
@@ -33,13 +26,6 @@ export function setupCrosshair(cc: ChartController, chartEl: HTMLElement, wrap: 
   const hide = (): void => {
     lineV.classList.add('hidden');
     lineH.classList.add('hidden');
-    showSnap(null);
-  };
-
-  const showSnap = (at: { x: number; y: number } | null): void => {
-    chartEl.classList.toggle('cross-snapped', at !== null);
-    snapCross.classList.toggle('hidden', at === null);
-    if (at) snapCross.style.transform = `translate(${Math.round(at.x) - HOT}px, ${Math.round(at.y) - HOT}px)`;
   };
 
   /** Puts the lines at the mouse; `ahead`: where it will most likely be when the frame shows. */
@@ -55,18 +41,14 @@ export function setupCrosshair(cc: ChartController, chartEl: HTMLElement, wrap: 
     if (x < 0 || y < 0 || x >= pane.width || y >= height || cc.barCount === 0) return hide();
     let lx = x;
     let ly = y;
-    let snapped = false;
     if (cc.magnetOn && y < pane.height) {
       const logical = cc.xToLogical(x);
       const at = logical === null ? null : cc.crosshairCenter({ x, y }, Math.round(logical));
-      if (at) {
-        ({ x: lx, y: ly } = at);
-        snapped = Math.abs(lx - x) >= 1 || Math.abs(ly - y) >= 1;
-      }
+      if (at) ({ x: lx, y: ly } = at);
     } else if (ahead) {
-      // The system moves its pointer at once; the page's lines show a frame later. Drawn where
-      // the mouse is heading, they keep up with the pointer instead of trailing it.
-      const p = predictPointer(samples, TUNING_CROSSHAIR.lead);
+      // The system moves its pointer at once; the page's lines show a frame or two later. Drawn
+      // where the mouse is heading, they keep up with the pointer instead of trailing it.
+      const p = predictPointer(samples, lead());
       lx = Math.max(0, Math.min(pane.width - 1, p.x - r.left));
       ly = Math.max(0, Math.min(height - 1, p.y - r.top));
     }
@@ -78,7 +60,6 @@ export function setupCrosshair(cc: ChartController, chartEl: HTMLElement, wrap: 
     lineH.style.transform = `translateY(${Math.round(ly) - half}px)`;
     lineV.classList.remove('hidden');
     lineH.classList.remove('hidden');
-    showSnap(snapped ? { x: lx, y: ly } : null);
   };
 
   wrap.addEventListener('pointermove', (e) => {
@@ -113,27 +94,46 @@ export function setupCrosshair(cc: ChartController, chartEl: HTMLElement, wrap: 
   const setCursor = (): void => {
     const { text, background } = cc.themeColors;
     const cross = crossPictures(text, background);
-    if (!cross) return;
-    const value = crossCursor(cross);
+    const value = cross && crossCursor(cross);
     if (value) chartEl.style.setProperty('--cross-cursor', value);
-    snapCross.src = cross.one;
-    snapCross.srcset = `${cross.one} 1x, ${cross.two} 2x`;
   };
   setCursor();
   cc.onAppearance(setCursor);
 }
 
-/** The crosshair lines' look-ahead (ms): what to tune if they lead or trail the pointer. */
+/** The crosshair lines' look-ahead: what to tune if they lead or trail the pointer. */
 export const TUNING_CROSSHAIR = {
-  /** How far ahead the lines are drawn: about the time from a mouse move to its frame on screen. */
-  lead: 16,
+  /**
+   * How far ahead the lines are drawn, in frames of the screen (a 60 Hz screen's frame is
+   * 16.7 ms, a 120 Hz one's 8.3): about the time from a mouse move to its frame on screen.
+   */
+  leadFrames: 2,
   /** The speed is taken over the last this many ms of the mouse's moves. */
   window: 40,
   /** No move for this long: the lines go back exactly onto the mouse. */
-  settle: 50,
+  settle: 30,
   /** Never ahead by more than this (px): a sudden turn can't throw the lines far off. */
   maxAhead: 40,
 };
+
+/** The screen's frame time (ms), measured once from a few animation frames; 60 Hz until then. */
+let frameMs = 1000 / 60;
+if (typeof requestAnimationFrame === 'function') {
+  const times: number[] = [];
+  const probe = (t: number): void => {
+    times.push(t);
+    if (times.length < 12) return void requestAnimationFrame(probe);
+    const gaps = times.slice(1).map((v, i) => v - times[i]).sort((a, b) => a - b);
+    const median = gaps[Math.floor(gaps.length / 2)];
+    if (median >= 4 && median <= 34) frameMs = median;
+  };
+  requestAnimationFrame(probe);
+}
+
+/** How far ahead (ms) the lines are drawn on this screen. */
+function lead(): number {
+  return TUNING_CROSSHAIR.leadFrames * frameMs;
+}
 
 export interface PointerSample {
   /** ms */

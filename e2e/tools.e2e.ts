@@ -683,28 +683,24 @@ test('a small rectangle has only its corner handles and is moved from its side',
   await expect.poll(() => chart.evaluate((el) => el.style.cursor)).toBe('pointer');
 });
 
-test('with the magnet pulling the crosshair onto a candle, the cross is drawn where the lines meet', async ({ app }) => {
+test('with the magnet the crosshair lines snap onto a candle, and the cross stays on the mouse', async ({ app }) => {
   const area = await plotArea(app);
   await app.locator('#chart').click({ position: { x: 300, y: 300 } });
   await app.keyboard.press('Alt+T');
-  const chart = app.locator('#chart');
-  const cross = app.locator('.crosshair-snap');
-  await app.mouse.move(area.x + area.width * 0.5, area.y + 40);
-  await app.mouse.move(area.x + area.width * 0.5 + 1, area.y + 41);
-  await expect(cross).toBeHidden();
-  await expect(chart).not.toHaveClass(/cross-snapped/);
+  const chartTop = await app.locator('#chart').evaluate((el) => el.getBoundingClientRect().top);
+  const lineY = async () => app.locator('#crosshairH').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
+  const y = area.y + 40;
+  await app.mouse.move(area.x + area.width * 0.5, y);
+  await app.mouse.move(area.x + area.width * 0.5 + 1, y);
+  await expect.poll(async () => Math.abs((await lineY()) - (y - chartTop))).toBeLessThanOrEqual(1);
+  const cursor = await app.locator('#chart').evaluate((el) => getComputedStyle(el).cursor);
 
-  // ⌘/Ctrl held: the magnet. Far above the candles the lines jump onto the nearest high.
+  // ⌘/Ctrl held: the magnet. Far above the candles the line jumps down onto the nearest high,
+  // at once (no mouse move needed); the pointer stays the cross on the mouse.
   await app.keyboard.down('ControlOrMeta');
-  await expect(cross).toBeVisible();
-  await expect(chart).toHaveClass(/cross-snapped/);
-  const at = (sel: string, axis: 'm41' | 'm42') =>
-    app.locator(sel).evaluate((el, a) => new DOMMatrix(getComputedStyle(el).transform)[a as 'm41' | 'm42'], axis);
-  expect(Math.abs((await at('.crosshair-snap', 'm41')) + 10 - (await at('#crosshairV', 'm41')))).toBeLessThanOrEqual(1);
-  expect(Math.abs((await at('.crosshair-snap', 'm42')) + 10 - (await at('#crosshairH', 'm42')))).toBeLessThanOrEqual(1);
-
+  await expect.poll(async () => (await lineY()) - (y - chartTop)).toBeGreaterThan(5);
+  expect(await app.locator('#chart').evaluate((el) => getComputedStyle(el).cursor)).toBe(cursor);
   await app.keyboard.up('ControlOrMeta');
-  await expect(cross).toBeHidden();
-  await expect(chart).not.toHaveClass(/cross-snapped/);
+  await expect.poll(async () => Math.abs((await lineY()) - (y - chartTop))).toBeLessThanOrEqual(1);
   await app.keyboard.press('Escape');
 });
