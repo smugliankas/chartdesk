@@ -5,9 +5,9 @@
 - The crosshair lines are dashed, as in TradingView.
 - With the magnet (or ⌘/Ctrl held while drawing) only the crosshair lines snap to the candle;
   the cross stays on the mouse (v0.13.3 moved the cross onto the candle too).
-- The crosshair lines are drawn further ahead of the mouse while it moves (two frames of the
-  screen), so they trail the cross less, and settle on it 30 ms after it stops.
-  When the mouse slows down or turns back, they no longer shoot on in the old direction.
+- The crosshair lines no longer leap past the cross when the mouse stops or turns: v0.13.3
+  drew them a little ahead of the mouse, where it was heading, and that guess was wrong on every
+  stop and turn. They now stay exactly where the mouse is, as in TradingView.
 
 ## v0.13.3
 
