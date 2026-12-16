@@ -3619,6 +3619,15 @@ body.light .indicator-dialog {
   font-size: var(--text-sm);
 }
 
+/* "Reset to defaults": quiet, at the end of an indicator's settings. */
+.indicator-reset {
+  display: block;
+  margin-top: 10px;
+  height: 26px;
+  padding: 0 10px;
+  font-size: var(--text-sm);
+}
+
 /* Sessions settings (a wider panel). */
 .indicator-settings.wide {
   width: 560px;

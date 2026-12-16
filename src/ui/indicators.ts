@@ -7,7 +7,7 @@ import type { SessionLabelAlign, SessionLabelPlace } from '../indicators/model';
 import { groupName, INDICATOR_COLORS, INDICATOR_GROUPS, INDICATOR_KINDS, INDICATORS, type IndicatorGroup, type IndicatorKind, indicatorTitle, macdBarColor, maLineName, NUMBER_DEFAULTS, NUMBER_RANGES, type IndicatorConfig, type MaLine } from '../indicators/model';
 import { enhanceSelect } from './selectMenu';
 import { ICONS } from './tools';
-import { locale, t } from '../i18n';
+import { searchFold, t } from '../i18n';
 
 const WIDTHS = [1, 2, 3, 4];
 
@@ -104,13 +104,13 @@ export function setupIndicatorsUi(opts: {
 
   /** Shows the indicators of the group, or those whose name or short name has the search's words. */
   function filter(): void {
-    const words = search.value.toLocaleLowerCase(locale()).split(/\s+/).filter(Boolean);
+    const words = searchFold(search.value).split(/\s+/).filter(Boolean);
     const shown = words.length ? 'All' : group;
     for (const b of groupsNav.querySelectorAll<HTMLElement>('.indicator-group')) b.classList.toggle('selected', b.dataset.group === shown);
     let n = 0;
     for (const { kind, el } of items) {
       const info = INDICATORS[kind];
-      const text = `${info.name} ${info.short} ${groupName(info.group)}`.toLocaleLowerCase(locale());
+      const text = searchFold(`${info.name} ${info.short} ${groupName(info.group)}`);
       el.hidden = words.length ? !words.every((w) => text.includes(w)) : group !== 'All' && info.group !== group;
       if (!el.hidden) n++;
     }
@@ -403,9 +403,22 @@ export function setupIndicatorsUi(opts: {
         field(info.labels?.[f] ?? t('indicators.length'), input);
       }
     }
+    // Last: the built-in defaults back (settings are remembered per kind, so this is the way back).
+    const resetButton = () => {
+      const reset = document.createElement('button');
+      reset.type = 'button';
+      reset.className = 'indicator-reset';
+      reset.textContent = t('indicators.resetDefaults');
+      reset.addEventListener('click', () => {
+        manager.resetToDefaults(id);
+        settingsFor = null;
+        openSettings(id);
+      });
+      return reset;
+    };
     if (config.kind === 'sessions' || config.kind === 'killzones') {
       panel.classList.add('wide');
-      panel.append(sessionsEditor(id));
+      panel.append(sessionsEditor(id), resetButton());
       panel.classList.remove('hidden');
       placeSettings();
       return;
@@ -456,6 +469,7 @@ export function setupIndicatorsUi(opts: {
     if (config.kind === 'levels') panel.append(levelsOptions(id));
     // The session profile: which sessions, their hours and time zone (no colors or names).
     if (config.kind === 'svp') panel.append(sessionsEditor(id, true));
+    panel.append(resetButton());
 
     panel.classList.remove('hidden');
     placeSettings();

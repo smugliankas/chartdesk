@@ -283,8 +283,38 @@ export const SESSION_PROFILE_SESSIONS: readonly SessionDef[] = DEFAULT_SESSIONS.
   x.name === 'Asia' ? { ...x, end: '03:00' } : x.name === 'London' ? { ...x, end: '08:00' } : x,
 );
 
-/** A new indicator of this kind, with a length and color that the ones already there don't use. */
-export function newIndicator(kind: IndicatorKind, existing: readonly IndicatorConfig[], id: string): IndicatorConfig {
+/** An indicator's settings as remembered for its kind: everything but its id, kind and eye. */
+export type RememberedSettings = Omit<IndicatorConfig, 'id' | 'kind' | 'hidden'>;
+export type IndicatorDefaults = Partial<Record<IndicatorKind, RememberedSettings>>;
+
+/** What is remembered of an indicator's settings (a copy: nothing shared with the indicator). */
+export function rememberedSettings(c: IndicatorConfig): RememberedSettings {
+  const { id: _id, kind: _kind, hidden: _hidden, ...rest } = c;
+  return JSON.parse(JSON.stringify(rest)) as RememberedSettings;
+}
+
+/** The remembered settings without this kind's: what "Reset to defaults" leaves. */
+export function forgetSettings(defaults: IndicatorDefaults, kind: IndicatorKind): IndicatorDefaults {
+  const { [kind]: _forgotten, ...rest } = defaults;
+  return rest;
+}
+
+/**
+ * A new indicator of this kind. With `remembered` (the settings last set on one of this kind),
+ * it comes back as it was set; otherwise with the built-in defaults. Either way, when one of
+ * this kind is already on the chart, it gets a length and color that one doesn't use.
+ */
+export function newIndicator(kind: IndicatorKind, existing: readonly IndicatorConfig[], id: string, remembered?: RememberedSettings): IndicatorConfig {
+  const built = builtInIndicator(kind, existing, id);
+  if (!remembered) return built;
+  // Over the built-in defaults, so settings added in a later version get their default.
+  const config: IndicatorConfig = { ...built, ...(JSON.parse(JSON.stringify(remembered)) as RememberedSettings), id, kind };
+  if (existing.some((c) => c.kind === kind && c.length === config.length)) config.length = built.length;
+  return config;
+}
+
+/** A new indicator of this kind with the built-in defaults, and a length and color that the ones already there don't use. */
+function builtInIndicator(kind: IndicatorKind, existing: readonly IndicatorConfig[], id: string): IndicatorConfig {
   const info = INDICATORS[kind];
   const sameKind = existing.filter((c) => c.kind === kind);
   const taken = (l: number) => sameKind.some((c) => c.length === l);
@@ -394,6 +424,31 @@ function mergeMovingAverages(list: (Omit<IndicatorConfig, 'kind'> & { kind: stri
     } else if (c.kind in INDICATORS) out.push(c as IndicatorConfig);
   }
   return out;
+}
+
+const DEFAULTS_KEY = 'chartdesk:indicatorDefaults';
+
+/** The settings last set per kind (backups carry them: they are settings, not sign-ins). */
+export function loadIndicatorDefaults(storage: Storage = localStorage): IndicatorDefaults {
+  try {
+    const parsed: unknown = JSON.parse(storage.getItem(DEFAULTS_KEY) ?? '{}');
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out: IndicatorDefaults = {};
+    for (const [kind, value] of Object.entries(parsed)) {
+      if (kind in INDICATORS && value && typeof value === 'object') out[kind as IndicatorKind] = value as RememberedSettings;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function saveIndicatorDefaults(defaults: IndicatorDefaults, storage: Storage = localStorage): void {
+  try {
+    storage.setItem(DEFAULTS_KEY, JSON.stringify(defaults));
+  } catch {
+    /* storage full or unavailable: remembered for this session only */
+  }
 }
 
 export function saveIndicators(list: readonly IndicatorConfig[], storage: Storage = localStorage): void {

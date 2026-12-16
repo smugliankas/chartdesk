@@ -106,4 +106,5 @@ export default {
   switchMa: 'MA ile EMA arasında geçiş',
   removeLine: 'Bu çizgiyi kaldır',
   addLine: '+ Çizgi ekle',
+  resetDefaults: 'Varsayılanlara dön',
 } satisfies Dict<typeof en>;

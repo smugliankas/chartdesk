@@ -106,4 +106,5 @@ export default {
   switchMa: 'Switch between MA and EMA',
   removeLine: 'Remove this line',
   addLine: '+ Add line',
+  resetDefaults: 'Reset to defaults',
 };

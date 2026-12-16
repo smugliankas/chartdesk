@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { en } from '../src/i18n/en';
 import { tr } from '../src/i18n/tr';
-import { fill, pickLanguage, plural, t } from '../src/i18n';
+import { fill, pickLanguage, plural, searchFold, t } from '../src/i18n';
 
 // Every language has the same keys as English (the type check sees to that); here, every text
 // also has the same {placeholders}, so no value goes missing in a translation.
@@ -53,5 +53,16 @@ describe('pickLanguage', () => {
   it('falls back to English', () => {
     expect(pickLanguage(null, ['de-DE'])).toBe('en');
     expect(pickLanguage('xx', [])).toBe('en');
+  });
+});
+
+describe('searchFold', () => {
+  it('finds "RSI" by "rsi" in Turkish, and Turkish words typed either way', () => {
+    expect(searchFold('RSI', 'tr-TR')).toBe(searchFold('rsi', 'tr-TR'));
+    expect(searchFold('Göreceli Güç Endeksi (RSI)', 'tr-TR')).toContain(searchFold('rsi', 'tr-TR'));
+    expect(searchFold('İndikatörler', 'tr-TR')).toBe(searchFold('indikatörler', 'tr-TR'));
+    expect(searchFold('IŞIK', 'tr-TR')).toBe(searchFold('ışık', 'tr-TR'));
+    expect(searchFold('İstanbul', 'en-US')).toBe('istanbul');
+    expect(searchFold('MACD', 'en-US')).toBe('macd');
   });
 });

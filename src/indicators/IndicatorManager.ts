@@ -10,7 +10,20 @@ import { SessionProfilePrimitive, type SessionProfileLayer } from './SessionProf
 import { sessionProfiles, volumeProfile, type SessionProfile } from './volumeProfile';
 import { VolumeProfilePrimitive, type ProfileLayer } from './VolumeProfilePrimitive';
 import { sessionBoxes } from './sessions';
-import { INDICATORS, loadIndicators, macdBarColor, newIndicator, NUMBER_DEFAULTS, saveIndicators, type IndicatorConfig, type IndicatorKind } from './model';
+import {
+  forgetSettings,
+  INDICATORS,
+  loadIndicatorDefaults,
+  loadIndicators,
+  macdBarColor,
+  newIndicator,
+  NUMBER_DEFAULTS,
+  rememberedSettings,
+  saveIndicatorDefaults,
+  saveIndicators,
+  type IndicatorConfig,
+  type IndicatorKind,
+} from './model';
 
 /** Height of a new indicator pane (RSI, MACD…), in pixels; the user can drag the border to change it. */
 const PANE_HEIGHT = 130;
@@ -58,6 +71,8 @@ export interface LevelValue {
  */
 export class IndicatorManager {
   private configs: IndicatorConfig[] = loadIndicators();
+  /** The settings last set per kind: a new indicator of that kind starts from them. */
+  private defaults = loadIndicatorDefaults();
   private drawn: Drawn[] = [];
   private times: number[] = [];
   private listeners: (() => void)[] = [];
@@ -111,8 +126,9 @@ export class IndicatorManager {
     this.listeners.push(fn);
   }
 
+  /** A new indicator: with the settings last set on one of its kind, if any, else the defaults. */
   add(kind: IndicatorKind): IndicatorConfig {
-    const config = newIndicator(kind, this.configs, Math.random().toString(36).slice(2, 10));
+    const config = newIndicator(kind, this.configs, Math.random().toString(36).slice(2, 10), this.defaults[kind]);
     this.configs = [...this.configs, config];
     this.commit();
     return config;
@@ -123,8 +139,33 @@ export class IndicatorManager {
     this.commit();
   }
 
+  /**
+   * Changes an indicator's settings. They are remembered for its kind, so one added later (after
+   * this one is removed, say) comes back with them; showing or hiding it is not a setting.
+   */
   update(id: string, patch: Partial<IndicatorConfig>): void {
     this.configs = this.configs.map((c) => (c.id === id ? { ...c, ...patch } : c));
+    const changed = this.configs.find((c) => c.id === id);
+    if (changed && Object.keys(patch).some((k) => k !== 'hidden')) {
+      this.defaults = { ...this.defaults, [changed.kind]: rememberedSettings(changed) };
+      saveIndicatorDefaults(this.defaults);
+    }
+    this.commit();
+  }
+
+  /**
+   * Puts the built-in defaults back on an indicator and forgets the settings remembered for its
+   * kind. It keeps its place, its id (its alerts stay with it) and whether it is shown.
+   */
+  resetToDefaults(id: string): void {
+    const config = this.configs.find((c) => c.id === id);
+    if (!config) return;
+    this.defaults = forgetSettings(this.defaults, config.kind);
+    saveIndicatorDefaults(this.defaults);
+    const others = this.configs.filter((c) => c.id !== id);
+    const fresh = newIndicator(config.kind, others, id);
+    if (config.hidden) fresh.hidden = true;
+    this.configs = this.configs.map((c) => (c.id === id ? fresh : c));
     this.commit();
   }
 

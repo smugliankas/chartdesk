@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Indicators remember their settings: change an indicator's colors, lengths, sessions or other
+  settings, remove it (on purpose or by mistake), add the same kind again, and it comes back as
+  you had set it, not with the defaults. Backups carry these settings too.
+- "Reset to defaults" at the bottom of every indicator's settings puts its built-in settings
+  back, and new ones of that kind start from those again.
+- In the Turkish UI, searching the Indicators for "rsi" (or any name with a capital I) found
+  nothing; it does now, whichever i is typed.
+
 ## v0.13.4
 
 Dashed crosshair lines that stay on the mouse; the magnet moves only the lines.

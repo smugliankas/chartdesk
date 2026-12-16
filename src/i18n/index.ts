@@ -71,6 +71,15 @@ export function locale(): string {
   return LOCALES[current];
 }
 
+/**
+ * Text folded for searching: lowercased in the UI's language, then with the dotted and dotless
+ * i made one letter. In Turkish "RSI" lowercases to "rsı", which "rsi" typed on any keyboard
+ * would never find; and "İ" lowercased elsewhere leaves a combining dot behind.
+ */
+export function searchFold(text: string, loc: string = locale()): string {
+  return text.toLocaleLowerCase(loc).replace(/ı/g, 'i').replace(/\u0307/g, '');
+}
+
 /** Saves the choice; it applies after a reload. */
 export function saveLanguage(code: Language): void {
   try {

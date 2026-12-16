@@ -704,3 +704,47 @@ test('with the magnet the crosshair lines snap onto a candle, and the cross stay
   await expect.poll(async () => Math.abs((await lineY()) - (y - chartTop))).toBeLessThanOrEqual(1);
   await app.keyboard.press('Escape');
 });
+
+test('a removed indicator comes back with its own settings; Reset to defaults brings the built-in ones', async ({ app }) => {
+  const addSessions = async () => {
+    await app.keyboard.press('/');
+    await app.keyboard.type('sessions');
+    await app.keyboard.press('Enter');
+    await app.keyboard.press('Escape');
+  };
+  const row = app.locator('.indicator-row', { hasText: 'Sessions' });
+  const settings = app.locator('.indicator-settings');
+  const colors = settings.locator('.session-row input[type="color"]');
+  const values = () => colors.evaluateAll((list) => list.map((x) => (x as HTMLInputElement).value));
+  await addSessions();
+  await row.dblclick();
+  const builtIn = await values();
+  // Own colors on the first session's lines and fill.
+  await colors.nth(0).fill('#123456');
+  await colors.nth(1).fill('#abcdef');
+  const mine = await values();
+  expect(mine.slice(0, 2)).toEqual(['#123456', '#abcdef']);
+  // Removed by mistake, added again: as it was.
+  await row.hover();
+  await row.locator('.ind-remove').click();
+  await expect(row).toHaveCount(0);
+  await addSessions();
+  await row.dblclick();
+  expect(await values()).toEqual(mine);
+  // Also after a reload.
+  await app.reload();
+  await row.hover();
+  await row.locator('.ind-remove').click();
+  await addSessions();
+  await row.dblclick();
+  expect(await values()).toEqual(mine);
+  // The reset: the built-in colors on the chart, and on the next one added.
+  await settings.getByRole('button', { name: 'Reset to defaults' }).click();
+  await expect(settings).toBeVisible();
+  expect(await values()).toEqual(builtIn);
+  await row.hover();
+  await row.locator('.ind-remove').click();
+  await addSessions();
+  await row.dblclick();
+  expect(await values()).toEqual(builtIn);
+});
