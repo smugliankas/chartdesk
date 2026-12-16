@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.13.3
+
+An even mouse wheel, and crosshair lines that keep up with the cross.
 
 - A mouse wheel that clicks moves the chart evenly while it turns: each click carries on from
   the speed of the one before, instead of the chart speeding up at every click and slowing down
