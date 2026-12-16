@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.12.3
+
+Long/short positions show where the trade went; smaller drawing handles.
 
 - Long and short positions show where the trade went, as in TradingView. The trade opens on
   the first bar whose price reaches the entry (a position drawn away from the price shows
