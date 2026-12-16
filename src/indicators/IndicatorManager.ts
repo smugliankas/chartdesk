@@ -283,6 +283,8 @@ export class IndicatorManager {
         : // MACD and ATR are in price units: the prices' decimals.
           { priceFormat: { type: 'price' as const, precision, minMove: 10 ** -precision } }),
     };
+    // Each line's own eased auto-fit (smooth scrolling); a 0–100 pane keeps its fixed range.
+    const eased = () => (info.percent ? {} : { autoscaleInfoProvider: this.cc.motion.autoscale() });
     // A new pane takes its room from the candles': the indicator panes already there keep their
     // heights. Before the chart is laid out (opening with saved indicators) its element's
     // height stands in for the panes'.
@@ -293,8 +295,8 @@ export class IndicatorManager {
     for (let k = 0; k < lineCount(config); k++) {
       series.push(
         config.kind === 'macd' && k === 0
-          ? chart.addSeries(HistogramSeries, options, paneIndex)
-          : chart.addSeries(LineSeries, { ...options, crosshairMarkerVisible: false }, paneIndex),
+          ? chart.addSeries(HistogramSeries, { ...options, ...eased() }, paneIndex)
+          : chart.addSeries(LineSeries, { ...options, ...eased(), crosshairMarkerVisible: false }, paneIndex),
       );
     }
     const priceLines: IPriceLine[] = [];

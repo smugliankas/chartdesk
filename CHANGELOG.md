@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Smooth scrolling (Settings → Chart → Motion, on by default). The trackpad's swipes and
+  pinches and the mouse wheel glide to where they point instead of jumping event by event;
+  zooming stays anchored at the mouse. A trackpad swipe does one thing, scroll or zoom, by the
+  way it started, so a slightly diagonal swipe no longer does both. A wheel that clicks
+  (Windows, most mice) zooms a step per click and glides into it. A dragged chart keeps going
+  for a moment after the mouse lets go. With auto-fit on, the price scale eases to its new
+  range as bars come in and out of view, instead of jumping each frame.
+- The mouse no longer feels heavy over the chart. The cross on the mouse was drawn by the page
+  and came a frame or more behind the pointer; it is now the system's own pointer with a cross
+  picture (the same cross, in the chart's colors), which follows the mouse at once.
+
 ## v0.12.3
 
 Long/short positions show where the trade went; smaller drawing handles.

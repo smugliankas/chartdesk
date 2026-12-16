@@ -703,7 +703,7 @@ cc.onData((change) => {
   });
 });
 
-setupCrosshair(cc, chartEl, chartWrap, () => priceAlertButton.hovered);
+setupCrosshair(cc, chartEl, chartWrap);
 
 function showLegend(c: Candle | undefined): void {
   if (!c) {

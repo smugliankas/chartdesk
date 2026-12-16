@@ -748,9 +748,9 @@ body.light .tab:hover:not(.active) {
 #chart {
   position: absolute;
   inset: 0;
-  /* No mouse pointer over the chart: main.ts draws the cross cursor and the crosshair itself.
-     Drawings under the mouse still show their own cursor. */
-  cursor: none;
+  /* The cross cursor: a picture made in ui/crosshair.ts in the chart's colors, shown by the
+     system itself (no lag). Drawings under the mouse still show their own cursor. */
+  cursor: var(--cross-cursor, crosshair);
 }
 
 #legend {
@@ -1341,25 +1341,6 @@ button.link:hover:not(:disabled) {
 
 .crosshair-line.horizontal {
   height: 1px;
-}
-
-/* The cursor over the chart (main.ts): a cross in the chart's text color with an outline in its
-   background color, so it reads over candles and lines alike. */
-.cross-cursor {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 3;
-  width: 20px;
-  height: 20px;
-  will-change: transform;
-  color: var(--chart-text);
-  --cross-halo: var(--chart-bg);
-  pointer-events: none;
-}
-
-.cross-cursor svg {
-  display: block;
 }
 
 /* Label shown when hovering an alert line: price and a delete button. */

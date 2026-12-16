@@ -81,6 +81,12 @@ export function createSettingsDialog(
             <div class="settings-row">
               <label><input type="checkbox" data-field="showVolume" /> ${t('settings.showVolume')}</label>
             </div>
+
+            <h3>${t('settings.motion')}</h3>
+            <div class="settings-row">
+              <label><input type="checkbox" data-field="smoothScroll" /> ${t('settings.smoothScroll')}</label>
+            </div>
+            <p class="hint">${t('settings.smoothScrollHint')}</p>
           </section>
 
           <section class="settings-page" data-title="${t('settings.backup')}">

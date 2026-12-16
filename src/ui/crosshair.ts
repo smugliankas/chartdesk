@@ -2,30 +2,23 @@ import type { ChartController } from '../chart/ChartController';
 import { $ } from '../app/dom';
 
 /**
- * The crosshair and the cursor, drawn by us rather than by the chart library: the library moves
- * its lines in its own drawing loop and snaps the vertical one to whole bars, which felt jumpy
- * (worst when sweeping the mouse to a corner). Ours follow every mouse move as it happens, the
- * vertical one included. The cross is the cursor (the system pointer is hidden over the chart)
- * and always sits on the mouse; with the magnet on, the lines jump to the bar and its nearest
- * open/high/low/close while the cross stays with the mouse. The chart still draws the price and
- * time labels on the scales.
+ * The crosshair, drawn by us rather than by the chart library: the library moves its lines in
+ * its own drawing loop and snaps the vertical one to whole bars, which felt jumpy (worst when
+ * sweeping the mouse to a corner). Ours follow every mouse move as it happens, the vertical one
+ * included; with the magnet on, they jump to the bar and its nearest open/high/low/close. The
+ * chart still draws the price and time labels on the scales.
  *
- * `busyCursor` says when the mouse shows a cursor of its own (over the alert bell), so the cross
- * steps aside.
+ * The cross on the mouse is the system's own pointer with a picture of a cross (crossCursor):
+ * the system draws it at once, where a cross drawn by the page came one to three frames behind
+ * the mouse and made it feel heavy. Drawings, alert lines and the bell set a cursor of their own.
  */
-export function setupCrosshair(cc: ChartController, chartEl: HTMLElement, wrap: HTMLElement, busyCursor: () => boolean): void {
+export function setupCrosshair(cc: ChartController, chartEl: HTMLElement, wrap: HTMLElement): void {
   const lineV = $<HTMLDivElement>('crosshairV');
   const lineH = $<HTMLDivElement>('crosshairH');
-  const cross = $<HTMLDivElement>('crossCursor');
-  cross.innerHTML =
-    '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">' +
-    '<path d="M10 0v20M0 10h20" stroke="var(--cross-halo)" stroke-width="4"/>' +
-    '<path d="M10 0v20M0 10h20" stroke="currentColor" stroke-width="2"/></svg>';
 
   const hide = (): void => {
     lineV.classList.add('hidden');
     lineH.classList.add('hidden');
-    cross.classList.add('hidden');
   };
 
   const place = (e: PointerEvent): void => {
@@ -53,12 +46,57 @@ export function setupCrosshair(cc: ChartController, chartEl: HTMLElement, wrap: 
     lineH.style.transform = `translateY(${Math.round(ly) - half}px)`;
     lineV.classList.remove('hidden');
     lineH.classList.remove('hidden');
-    // Over a drawing or an alert line the mouse shows its own cursor (move, resize) instead.
-    const overSomething = chartEl.style.cursor !== '' || busyCursor();
-    cross.classList.toggle('hidden', overSomething);
-    cross.style.transform = `translate(${Math.round(x) - 10}px, ${Math.round(y) - 10}px)`;
   };
 
   wrap.addEventListener('pointermove', place);
   wrap.addEventListener('pointerleave', hide);
+
+  const setCursor = (): void => {
+    const { text, background } = cc.themeColors;
+    const value = crossCursor(text, background);
+    if (value) chartEl.style.setProperty('--cross-cursor', value);
+  };
+  setCursor();
+  cc.onAppearance(setCursor);
+}
+
+/** Size of the cross in CSS pixels, and where the mouse is on it. */
+const CROSS = 20;
+const HOT = CROSS / 2;
+
+/**
+ * A CSS cursor value: a cross in `color` with an outline in `halo`, so it reads over candles and
+ * lines alike, sharp on Retina screens (a second picture at twice the size). Null when the
+ * browser can't draw pictures (the stylesheet's plain crosshair stays).
+ */
+export function crossCursor(color: string, halo: string): string | null {
+  const png = (scale: number): string | null => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = CROSS * scale;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.scale(scale, scale);
+    const stroke = (style: string, width: number) => {
+      ctx.strokeStyle = style;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(HOT, 0);
+      ctx.lineTo(HOT, CROSS);
+      ctx.moveTo(0, HOT);
+      ctx.lineTo(CROSS, HOT);
+      ctx.stroke();
+    };
+    stroke(halo, 4);
+    stroke(color, 2);
+    return canvas.toDataURL('image/png');
+  };
+  const one = png(1);
+  const two = png(2);
+  if (!one || !two) return null;
+  const candidates = [
+    `-webkit-image-set(url("${one}") 1x, url("${two}") 2x) ${HOT} ${HOT}, crosshair`,
+    `image-set(url("${one}") 1x, url("${two}") 2x) ${HOT} ${HOT}, crosshair`,
+    `url("${one}") ${HOT} ${HOT}, crosshair`,
+  ];
+  return candidates.find((c) => typeof CSS === 'undefined' || CSS.supports('cursor', c)) ?? null;
 }

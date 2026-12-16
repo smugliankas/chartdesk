@@ -25,8 +25,6 @@ interface PriceAlertButtonOptions {
 export interface PriceAlertButton {
   /** Puts the bell at the crosshair's height on the chart, or hides it (null). */
   place(y: number | null): void;
-  /** Whether the mouse is over the bell. */
-  readonly hovered: boolean;
 }
 
 /**
@@ -184,8 +182,5 @@ export function setupPriceAlertButton(o: PriceAlertButtonOptions): PriceAlertBut
 
   return {
     place,
-    get hovered() {
-      return hover;
-    },
   };
 }

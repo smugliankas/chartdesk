@@ -25,6 +25,8 @@ export interface Appearance {
   countdown: boolean;
   /** Indicators' last values as labels on the price scale. */
   indicatorLabels: boolean;
+  /** Wheel, trackpad and pinch glide to where they point instead of jumping; drags keep going a moment; the price scale's auto-fit eases. */
+  smoothScroll: boolean;
 }
 
 export const FONT_SIZES: readonly number[] = [10, 11, 12, 13, 14, 16];
@@ -76,6 +78,7 @@ export function defaultAppearance(theme: Theme = 'dark'): Appearance {
     fontSize: 12,
     countdown: true,
     indicatorLabels: true,
+    smoothScroll: true,
   };
 }
 

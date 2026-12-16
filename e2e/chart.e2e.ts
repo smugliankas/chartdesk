@@ -88,3 +88,44 @@ test('the right-click menu closes on Escape and on a click elsewhere', async ({ 
   await chart.click({ position: { x: 200, y: 200 } });
   await expect(menu).toHaveCount(0);
 });
+
+test('smooth scrolling is on in Settings; the wheel and trackpad still move and zoom the chart, with it on or off', async ({ app }) => {
+  await app.locator('#settings').click();
+  await app.locator('.settings-tab', { hasText: 'Chart' }).click();
+  const toggle = app.locator('input[data-field="smoothScroll"]');
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toBeChecked();
+  await app.keyboard.press('Escape');
+
+  const legend = app.locator('#legend');
+  /** The bar under the mouse at the chart's middle, read from the legend. */
+  const barUnderMouse = async () => {
+    await app.mouse.move(700, 450);
+    await app.mouse.move(701, 450);
+    return legend.textContent();
+  };
+  const before = await barUnderMouse();
+  // A trackpad swipe sideways: many small events.
+  for (let i = 0; i < 20; i++) await app.mouse.wheel(-15, 0);
+  await expect.poll(barUnderMouse).not.toBe(before);
+  await app.waitForTimeout(500); // the glide comes to rest
+
+  // A wheel's click zooms in around the mouse: the bar under it stays, the others move apart.
+  const under = await barUnderMouse();
+  await app.mouse.wheel(0, -100);
+  await app.waitForTimeout(600);
+  expect(await barUnderMouse()).toBe(under);
+  await app.mouse.move(400, 450);
+  const left = await legend.textContent();
+  await app.mouse.wheel(0, 300);
+  await expect.poll(async () => (await app.mouse.move(400, 451), legend.textContent())).not.toBe(left);
+
+  // Off: the library's own wheel handling moves the chart as before.
+  await app.locator('#settings').click();
+  await app.locator('.settings-tab', { hasText: 'Chart' }).click();
+  await toggle.uncheck();
+  await app.keyboard.press('Escape');
+  const off = await barUnderMouse();
+  for (let i = 0; i < 20; i++) await app.mouse.wheel(-15, 0);
+  await expect.poll(barUnderMouse).not.toBe(off);
+});

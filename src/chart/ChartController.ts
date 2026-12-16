@@ -16,6 +16,7 @@ import {
 } from 'lightweight-charts';
 import type { Candle } from '../types';
 import { LocalTimeScaleBehavior } from './localTicks';
+import { SmoothMotion } from './smoothMotion';
 import { APP_FONT, contrastText, defaultAppearance, effectiveTextColor, THEMES, withAlpha, type Appearance, type ThemeColors } from './appearance';
 
 /**
@@ -38,6 +39,8 @@ export class ChartController {
   readonly chart: IChartApi;
   readonly candles: ISeriesApi<'Candlestick'>;
   readonly volume: ISeriesApi<'Histogram'>;
+  /** Smooth scrolling and zooming, and the price scale's eased auto-fit (Settings → Chart). */
+  readonly motion: SmoothMotion;
 
   private data: Candle[] = [];
   private times: number[] = [];
@@ -67,14 +70,16 @@ export class ChartController {
         timeFormatter: (time: Time) => formatFull(time as number),
       },
     }) as IChartApi;
+    this.motion = new SmoothMotion(this.chart, container);
 
-    this.candles = this.chart.addSeries(CandlestickSeries);
+    this.candles = this.chart.addSeries(CandlestickSeries, { autoscaleInfoProvider: this.motion.autoscale() });
 
     this.volume = this.chart.addSeries(HistogramSeries, {
       priceFormat: { type: 'volume' },
       priceScaleId: 'volume',
       lastValueVisible: false,
       priceLineVisible: false,
+      autoscaleInfoProvider: this.motion.autoscale(),
     });
     this.chart.priceScale('volume').applyOptions({ scaleMargins: { top: 1 - VOLUME_HEIGHT, bottom: 0 } });
     this.applyAppearance(this.look);
@@ -135,6 +140,7 @@ export class ChartController {
       wickDownColor: a.wickDownColor,
     });
     this.volume.applyOptions({ visible: a.showVolume });
+    if (a.smoothScroll !== this.motion.enabled) this.motion.setEnabled(a.smoothScroll);
     if (volumeColorsChanged && this.data.length) this.volume.setData(this.data.map((c) => this.toVolumeData(c)));
     for (const fn of this.appearanceListeners) fn(a);
   }
@@ -176,6 +182,7 @@ export class ChartController {
     this.candles.applyOptions({
       priceFormat: { type: 'price', precision: this.precision, minMove: 10 ** -this.precision },
     });
+    this.motion.reset();
     this.pushToSeries();
 
     const n = this.data.length;
@@ -192,6 +199,7 @@ export class ChartController {
   resetView(): void {
     const n = this.data.length;
     if (n === 0) return;
+    this.motion.stop();
     const from = Math.max(0, n - DEFAULT_BARS_IN_VIEW);
     this.chart.timeScale().setVisibleLogicalRange({ from, to: n + 12 });
     if (!this.isAutoScale()) this.framePrice(from);
@@ -279,6 +287,7 @@ export class ChartController {
     this.data = [...add, ...this.data];
     this.pushToSeries();
     if (range) ts.setVisibleLogicalRange({ from: range.from + add.length, to: range.to + add.length });
+    this.motion.shift(add.length);
     return add.length;
   }
 
@@ -301,6 +310,7 @@ export class ChartController {
     if (range) {
       const shift = followLast ? Math.max(0, added) : 0;
       ts.setVisibleLogicalRange({ from: range.from + shift, to: range.to + shift });
+      this.motion.shift(shift);
     }
     return added;
   }
@@ -324,6 +334,7 @@ export class ChartController {
   // --- view controls ------------------------------------------------------
 
   scrollToRealtime(): void {
+    this.motion.stop();
     this.chart.timeScale().scrollToRealTime();
   }
 
