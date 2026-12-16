@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.13.2
+
+An even shorter, softer settle after a drag.
+
+- The glide after a drag is shorter still: a soft settle of a few dozen pixels at most, over
+  about a tenth of a second, so the chart stays where you let go without stopping like a wall.
+
 ## v0.13.1
 
 A short glide after a drag, instead of a long slide.

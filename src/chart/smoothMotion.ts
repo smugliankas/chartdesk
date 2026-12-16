@@ -32,11 +32,11 @@ export const TUNING = {
   /** Pixels moved sideways per click of a wheel (Shift+wheel on Windows). */
   scrollPerNotch: 90,
   /** The glide after a drag: its time constant (the distance is the release speed × this). */
-  dragTau: 80,
+  dragTau: 35,
   /** Slower than this at release (px per ms), a drag stops dead where it was let go. */
-  dragMinSpeed: 0.4,
+  dragMinSpeed: 0.3,
   /** The glide goes at most this share of the chart's width. */
-  dragMaxShare: 0.12,
+  dragMaxShare: 0.04,
   /** The release speed is measured over the drag's last this many ms. */
   dragWindow: 60,
 };

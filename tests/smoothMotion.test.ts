@@ -60,12 +60,12 @@ describe('dragGlide', () => {
   const at = (t: number, from: number) => ({ t, from, to: from + 99 });
 
   it('glides on in the drag direction after a fast release, for a short, capped way', () => {
-    // 2 px per ms: 160 px with dragTau 80, under the cap of 12% (120 px).
+    // 2 px per ms: 70 px with dragTau 35, over the cap of 4% (40 px).
     const glide = dragGlide([at(0, 0), at(20, 4), at(40, 8)], at(50, 10), width);
-    expect(glide).toBeCloseTo(12, 5);
-    expect(dragGlide([at(0, 0)], at(50, -10), width)).toBeCloseTo(-12, 5);
-    // 0.8 px per ms: 64 px.
-    expect(dragGlide([at(0, 0)], at(50, 4), width)).toBeCloseTo(6.4, 5);
+    expect(glide).toBeCloseTo(4, 5);
+    expect(dragGlide([at(0, 0)], at(50, -10), width)).toBeCloseTo(-4, 5);
+    // 0.8 px per ms: 28 px.
+    expect(dragGlide([at(0, 0)], at(50, 4), width)).toBeCloseTo(2.8, 5);
   });
 
   it('stops dead after a slow drag or when the mouse was held still before letting go', () => {
