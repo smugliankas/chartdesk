@@ -443,6 +443,11 @@ export class ChartController {
     return t[i] + (logical - i) * (t[i + 1] - t[i]);
   }
 
+  /** The time halfway between two times on screen (in bars, so gaps like weekends don't count). */
+  midTime(a: number, b: number): number {
+    return this.logicalToTime((this.timeToLogical(a) + this.timeToLogical(b)) / 2);
+  }
+
   timeToX(time: number): number | null {
     return this.logicalToX(this.timeToLogical(time));
   }

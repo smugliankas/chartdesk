@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.12.2
+
+Rectangles reshaped from every corner and side.
+
+- Rectangle: reshaped from all four corners and from the middle of each side, as in
+  TradingView. A corner moves its two sides; a side's middle moves only that side, so the box
+  gets wider without getting taller, or taller without getting wider. The mouse shows which
+  way a side moves.
+
 ## v0.12.1
 
 The v0.12.0 release, built this time: its installers and update were held back by an out-of-date

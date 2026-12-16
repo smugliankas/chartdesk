@@ -1,17 +1,42 @@
 import type { Drawing, Point } from './model';
 
 /** A handle the user can grab to reshape a drawing. */
-export type HandlePart = 'p1' | 'p2' | 'p3' | 'p' | 'c1' | 'c2' | 'entry' | 'tp' | 'sl' | 'end';
+export type HandlePart =
+  | 'p1' | 'p2' | 'p3' | 'p' | 'c1' | 'c2' | 'entry' | 'tp' | 'sl' | 'end'
+  // A rectangle's other two corners and the middles of its four sides (p1's time side, p2's
+  // time side, p1's price side, p2's price side).
+  | 'q1' | 'q2' | 'side1' | 'side2' | 'side3' | 'side4';
 export type Part = HandlePart | 'body';
 
-/** Grabbable handles of a drawing, in chart coordinates. */
-export function handlesOf(d: Drawing): { part: HandlePart; point: Point }[] {
+/**
+ * Grabbable handles of a drawing, in chart coordinates. `midTime` gives the time halfway
+ * between two times on screen (bars, not clock time, so weekends don't push a rectangle's
+ * side handles off the middle); the plain average without a chart.
+ */
+export function handlesOf(
+  d: Drawing,
+  midTime: (a: number, b: number) => number = (a, b) => (a + b) / 2,
+): { part: HandlePart; point: Point }[] {
   switch (d.type) {
+    case 'rect': {
+      // Like TradingView: the four corners and the middle of each side.
+      const t = midTime(d.p1.time, d.p2.time);
+      const price = (d.p1.price + d.p2.price) / 2;
+      return [
+        { part: 'p1', point: d.p1 },
+        { part: 'p2', point: d.p2 },
+        { part: 'q1', point: { time: d.p1.time, price: d.p2.price } },
+        { part: 'q2', point: { time: d.p2.time, price: d.p1.price } },
+        { part: 'side1', point: { time: d.p1.time, price } },
+        { part: 'side2', point: { time: d.p2.time, price } },
+        { part: 'side3', point: { time: t, price: d.p1.price } },
+        { part: 'side4', point: { time: t, price: d.p2.price } },
+      ];
+    }
     case 'trend':
     case 'ray':
     case 'extended':
     case 'arrow':
-    case 'rect':
     case 'fib':
     case 'pricerange':
     case 'daterange':
@@ -52,11 +77,23 @@ export function handlesOf(d: Drawing): { part: HandlePart; point: Point }[] {
 /** Returns a copy of `d` with one handle moved to `pt`. */
 export function moveHandle(d: Drawing, part: HandlePart, pt: Point): Drawing {
   switch (d.type) {
+    case 'rect':
+      // A corner moves both of its sides; a side's middle moves only that side.
+      switch (part) {
+        case 'p1': return { ...d, p1: pt };
+        case 'p2': return { ...d, p2: pt };
+        case 'q1': return { ...d, p1: { ...d.p1, time: pt.time }, p2: { ...d.p2, price: pt.price } };
+        case 'q2': return { ...d, p1: { ...d.p1, price: pt.price }, p2: { ...d.p2, time: pt.time } };
+        case 'side1': return { ...d, p1: { ...d.p1, time: pt.time } };
+        case 'side2': return { ...d, p2: { ...d.p2, time: pt.time } };
+        case 'side3': return { ...d, p1: { ...d.p1, price: pt.price } };
+        case 'side4': return { ...d, p2: { ...d.p2, price: pt.price } };
+        default: return d;
+      }
     case 'trend':
     case 'ray':
     case 'extended':
     case 'arrow':
-    case 'rect':
     case 'fib':
     case 'pricerange':
     case 'daterange':

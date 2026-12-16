@@ -621,3 +621,46 @@ test('a rectangle gets a middle line from its bar, kept after a reload', async (
   await app.locator('#drawingsList .dl-name', { hasText: 'Rectangle' }).click();
   await expect(mid).toHaveClass(/active/);
 });
+
+test('a rectangle is reshaped from its corners and the middle of each side', async ({ app }) => {
+  const area = await plotArea(app);
+  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.keyboard.press('Alt+R');
+  const left = area.x + area.width * 0.3;
+  const right = area.x + area.width * 0.6;
+  const top = area.y + area.height * 0.3;
+  const bottom = area.y + area.height * 0.6;
+  await app.mouse.click(left, top);
+  await app.mouse.click(right, bottom);
+  await expect(app.locator('#styleBar')).toBeVisible();
+
+  const chart = app.locator('#chart');
+  const cursorAt = async (x: number, y: number) => {
+    await app.mouse.move(x, y);
+    return chart.evaluate((el) => el.style.cursor);
+  };
+  const midY = (top + bottom) / 2;
+  // The right side's middle: a left-right resize; the top's middle: up-down; a corner: a hand.
+  expect(await cursorAt(right, midY)).toBe('ew-resize');
+  expect(await cursorAt((left + right) / 2, top)).toBe('ns-resize');
+  expect(await cursorAt(right, top)).toBe('pointer');
+
+  // Dragging the right side's middle moves only that side: the box gets wider, not taller.
+  await app.mouse.move(right, midY);
+  await app.mouse.down();
+  const wider = right + 120;
+  await app.mouse.move(wider, midY + 40, { steps: 6 });
+  await app.mouse.up();
+  await expect.poll(() => cursorAt(wider, midY)).toBe('ew-resize');
+  expect(await cursorAt(wider, top)).toBe('pointer');
+  expect(await cursorAt(wider, bottom)).toBe('pointer');
+
+  // Dragging the top-right corner (not one of the two placed points) moves the top and the right.
+  await app.mouse.move(wider, top);
+  await app.mouse.down();
+  await app.mouse.move(wider - 60, top - 50, { steps: 6 });
+  await app.mouse.up();
+  expect(await cursorAt(wider - 60, top - 50)).toBe('pointer');
+  expect(await cursorAt(left, top - 50)).toBe('pointer');
+  expect(await cursorAt(wider - 60, bottom)).toBe('pointer');
+});

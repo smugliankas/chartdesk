@@ -109,3 +109,37 @@ describe('Fibonacci extension handles', () => {
     ]);
   });
 });
+
+describe('rectangle handles (TradingView behaviour)', () => {
+  const rect = { id: 'r', type: 'rect', p1: { time: 100, price: 10 }, p2: { time: 300, price: 20 } } as Drawing;
+
+  it('has four corners and the middle of each side', () => {
+    expect(handlesOf(rect).map((h) => [h.part, h.point.time, h.point.price])).toEqual([
+      ['p1', 100, 10],
+      ['p2', 300, 20],
+      ['q1', 100, 20],
+      ['q2', 300, 10],
+      ['side1', 100, 15],
+      ['side2', 300, 15],
+      ['side3', 200, 10],
+      ['side4', 200, 20],
+    ]);
+    // The middle in time comes from the chart (bars), when given.
+    expect(handlesOf(rect, () => 250).find((h) => h.part === 'side3')!.point.time).toBe(250);
+  });
+
+  it('a corner moves its two sides, a side handle only its own side', () => {
+    const pt = { time: 50, price: 30 };
+    const r = (part: Parameters<typeof moveHandle>[1]) => {
+      const d = moveHandle(rect, part, pt) as Drawing & { p1: { time: number; price: number }; p2: { time: number; price: number } };
+      return [d.p1.time, d.p1.price, d.p2.time, d.p2.price];
+    };
+    expect(r('q1')).toEqual([50, 10, 300, 30]);
+    expect(r('q2')).toEqual([100, 30, 50, 20]);
+    expect(r('side1')).toEqual([50, 10, 300, 20]);
+    expect(r('side2')).toEqual([100, 10, 50, 20]);
+    expect(r('side3')).toEqual([100, 30, 300, 20]);
+    expect(r('side4')).toEqual([100, 10, 300, 30]);
+    expect(r('p1')).toEqual([50, 30, 300, 20]);
+  });
+});

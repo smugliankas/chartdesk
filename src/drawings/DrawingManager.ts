@@ -66,6 +66,9 @@ const HANDLE_RADIUS = 8;
 const BASE_TOLERANCE = 6;
 const HISTORY_LIMIT = 200;
 
+/** A rectangle's side handles move one side only: left/right or up/down. */
+const SIDE_CURSORS: Partial<Record<Part, string>> = { side1: 'ew-resize', side2: 'ew-resize', side3: 'ns-resize', side4: 'ns-resize' };
+
 /**
  * Handles the drawing tools: placing drawings, selecting, dragging (whole drawing
  * or one handle), editing text, deleting, undo/redo, the measure ruler, the magnet,
@@ -951,7 +954,7 @@ export class DrawingManager implements DrawingSource {
     const w = this.primitive.viewWindow();
     const order = this.drawings.filter((d) => this.shows(d) && (this.sel.includes(d.id) || !w || this.primitive.inView(d, w))).reverse().sort((a, b) => Number(this.sel.includes(b.id)) - Number(this.sel.includes(a.id)));
     for (const d of order) {
-      for (const h of d.locked ? [] : handlesOf(d)) {
+      for (const h of d.locked ? [] : handlesOf(d, (a, b) => this.cc.midTime(a, b))) {
         const p = this.xy(h.point);
         if (p && Math.hypot(x - p.x, y - p.y) <= HANDLE_RADIUS) return { id: d.id, part: h.part };
       }
@@ -1262,7 +1265,7 @@ export class DrawingManager implements DrawingSource {
     if (this.tool === 'cursor') {
       const hit = this.hitTest(x, y);
       const locked = hit && this.drawings.find((d) => d.id === hit.id)?.locked;
-      this.container.style.cursor = !hit ? '' : locked ? 'default' : hit.part === 'body' ? 'move' : 'pointer';
+      this.container.style.cursor = !hit ? '' : locked ? 'default' : hit.part === 'body' ? 'move' : SIDE_CURSORS[hit.part] ?? 'pointer';
       this.setHovered(hit?.id ?? null);
     } else this.setHovered(null);
   };

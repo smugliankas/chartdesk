@@ -595,7 +595,7 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
     ctx.shadowBlur = 0;
     if (selected && !d.locked) {
       ctx.setLineDash([]);
-      for (const h of handlesOf(d)) {
+      for (const h of handlesOf(d, (a, b) => this.cc.midTime(a, b))) {
         const p = this.xy(h.point);
         if (p) handle(ctx, p.x, p.y, theme.background, squareHandle(d, h.part));
       }
