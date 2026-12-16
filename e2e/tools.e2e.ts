@@ -63,7 +63,8 @@ test('⌘/Ctrl with the brush on goes back to the cursor to select strokes', asy
   const chartTop = await app.locator('#chart').evaluate((el) => el.getBoundingClientRect().top);
   for (const y of [100, 137, 171]) {
     await app.mouse.move(area.x + area.width * 0.2, area.y + y);
-    expect(Math.abs((await lineY()) - (area.y + y - chartTop))).toBeLessThanOrEqual(1);
+    // While the mouse moves the line runs a little ahead of it; once it stops, it is on it.
+    await expect.poll(async () => Math.abs((await lineY()) - (area.y + y - chartTop))).toBeLessThanOrEqual(1);
   }
   await app.mouse.down();
   await app.mouse.move(area.x + area.width * 0.6, area.y + 420, { steps: 5 });
@@ -680,4 +681,30 @@ test('a small rectangle has only its corner handles and is moved from its side',
   await expect.poll(() => chart.evaluate((el) => el.style.cursor)).toBe('move');
   await app.mouse.move(left + 30, top + 30);
   await expect.poll(() => chart.evaluate((el) => el.style.cursor)).toBe('pointer');
+});
+
+test('with the magnet pulling the crosshair onto a candle, the cross is drawn where the lines meet', async ({ app }) => {
+  const area = await plotArea(app);
+  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.keyboard.press('Alt+T');
+  const chart = app.locator('#chart');
+  const cross = app.locator('.crosshair-snap');
+  await app.mouse.move(area.x + area.width * 0.5, area.y + 40);
+  await app.mouse.move(area.x + area.width * 0.5 + 1, area.y + 41);
+  await expect(cross).toBeHidden();
+  await expect(chart).not.toHaveClass(/cross-snapped/);
+
+  // ⌘/Ctrl held: the magnet. Far above the candles the lines jump onto the nearest high.
+  await app.keyboard.down('ControlOrMeta');
+  await expect(cross).toBeVisible();
+  await expect(chart).toHaveClass(/cross-snapped/);
+  const at = (sel: string, axis: 'm41' | 'm42') =>
+    app.locator(sel).evaluate((el, a) => new DOMMatrix(getComputedStyle(el).transform)[a as 'm41' | 'm42'], axis);
+  expect(Math.abs((await at('.crosshair-snap', 'm41')) + 10 - (await at('#crosshairV', 'm41')))).toBeLessThanOrEqual(1);
+  expect(Math.abs((await at('.crosshair-snap', 'm42')) + 10 - (await at('#crosshairH', 'm42')))).toBeLessThanOrEqual(1);
+
+  await app.keyboard.up('ControlOrMeta');
+  await expect(cross).toBeHidden();
+  await expect(chart).not.toHaveClass(/cross-snapped/);
+  await app.keyboard.press('Escape');
 });

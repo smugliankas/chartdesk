@@ -6,6 +6,13 @@
   the speed of the one before, instead of the chart speeding up at every click and slowing down
   before the next (it felt like bumps in the road). Shift + wheel (sideways) gets the same
   glide; it was treated like a trackpad before.
+- On Windows and Linux, mice whose wheel turns in fine steps (they look like a trackpad to the
+  app, but send far fewer events) get the same even glide.
+- The crosshair lines keep up with the cross: they are drawn a frame ahead, where the mouse is
+  heading, and settle exactly on it when it stops.
+- With the magnet (or ⌘/Ctrl held while drawing) pulling the lines onto a candle's open, high,
+  low or close, the cross now sits where the lines meet, as in TradingView, instead of staying
+  on the mouse apart from them.
 
 ## v0.13.2
 

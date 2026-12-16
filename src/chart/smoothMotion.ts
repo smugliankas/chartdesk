@@ -24,6 +24,13 @@ export const TUNING = {
    * before the next, which felt like bumps in the road.
    */
   notchSpring: 70,
+  /**
+   * Off the Mac, a gesture whose events come further apart than this (ms) also moves by the
+   * spring: a mouse wheel with fine steps (many Windows mice) looks like a trackpad by its
+   * deltas, but its events are sparse, and plain easing made it bumpy. Trackpads send one
+   * event a frame.
+   */
+  sparseGap: 25,
   /** Price scale auto-fit. */
   priceTau: 110,
   /** Sideways: chart pixels moved per wheel pixel. */
@@ -65,6 +72,18 @@ export function wheelKind(
   if (e.deltaY === 0 && click(e.deltaX, legacyX)) return 'notch';
   return 'trackpad';
 }
+
+/**
+ * Whether a wheel gesture moves by the spring (see TUNING.sparseGap), given whether it did so
+ * far, the ms since its last event (`newGesture`: the first event of one) and whether this is a
+ * Mac (its trackpads and mice come with the system's own momentum: left as they are).
+ */
+export function sparseWheel(sparse: boolean, gap: number, newGesture: boolean, mac: boolean): boolean {
+  if (mac || newGesture) return false;
+  return sparse || gap > TUNING.sparseGap;
+}
+
+const IS_MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform || navigator.userAgent);
 
 export interface Range {
   from: number;
@@ -149,6 +168,8 @@ export class SmoothMotion {
   private tau = TUNING.trackpadTau;
   /** Clicking wheels move by a spring: its speed (bars per ms) at each end of the range. */
   private spring = false;
+  /** The current wheel gesture's events come sparsely (a mouse, not a trackpad). */
+  private sparse = false;
   private speed = { from: 0, to: 0 };
   private frame = 0;
   private lastFrame = 0;
@@ -309,6 +330,7 @@ export class SmoothMotion {
     const kind = wheelKind(e as WheelEvent & { wheelDeltaY?: number; wheelDeltaX?: number }, newGesture ? null : this.kind);
     this.kind = kind;
     if (newGesture) this.axis = null;
+    this.sparse = sparseWheel(this.sparse, gap, newGesture, IS_MAC);
 
     let dx = e.deltaX;
     let dy = e.deltaY;
@@ -349,8 +371,8 @@ export class SmoothMotion {
     }
     this.target = next;
     this.tau = TUNING.trackpadTau;
-    if (kind !== 'notch') this.speed = { from: 0, to: 0 };
-    this.spring = kind === 'notch';
+    this.spring = kind === 'notch' || this.sparse;
+    if (!this.spring) this.speed = { from: 0, to: 0 };
     this.schedule();
   };
 

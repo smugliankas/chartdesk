@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barSpacing, easeStep, scrollRange, wheelKind, zoomRange, dragGlide, springStep } from '../src/chart/smoothMotion';
+import { barSpacing, easeStep, scrollRange, wheelKind, zoomRange, dragGlide, springStep, sparseWheel } from '../src/chart/smoothMotion';
 
 /** Where the library puts bar `i` (lightweight-charts' indexToCoordinate). */
 const xOf = (r: { from: number; to: number }, width: number, i: number) => width - 1 - (r.to - i + 0.5) * barSpacing(r, width);
@@ -122,5 +122,16 @@ describe('springStep', () => {
     const eased = evenness((x, _v, target) => [x + (target - x) * easeStep(16, 110), 0]);
     expect(spring).toBeGreaterThan(0.6);
     expect(eased).toBeLessThan(0.45);
+  });
+});
+
+describe('sparseWheel', () => {
+  it('moves a gesture by the spring off the Mac once its events come sparsely, until it ends', () => {
+    expect(sparseWheel(false, 500, true, false)).toBe(false); // the first event of a gesture
+    expect(sparseWheel(false, 16, false, false)).toBe(false); // a trackpad: one event a frame
+    expect(sparseWheel(false, 40, false, false)).toBe(true); // a mouse with fine steps
+    expect(sparseWheel(true, 8, false, false)).toBe(true); // stays so for the gesture
+    expect(sparseWheel(true, 300, true, false)).toBe(false); // a new gesture starts over
+    expect(sparseWheel(false, 40, false, true)).toBe(false); // never on the Mac
   });
 });

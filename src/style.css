@@ -1343,6 +1343,23 @@ button.link:hover:not(:disabled) {
   height: 1px;
 }
 
+/* While the magnet pulls the lines off the mouse, the cross sits where they meet (ui/crosshair.ts)
+   and the system's cross is hidden. Drawings' own cursors (set on the element) still show. */
+#chart.cross-snapped {
+  cursor: none;
+}
+
+.crosshair-snap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: 20px;
+  height: 20px;
+  pointer-events: none;
+  will-change: transform;
+}
+
 /* Label shown when hovering an alert line: price and a delete button. */
 .alert-tag {
   position: absolute;
