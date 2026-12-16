@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# Read-only by default; the deploy job below asks for what it needs (GitHub Pages).
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest

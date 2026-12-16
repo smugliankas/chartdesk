@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.12.1
+
+The v0.12.0 release, built this time: its installers and update were held back by an out-of-date
+list of third-party licenses. Everything in v0.12.0 below comes with this version.
+
 ## v0.12.0
 
 ChartDesk in Turkish, live prices that come back after sleep, and a middle line for rectangles.

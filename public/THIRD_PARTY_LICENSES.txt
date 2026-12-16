@@ -11727,7 +11727,7 @@ Same license text as anyhow 1.0.105, above.
 Same license text as adler2 2.0.1, above.
 
 ------------------------------------------------------------------------
-serde 1.0.229
+serde 1.0.230
 License: MIT OR Apache-2.0
 https://github.com/serde-rs/serde
 
@@ -11736,7 +11736,7 @@ Same license text as anyhow 1.0.105, above.
 Same license text as adler2 2.0.1, above.
 
 ------------------------------------------------------------------------
-serde_core 1.0.229
+serde_core 1.0.230
 License: MIT OR Apache-2.0
 https://github.com/serde-rs/serde
 
@@ -11745,7 +11745,7 @@ Same license text as anyhow 1.0.105, above.
 Same license text as adler2 2.0.1, above.
 
 ------------------------------------------------------------------------
-serde_derive 1.0.229
+serde_derive 1.0.230
 License: MIT OR Apache-2.0
 https://github.com/serde-rs/serde
 
@@ -11763,7 +11763,7 @@ Same license text as anyhow 1.0.105, above.
 Same license text as adler2 2.0.1, above.
 
 ------------------------------------------------------------------------
-serde_json 1.0.154
+serde_json 1.0.157
 License: MIT OR Apache-2.0
 https://github.com/serde-rs/json
 
