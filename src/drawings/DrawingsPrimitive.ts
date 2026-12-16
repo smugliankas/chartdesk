@@ -852,22 +852,26 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
     zone(yE, yT, profit);
     zone(yE, yS, loss);
 
-    // Where the price went, as in TradingView: the part of the zone it reached, darker, up to
-    // the bar where the trade ended (or the last bar), and a dashed line from the entry there.
+    // Where the trade went, as in TradingView: from the bar where the price reached the entry
+    // (none yet: nothing), the part of the zone it reached, darker, up to the bar where the
+    // trade closed (or the last bar), and a dashed line from the entry there.
     const path = positionPath(d, this.cc.candlesView());
+    const xStart = path ? this.cc.timeToX(path.start) : null;
     const xEnd = path ? this.cc.timeToX(path.time) : null;
     const yEnd = path ? this.cc.priceToY(path.price) : null;
-    if (path && xEnd !== null && yEnd !== null) {
-      const reached = Math.min(Math.max(xEnd, left), left + w) - left;
+    if (path && xStart !== null && xEnd !== null && yEnd !== null) {
+      const clamp = (x: number) => Math.min(Math.max(x, left), left + w);
+      const a = clamp(xStart);
+      const b = clamp(xEnd);
       const inProfit = path.outcome === 'target' || (path.outcome === 'open' && (d.type === 'long' ? path.price > d.entry.price : path.price < d.entry.price));
       ctx.fillStyle = inProfit ? profit : loss;
       ctx.globalAlpha = 0.25;
-      ctx.fillRect(left, Math.min(yE, yEnd), reached, Math.abs(yEnd - yE));
+      ctx.fillRect(a, Math.min(yE, yEnd), Math.max(b - a, 1), Math.abs(yEnd - yE));
       ctx.globalAlpha = 0.85;
       ctx.strokeStyle = this.cc.themeColors.text;
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 4]);
-      line(ctx, x1, yE, left + reached, yEnd);
+      line(ctx, a, yE, b, yEnd);
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
     }
