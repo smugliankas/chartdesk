@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Drawing handles are smaller, and a click takes the closest one. A rectangle's side handles
+  show only on sides long enough for them, so a small box keeps room to be grabbed and moved.
+
 ## v0.12.2
 
 Rectangles reshaped from every corner and side.

@@ -664,3 +664,20 @@ test('a rectangle is reshaped from its corners and the middle of each side', asy
   expect(await cursorAt(left, top - 50)).toBe('pointer');
   expect(await cursorAt(wider - 60, bottom)).toBe('pointer');
 });
+
+test('a small rectangle has only its corner handles and is moved from its side', async ({ app }) => {
+  const area = await plotArea(app);
+  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.keyboard.press('Alt+R');
+  const left = area.x + area.width * 0.4;
+  const top = area.y + area.height * 0.4;
+  await app.mouse.click(left, top);
+  await app.mouse.click(left + 30, top + 30);
+  await expect(app.locator('#styleBar')).toBeVisible();
+  const chart = app.locator('#chart');
+  // The middle of the left side: no handle there on a 30 px box, so it moves the box.
+  await app.mouse.move(left, top + 15);
+  await expect.poll(() => chart.evaluate((el) => el.style.cursor)).toBe('move');
+  await app.mouse.move(left + 30, top + 30);
+  await expect.poll(() => chart.evaluate((el) => el.style.cursor)).toBe('pointer');
+});

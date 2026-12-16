@@ -2,7 +2,7 @@ import { readable } from '../chart/appearance';
 import type { ChartController } from '../chart/ChartController';
 import { modifierHeld } from '../platform';
 import { DrawingsPrimitive, type DrawingSource } from './DrawingsPrimitive';
-import { distToPolyline, distToSegment, extendSegment, handlesOf, insideChannel, moveHandle, moveWhole, segmentCrossesRect, simplify, type Part } from './geometry';
+import { distToPolyline, distToSegment, extendSegment, handlesOnScreen, insideChannel, moveHandle, moveWhole, segmentCrossesRect, simplify, type Part } from './geometry';
 import {
   DEFAULT_COLORS,
   DEFAULT_FONT_SIZE,
@@ -62,7 +62,7 @@ export interface SelectBox {
   y2: number;
 }
 
-const HANDLE_RADIUS = 8;
+const HANDLE_RADIUS = 7;
 const BASE_TOLERANCE = 6;
 const HISTORY_LIMIT = 200;
 
@@ -954,10 +954,13 @@ export class DrawingManager implements DrawingSource {
     const w = this.primitive.viewWindow();
     const order = this.drawings.filter((d) => this.shows(d) && (this.sel.includes(d.id) || !w || this.primitive.inView(d, w))).reverse().sort((a, b) => Number(this.sel.includes(b.id)) - Number(this.sel.includes(a.id)));
     for (const d of order) {
-      for (const h of d.locked ? [] : handlesOf(d, (a, b) => this.cc.midTime(a, b))) {
-        const p = this.xy(h.point);
-        if (p && Math.hypot(x - p.x, y - p.y) <= HANDLE_RADIUS) return { id: d.id, part: h.part };
+      // The closest handle within reach, not the first: on a small drawing their reaches overlap.
+      let best: { part: Part; dist: number } | null = null;
+      for (const h of d.locked ? [] : handlesOnScreen(d, this.cc)) {
+        const dist = Math.hypot(x - h.x, y - h.y);
+        if (dist <= HANDLE_RADIUS && (!best || dist < best.dist)) best = { part: h.part, dist };
       }
+      if (best) return { id: d.id, part: best.part };
       if (this.hitBody(d, x, y)) return { id: d.id, part: 'body' };
     }
     return null;

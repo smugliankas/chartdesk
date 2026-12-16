@@ -10,7 +10,7 @@ import { APP_FONT, labelTextColor, readable, withAlpha } from '../chart/appearan
 import type { ChartController } from '../chart/ChartController';
 import type { VolumeProfile } from '../indicators/volumeProfile';
 import type { Candle, Timeframe } from '../types';
-import { extendSegment, handlesOf, segmentCrossesRect } from './geometry';
+import { extendSegment, handlesOnScreen, segmentCrossesRect } from './geometry';
 import { barsBetween, profileSettings, rangeProfile } from './rangeProfile';
 import {
   DEFAULT_FONT_SIZE,
@@ -595,10 +595,7 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
     ctx.shadowBlur = 0;
     if (selected && !d.locked) {
       ctx.setLineDash([]);
-      for (const h of handlesOf(d, (a, b) => this.cc.midTime(a, b))) {
-        const p = this.xy(h.point);
-        if (p) handle(ctx, p.x, p.y, theme.background, squareHandle(d, h.part));
-      }
+      for (const h of handlesOnScreen(d, this.cc)) handle(ctx, h.x, h.y, theme.background, squareHandle(d, h.part));
     }
     resetState(ctx);
   }
@@ -957,11 +954,11 @@ function squareHandle(d: Drawing, part: string): boolean {
 
 function handle(ctx: CanvasRenderingContext2D, x: number, y: number, fill: string, square = false): void {
   ctx.beginPath();
-  if (square) ctx.roundRect(Math.round(x) - 4.5, Math.round(y) - 4.5, 9, 9, 2.5);
-  else ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+  if (square) ctx.roundRect(Math.round(x) - 3.5, Math.round(y) - 3.5, 7, 7, 2);
+  else ctx.arc(x, y, 3.5, 0, Math.PI * 2);
   ctx.fillStyle = fill;
   ctx.fill();
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 1.5;
   ctx.stroke();
 }
 

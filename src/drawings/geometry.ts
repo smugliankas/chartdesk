@@ -1,3 +1,4 @@
+import type { ChartController } from '../chart/ChartController';
 import type { Drawing, Point } from './model';
 
 /** A handle the user can grab to reshape a drawing. */
@@ -72,6 +73,35 @@ export function handlesOf(
     default:
       return [];
   }
+}
+
+/** A side shorter than this on screen gets no handle in its middle (it would crowd the corners). */
+export const MIN_SIDE_FOR_MIDDLE = 48;
+
+/**
+ * The handles of a drawing where they sit on screen. A rectangle's side handles show only on
+ * sides long enough for them, so a small box keeps room to be grabbed and moved.
+ */
+export function handlesOnScreen(
+  d: Drawing,
+  cc: Pick<ChartController, 'midTime' | 'timeToX' | 'priceToY'>,
+): { part: HandlePart; x: number; y: number }[] {
+  const out: { part: HandlePart; x: number; y: number }[] = [];
+  for (const h of handlesOf(d, (a, b) => cc.midTime(a, b))) {
+    const x = cc.timeToX(h.point.time);
+    const y = cc.priceToY(h.point.price);
+    if (x !== null && y !== null) out.push({ part: h.part, x, y });
+  }
+  if (d.type !== 'rect') return out;
+  const corner = (part: HandlePart) => out.find((h) => h.part === part);
+  const p1 = corner('p1');
+  const p2 = corner('p2');
+  if (!p1 || !p2) return out;
+  const width = Math.abs(p2.x - p1.x);
+  const height = Math.abs(p2.y - p1.y);
+  return out.filter((h) =>
+    h.part === 'side1' || h.part === 'side2' ? height >= MIN_SIDE_FOR_MIDDLE : h.part === 'side3' || h.part === 'side4' ? width >= MIN_SIDE_FOR_MIDDLE : true,
+  );
 }
 
 /** Returns a copy of `d` with one handle moved to `pt`. */

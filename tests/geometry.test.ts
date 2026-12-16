@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { distToSegment, extendSegment, handlesOf, moveHandle, moveWhole } from '../src/drawings/geometry';
+import { distToSegment, extendSegment, handlesOf, handlesOnScreen, MIN_SIDE_FOR_MIDDLE, moveHandle, moveWhole } from '../src/drawings/geometry';
 import type { Drawing, FibExtension, Position, TrendLine } from '../src/drawings/model';
 
 const long: Position = {
@@ -141,5 +141,24 @@ describe('rectangle handles (TradingView behaviour)', () => {
     expect(r('side3')).toEqual([100, 30, 300, 20]);
     expect(r('side4')).toEqual([100, 10, 300, 30]);
     expect(r('p1')).toEqual([50, 30, 300, 20]);
+  });
+});
+
+describe('rectangle handles on screen', () => {
+  // A screen where a second is a pixel and a price unit is a pixel.
+  const cc = { midTime: (a: number, b: number) => (a + b) / 2, timeToX: (t: number) => t, priceToY: (p: number) => p };
+  const box = (w: number, h: number) => ({ id: 'r', type: 'rect', p1: { time: 0, price: 0 }, p2: { time: w, price: h } }) as Drawing;
+  const parts = (d: Drawing) => handlesOnScreen(d, cc).map((h) => h.part);
+
+  it('a big box has all eight', () => {
+    expect(parts(box(200, 100))).toEqual(['p1', 'p2', 'q1', 'q2', 'side1', 'side2', 'side3', 'side4']);
+  });
+
+  it('a side too short for a middle handle gets none, so the box can still be grabbed', () => {
+    const low = MIN_SIDE_FOR_MIDDLE - 1;
+    // Low and wide: no handles on the short left and right sides.
+    expect(parts(box(200, low))).toEqual(['p1', 'p2', 'q1', 'q2', 'side3', 'side4']);
+    // Small both ways: corners only.
+    expect(parts(box(low, low))).toEqual(['p1', 'p2', 'q1', 'q2']);
   });
 });
