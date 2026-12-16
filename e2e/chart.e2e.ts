@@ -129,3 +129,36 @@ test('smooth scrolling is on in Settings; the wheel and trackpad still move and 
   for (let i = 0; i < 20; i++) await app.mouse.wheel(-15, 0);
   await expect.poll(barUnderMouse).not.toBe(off);
 });
+
+test('a dragged chart stops where a slow drag lets go, and glides only a little after a fast one', async ({ app }) => {
+  const legend = app.locator('#legend');
+  const barAt = async (x: number) => {
+    await app.mouse.move(x, 450);
+    await app.mouse.move(x + 1, 450);
+    return legend.textContent();
+  };
+  /** Drags the chart right (back in time, away from the empty space after the last bar) by `px` in `ms`. */
+  const drag = async (px: number, ms: number) => {
+    await app.mouse.move(400, 450);
+    await app.mouse.down();
+    const steps = Math.max(2, Math.round(ms / 8));
+    for (let i = 1; i <= steps; i++) {
+      await app.mouse.move(400 + (px * i) / steps, 450);
+      await app.waitForTimeout(ms / steps);
+    }
+    await app.mouse.up();
+  };
+
+  // Slow: no glide at all.
+  await drag(200, 800);
+  const slow = await barAt(700);
+  await app.waitForTimeout(400);
+  expect(await barAt(700)).toBe(slow);
+
+  // Fast: it glides on, and has come to rest well within half a second.
+  await drag(300, 80);
+  await app.waitForTimeout(500);
+  const rest = await barAt(700);
+  await app.waitForTimeout(600);
+  expect(await barAt(700)).toBe(rest);
+});

@@ -3,9 +3,10 @@ import type { AutoscaleInfo, IChartApi, LogicalRange } from 'lightweight-charts'
 /**
  * Smooth chart motion ("Smooth scrolling" in Settings): the wheel, the trackpad and pinches move
  * a target range of bars, and every frame the chart eases toward it, instead of jumping by each
- * event as lightweight-charts does on its own. Dragging the chart keeps going for a moment after
- * the mouse lets go (the library's kinetic scroll), and the price scale's auto-fit eases to its
- * new range instead of snapping to it each frame.
+ * event as lightweight-charts does on its own. Dragging the chart stays the library's (it follows
+ * the mouse 1:1); let go while still moving fast, it glides on a short way (ours: the library's
+ * kinetic scroll went on for over a second and was hard to stop where wanted). The price scale's
+ * auto-fit eases to its new range instead of snapping to it each frame.
  *
  * lightweight-charts applies setVisibleLogicalRange at its next draw, in a requestAnimationFrame
  * of its own. Our frame callback is asked for before that draw is (once we are running), so the
@@ -30,6 +31,14 @@ export const TUNING = {
   zoomPerNotch: 0.12,
   /** Pixels moved sideways per click of a wheel (Shift+wheel on Windows). */
   scrollPerNotch: 90,
+  /** The glide after a drag: its time constant (the distance is the release speed × this). */
+  dragTau: 80,
+  /** Slower than this at release (px per ms), a drag stops dead where it was let go. */
+  dragMinSpeed: 0.4,
+  /** The glide goes at most this share of the chart's width. */
+  dragMaxShare: 0.12,
+  /** The release speed is measured over the drag's last this many ms. */
+  dragWindow: 60,
 };
 
 export type WheelKind = 'trackpad' | 'notch';
@@ -74,6 +83,32 @@ export function zoomRange(r: Range, x: number, width: number, factor: number, mi
   return { from: to - width / next + 1, to };
 }
 
+export interface DragSample {
+  /** ms */
+  t: number;
+  from: number;
+  to: number;
+}
+
+/**
+ * How many bars the chart glides on after a drag let go at `end`, from the visible ranges seen
+ * while dragging (oldest first). 0 when the mouse was slow or held still at the end, or when the
+ * drag zoomed (the time scale's drag) instead of moving the chart.
+ */
+export function dragGlide(samples: readonly DragSample[], end: DragSample, width: number): number {
+  const start = samples.find((s) => end.t - s.t <= TUNING.dragWindow);
+  if (!start || width <= 0) return 0;
+  const dt = end.t - start.t;
+  if (dt < 8) return 0;
+  if (Math.abs(end.to - end.from - (start.to - start.from)) > 1e-3) return 0;
+  const bars = end.from - start.from;
+  const spacing = barSpacing(end, width);
+  const speed = (Math.abs(bars) * spacing) / dt;
+  if (speed < TUNING.dragMinSpeed) return 0;
+  const px = Math.min(speed * TUNING.dragTau, TUNING.dragMaxShare * width);
+  return (Math.sign(bars) * px) / spacing;
+}
+
 /** One frame of easing: how far toward the target to go after `dt` ms with time constant `tau`. */
 export function easeStep(dt: number, tau: number): number {
   return tau <= 0 ? 1 : 1 - Math.exp(-dt / tau);
@@ -98,6 +133,8 @@ export class SmoothMotion {
   private lastRange: Range | null = null;
   /** Bumped to make every eased price scale jump straight to its range (a new symbol or timeframe). */
   private generation = 0;
+  /** A mouse button held on the chart: the visible ranges seen while it moves, for the glide. */
+  private drag: DragSample[] | null = null;
 
   constructor(
     private readonly chart: IChartApi,
@@ -105,7 +142,10 @@ export class SmoothMotion {
   ) {
     element.addEventListener('wheel', this.onWheel, { passive: false });
     // A click on the chart takes over: a drag, a drawing, the scales.
-    element.addEventListener('pointerdown', () => this.stop(), true);
+    element.addEventListener('pointerdown', this.onPointerDown, true);
+    window.addEventListener('pointermove', this.onPointerMove, true);
+    window.addEventListener('pointerup', this.onPointerUp, true);
+    window.addEventListener('pointercancel', () => (this.drag = null), true);
   }
 
   get enabled(): boolean {
@@ -116,10 +156,10 @@ export class SmoothMotion {
     this.on = on;
     this.stop();
     this.chart.applyOptions({
-      // With smooth motion on, the wheel is ours; the library keeps the drags (and their momentum).
+      // With smooth motion on, the wheel and the glide after a drag are ours; the drags stay the library's.
       handleScroll: { mouseWheel: !on },
       handleScale: { mouseWheel: !on },
-      kineticScroll: { mouse: on, touch: true },
+      kineticScroll: { mouse: false, touch: true },
     });
     this.redraw();
   }
@@ -185,6 +225,43 @@ export class SmoothMotion {
       return { ...info, priceRange: { minValue: shown.min, maxValue: shown.max } };
     };
   }
+
+  private sample(t: number): DragSample | null {
+    const r = this.chart.timeScale().getVisibleLogicalRange();
+    return r ? { t, from: r.from, to: r.to } : null;
+  }
+
+  private onPointerDown = (e: PointerEvent): void => {
+    this.stop();
+    // Touch keeps the library's own momentum.
+    this.drag = this.on && e.button === 0 && e.pointerType !== 'touch' ? [] : null;
+  };
+
+  private onPointerMove = (e: PointerEvent): void => {
+    if (!this.drag) return;
+    // The library moves the chart on the mouse event that follows: this reads the range up to the
+    // move before, which is fine for a speed.
+    const s = this.sample(e.timeStamp);
+    if (!s) return;
+    this.drag.push(s);
+    while (this.drag.length > 2 && s.t - this.drag[0].t > TUNING.dragWindow * 2) this.drag.shift();
+  };
+
+  private onPointerUp = (e: PointerEvent): void => {
+    const samples = this.drag;
+    this.drag = null;
+    if (!samples || !this.on) return;
+    const end = this.sample(e.timeStamp);
+    if (!end) return;
+    const width = this.chart.timeScale().width();
+    const bars = dragGlide(samples, end, width);
+    if (bars === 0) return;
+    this.current = { from: end.from, to: end.to };
+    this.target = { from: end.from + bars, to: end.to + bars };
+    this.lastSet = null;
+    this.tau = TUNING.dragTau;
+    this.schedule();
+  };
 
   private onWheel = (e: WheelEvent): void => {
     if (!this.on) return;
@@ -294,7 +371,7 @@ export class SmoothMotion {
       if (!moving) this.stop();
     } else if (this.priceMoving) {
       // Only the prices still ease: ask for a redraw, unless the library is moving the chart itself
-      // (the momentum after a drag), which redraws anyway and must not be stopped.
+      // (a drag, the momentum of a touch swipe), which redraws anyway and must not be stopped.
       const still = actual && this.lastRange && actual.from === this.lastRange.from && actual.to === this.lastRange.to;
       if (still && actual) this.redraw();
     }

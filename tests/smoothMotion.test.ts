@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barSpacing, easeStep, scrollRange, wheelKind, zoomRange } from '../src/chart/smoothMotion';
+import { barSpacing, easeStep, scrollRange, wheelKind, zoomRange, dragGlide } from '../src/chart/smoothMotion';
 
 /** Where the library puts bar `i` (lightweight-charts' indexToCoordinate). */
 const xOf = (r: { from: number; to: number }, width: number, i: number) => width - 1 - (r.to - i + 0.5) * barSpacing(r, width);
@@ -51,5 +51,30 @@ describe('smooth motion', () => {
     const two = 1 - (1 - easeStep(8, 50)) ** 2;
     expect(two).toBeCloseTo(one);
     expect(easeStep(1000, 50)).toBeGreaterThan(0.99);
+  });
+});
+
+describe('dragGlide', () => {
+  const width = 1000;
+  // 100 bars over 1000 px: 10 px a bar.
+  const at = (t: number, from: number) => ({ t, from, to: from + 99 });
+
+  it('glides on in the drag direction after a fast release, for a short, capped way', () => {
+    // 2 px per ms: 160 px with dragTau 80, under the cap of 12% (120 px).
+    const glide = dragGlide([at(0, 0), at(20, 4), at(40, 8)], at(50, 10), width);
+    expect(glide).toBeCloseTo(12, 5);
+    expect(dragGlide([at(0, 0)], at(50, -10), width)).toBeCloseTo(-12, 5);
+    // 0.8 px per ms: 64 px.
+    expect(dragGlide([at(0, 0)], at(50, 4), width)).toBeCloseTo(6.4, 5);
+  });
+
+  it('stops dead after a slow drag or when the mouse was held still before letting go', () => {
+    expect(dragGlide([at(0, 0)], at(50, 1), width)).toBe(0);
+    expect(dragGlide([at(0, 0), at(20, 10)], at(200, 10), width)).toBe(0);
+    expect(dragGlide([], at(50, 10), width)).toBe(0);
+  });
+
+  it('does not glide after a drag that zoomed (the time scale)', () => {
+    expect(dragGlide([at(0, 0)], { t: 50, from: 10, to: 150 }, width)).toBe(0);
   });
 });

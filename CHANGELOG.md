@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.13.1
+
+A short glide after a drag, instead of a long slide.
+
+- A dragged chart no longer slides on and on after you let go. Let go while still moving fast
+  and it glides a short way (at most an eighth of the chart's width, at rest in about a quarter
+  of a second); let go slowly, or after holding still, and it stops right there.
+
 ## v0.13.0
 
 Smooth scrolling and zooming, and a cross cursor that keeps up with the mouse.
