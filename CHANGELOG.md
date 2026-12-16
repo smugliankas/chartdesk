@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.13.0
+
+Smooth scrolling and zooming, and a cross cursor that keeps up with the mouse.
 
 - Smooth scrolling (Settings → Chart → Motion, on by default). The trackpad's swipes and
   pinches and the mouse wheel glide to where they point instead of jumping event by event;
