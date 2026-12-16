@@ -7,6 +7,7 @@
   the cross stays on the mouse (v0.13.3 moved the cross onto the candle too).
 - The crosshair lines are drawn further ahead of the mouse while it moves (two frames of the
   screen), so they trail the cross less, and settle on it 30 ms after it stops.
+  When the mouse slows down or turns back, they no longer shoot on in the old direction.
 
 ## v0.13.3
 

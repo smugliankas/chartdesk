@@ -142,15 +142,32 @@ export interface PointerSample {
   y: number;
 }
 
-/** Where the mouse will be `lead` ms after its last sample, going on at its recent speed. */
+/**
+ * Where the mouse will be `lead` ms after its last sample, going on at its recent speed. Per
+ * axis, the speed is the smaller of the last few moves' and the very last move's, and nothing
+ * when they disagree: a mouse that slows down or turns back gets little or no lead, so the
+ * lines don't shoot on in the old direction.
+ */
 export function predictPointer(samples: readonly PointerSample[], lead: number): { x: number; y: number } {
   const end = samples[samples.length - 1];
   if (!end) return { x: 0, y: 0 };
   const start = samples.find((s) => end.t - s.t <= TUNING_CROSSHAIR.window);
   if (!start || end.t - start.t < 4) return { x: end.x, y: end.y };
-  const dt = end.t - start.t;
-  let dx = ((end.x - start.x) / dt) * lead;
-  let dy = ((end.y - start.y) / dt) * lead;
+  // The last move: the closest sample at least 4 ms before the end.
+  let prev = start;
+  for (let i = samples.length - 2; i >= 0; i--) {
+    if (end.t - samples[i].t >= 4) {
+      prev = samples[i];
+      break;
+    }
+  }
+  const speed = (a: number, b: number, dt: number) => (b - a) / dt;
+  const careful = (whole: number, last: number) =>
+    whole === 0 || last === 0 || Math.sign(whole) !== Math.sign(last) ? 0 : Math.sign(whole) * Math.min(Math.abs(whole), Math.abs(last));
+  const vx = careful(speed(start.x, end.x, end.t - start.t), speed(prev.x, end.x, end.t - prev.t));
+  const vy = careful(speed(start.y, end.y, end.t - start.t), speed(prev.y, end.y, end.t - prev.t));
+  let dx = vx * lead;
+  let dy = vy * lead;
   const len = Math.hypot(dx, dy);
   if (len > TUNING_CROSSHAIR.maxAhead) {
     dx *= TUNING_CROSSHAIR.maxAhead / len;
