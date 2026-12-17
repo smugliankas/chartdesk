@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.13.5
+
+Indicators remember their settings, and no more hitch where a dragged chart is let go.
 
 - Indicators remember their settings: change an indicator's colors, lengths, sessions or other
   settings, remove it (on purpose or by mistake), add the same kind again, and it comes back as
