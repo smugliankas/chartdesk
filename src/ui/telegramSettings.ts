@@ -1,35 +1,35 @@
 import { findChats, loadTelegram, saveTelegram, sendTelegram, validChat, validToken } from '../alerts/telegram';
 import { IS_DESKTOP } from '../desktop';
 import { t } from '../i18n';
+import { row, stackRow, toggle } from './settingsRows';
 
 /** Settings → Telegram: the bot's token, the chat, on/off, and a test message. */
 export function setupTelegramSettings(): HTMLElement {
   const section = document.createElement('section');
   section.innerHTML = `
     <h3>Telegram</h3>
-    <p class="hint">${t(IS_DESKTOP ? 'settings.tgHintDesktop' : 'settings.tgHint')}</p>
+    <p class="hint tg-intro">${t(IS_DESKTOP ? 'settings.tgHintDesktop' : 'settings.tgHint')}</p>
     <ol class="tg-steps hint">
       <li>${t('settings.tgStep1', { bot: '<b>@BotFather</b>', command: '<code>/newbot</code>' })}</li>
       <li>${t('settings.tgStep2')}</li>
       <li>${t('settings.tgStep3', { find: `<b>${t('settings.tgFind')}</b>`, test: `<b>${t('settings.tgTest')}</b>` })}</li>
     </ol>
-    <label class="tg-field">${t('settings.tgToken')}
-      <input type="password" class="tg-token" spellcheck="false" autocomplete="off" placeholder="123456789:AA…" />
-    </label>
-    <div class="tg-row">
-      <label class="tg-field">${t('settings.tgChat')}
-        <input type="text" class="tg-chat" spellcheck="false" autocomplete="off" placeholder="${t('settings.tgChatPlaceholder')}" />
-      </label>
-      <button type="button" class="tg-find">${t('settings.tgFind')}</button>
+    <div class="settings-group">
+      ${row(t('settings.tgToken'), '<input type="password" class="tg-token" spellcheck="false" autocomplete="off" placeholder="123456789:AA…" />', { label: true, cls: 'field' })}
+      ${row(
+        t('settings.tgChat'),
+        `<input type="text" class="tg-chat" spellcheck="false" autocomplete="off" placeholder="${t('settings.tgChatPlaceholder')}" />
+         <button type="button" class="tg-find">${t('settings.tgFind')}</button>`,
+        { cls: 'field' },
+      )}
+      ${row(t('settings.tgEnabled'), toggle('', 'tg-enabled'), { label: true })}
+      ${stackRow(`
+        <span class="setting-buttons">
+          <button type="button" class="tg-test">${t('settings.tgTest')}</button>
+          <button type="button" class="tg-forget">${t('settings.tgRemove')}</button>
+        </span>
+        <span class="setting-hint tg-status" role="status"></span>`)}
     </div>
-    <div class="settings-row">
-      <label><input type="checkbox" class="tg-enabled" /> ${t('settings.tgEnabled')}</label>
-    </div>
-    <div class="settings-row">
-      <button type="button" class="tg-test">${t('settings.tgTest')}</button>
-      <button type="button" class="tg-forget">${t('settings.tgRemove')}</button>
-    </div>
-    <p class="hint tg-status" role="status"></p>
     <p class="hint">${t('settings.tgTokenStays')}</p>`;
 
   const token = section.querySelector<HTMLInputElement>('.tg-token')!;

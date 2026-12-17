@@ -7,6 +7,7 @@ export default {
   language: 'Language',
   languageHint: 'The new language applies when ChartDesk starts again.',
   restartNow: 'Restart now',
+  general: 'General',
   appearance: 'Appearance',
   theme: 'Theme',
   dark: 'Dark',

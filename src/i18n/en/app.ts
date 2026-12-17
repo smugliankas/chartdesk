@@ -52,4 +52,9 @@ export default {
   exitFullScreen: 'Exit full screen ({keys}, Esc)',
   fullScreen: 'Full screen ({keys})',
   autoScale: 'Auto-fit the price scale ({keys})',
+  // the window's own buttons in the tab row (Windows, Linux)
+  minimize: 'Minimize',
+  maximize: 'Maximize',
+  restore: 'Restore down',
+  closeWindow: 'Close',
 };

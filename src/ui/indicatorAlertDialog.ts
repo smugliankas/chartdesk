@@ -39,17 +39,19 @@ export function openIndicatorAlertDialog({ config, symbol, timeframe, decimals, 
 
   const dialog = document.createElement('dialog');
   dialog.className = 'indicator-alert-dialog';
-  dialog.innerHTML = `<h2>${t('alerts.createAlert')}</h2><p class="muted"></p><div class="alert-fields"></div><p class="alert-preview"></p>
+  dialog.innerHTML = `<h2>${t('alerts.createAlert')}</h2><p class="muted"></p><div class="settings-group alert-fields"></div><p class="alert-preview"></p>
     <div class="dialog-actions"><button type="button" class="cancel">${t('alerts.cancel')}</button><button type="button" class="confirm-primary create">${t('alerts.create')}</button></div>`;
   dialog.querySelector('.muted')!.textContent = `${symbol} · ${TF_LABELS[timeframe]} · ${indicatorTitle(config)}`;
   const fields = dialog.querySelector<HTMLElement>('.alert-fields')!;
   const preview = dialog.querySelector<HTMLElement>('.alert-preview')!;
   const create = dialog.querySelector<HTMLButtonElement>('.create')!;
 
+  // Rows of a card, as in Settings; a row without a name goes on with the one above it.
   const field = (label: string, ...controls: HTMLElement[]) => {
     const row = document.createElement('div');
-    row.className = 'indicator-field';
+    row.className = 'setting indicator-field' + (label ? '' : ' follows');
     const text = document.createElement('span');
+    text.className = 'setting-label';
     text.textContent = label;
     const box = document.createElement('span');
     box.className = 'alert-controls';

@@ -98,6 +98,12 @@ pub fn run() {
         .manage(background::Background::default())
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
+                // The tab row is the title bar. macOS keeps its traffic lights over it
+                // (titleBarStyle Overlay in tauri.conf.json); Windows and Linux lose the frame's
+                // title bar, and the page draws minimize, maximize and close (windowControls.ts).
+                // Before fit_to_screen, so it measures the window without a frame.
+                #[cfg(not(target_os = "macos"))]
+                let _ = window.set_decorations(false);
                 fit_to_screen(&window);
                 let _ = window.show();
                 let _ = window.set_focus();

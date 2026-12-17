@@ -362,18 +362,19 @@ export function setupIndicatorsUi(opts: {
     title.textContent = info.name;
     panel.append(title);
 
-    const field = (label: string, control: HTMLElement) => {
-      const row = document.createElement('div');
-      row.className = 'indicator-field';
-      const text = document.createElement('span');
-      text.textContent = label;
-      row.append(text, control);
-      panel.append(row);
+    // Titled cards of rows, as in Settings: `field` adds a row to the last card made.
+    let card: HTMLElement = panel;
+    const section = (name: string) => {
+      const [head, body] = cardOf(name);
+      panel.append(head, body);
+      card = body;
     };
+    const field = (label: string, control: HTMLElement) => card.append(fieldRow(label, control));
     const current = () => manager.list.find((c) => c.id === id)!;
     const set = (patch: Partial<IndicatorConfig>) => manager.update(id, patch);
 
     // The settings in the order the indicator lists them (MACD: fast, slow, source, signal).
+    if (info.fields.length) section(t('indicators.cardInputs'));
     for (const f of info.fields) {
       if (f === 'source') {
         const select = document.createElement('select');
@@ -424,6 +425,9 @@ export function setupIndicatorsUi(opts: {
       return;
     }
     panel.classList.remove('wide');
+    // The periods first: they are what this one is about.
+    if (config.kind === 'levels') panel.append(levelsEditor(id));
+    section(t('indicators.cardStyle'));
     if (config.kind !== 'ma' && config.kind !== 'levels') {
       // Two lines (MACD and its signal, %K and %D): a color each.
       const names =
@@ -446,9 +450,6 @@ export function setupIndicatorsUi(opts: {
       });
     }
 
-    // The periods first: they are what this one is about.
-    if (config.kind === 'levels') panel.append(levelsEditor(id));
-
     const widths = document.createElement('div');
     widths.className = 'indicator-widths';
     for (const w of WIDTHS) {
@@ -466,7 +467,7 @@ export function setupIndicatorsUi(opts: {
     field(t(config.kind === 'vp' || config.kind === 'svp' ? 'indicators.pocWidth' : 'indicators.lineWidth'), widths);
 
     if (config.kind === 'ma') panel.append(maLinesEditor(id));
-    if (config.kind === 'levels') panel.append(levelsOptions(id));
+    if (config.kind === 'levels') levelsOptions(id, card);
     // The session profile: which sessions, their hours and time zone (no colors or names).
     if (config.kind === 'svp') panel.append(sessionsEditor(id, true));
     panel.append(resetButton());
@@ -481,21 +482,17 @@ export function setupIndicatorsUi(opts: {
    * (Session Volume Profile): the time zone and each session's on/off, name, start and end.
    */
   function sessionsEditor(id: string, hoursOnly = false): HTMLElement {
-    const box = document.createElement('div');
-    box.className = 'sessions-editor' + (hoursOnly ? ' hours-only' : '');
+    const outer = document.createElement('div');
+    outer.className = 'sessions-editor' + (hoursOnly ? ' hours-only' : '');
     const config = () => manager.list.find((c) => c.id === id)!;
     const set = (patch: Partial<IndicatorConfig>) => manager.update(id, patch);
     const list = (): SessionDef[] => (config().sessions ?? []).map((x) => ({ ...x }));
-    const refresh = () => box.replaceWith(sessionsEditor(id, hoursOnly));
+    const refresh = () => outer.replaceWith(sessionsEditor(id, hoursOnly));
+    const killzones = config().kind === 'killzones';
+    const [head, box] = cardOf(t(killzones ? 'indicators.cardKillzones' : 'indicators.cardSessions'));
+    outer.append(head, box);
     const row = (label: string, ...controls: HTMLElement[]) => {
-      const r = document.createElement('div');
-      r.className = 'indicator-field';
-      const text = document.createElement('span');
-      text.textContent = label;
-      const right = document.createElement('div');
-      right.className = 'field-controls';
-      right.append(...controls);
-      r.append(text, right);
+      const r = fieldRow(label, ...controls);
       box.append(r);
       return r;
     };
@@ -525,9 +522,7 @@ export function setupIndicatorsUi(opts: {
       ),
     );
 
-    const names = document.createElement('input');
-    names.type = 'checkbox';
-    names.checked = config().showNames !== false;
+    const names = switchInput(config().showNames !== false);
     names.addEventListener('change', () => set({ showNames: names.checked }));
     const place = select<SessionLabelPlace>(
       [
@@ -555,10 +550,10 @@ export function setupIndicatorsUi(opts: {
     );
     if (!hoursOnly) enhanceIn(row(t('indicators.names'), names, place, align, size));
 
-    const head = document.createElement('div');
-    head.className = 'session-row session-head';
-    head.innerHTML = `<span></span><span>${t(config().kind === 'killzones' ? 'indicators.killzone' : 'indicators.session')}</span><span>${t('indicators.start')}</span><span>${t('indicators.end')}</span>${hoursOnly ? '' : `<span>${t('indicators.lines')}</span><span>${t('indicators.fill')}</span><span>${t('indicators.opacity')}</span>`}`;
-    box.append(head);
+    const tableHead = document.createElement('div');
+    tableHead.className = 'session-row session-head';
+    tableHead.innerHTML = `<span></span><span>${t(killzones ? 'indicators.killzone' : 'indicators.session')}</span><span>${t('indicators.start')}</span><span>${t('indicators.end')}</span>${hoursOnly ? '' : `<span>${t('indicators.lines')}</span><span>${t('indicators.fill')}</span><span>${t('indicators.opacity')}</span>`}`;
+    box.append(tableHead);
 
     const sessionRow = (s: SessionDef, k: number) => {
       const r = document.createElement('div');
@@ -568,9 +563,8 @@ export function setupIndicatorsUi(opts: {
         next[k] = { ...next[k], ...patch };
         set({ sessions: next });
       };
-      const on = document.createElement('input');
-      on.type = 'checkbox';
-      on.checked = s.on;
+      const on = switchInput(s.on);
+      on.setAttribute('aria-label', s.name);
       on.addEventListener('change', () => {
         update({ on: on.checked });
         r.classList.toggle('off', !on.checked);
@@ -618,22 +612,22 @@ export function setupIndicatorsUi(opts: {
     };
 
     list().forEach((s, k) => box.append(sessionRow(s, k)));
-    return box;
+    return outer;
   }
 
   /**
    * Previous Day/Week/Month High & Low: each period turned on or off, with its color.
    */
   function levelsEditor(id: string): HTMLElement {
-    const box = document.createElement('div');
-    box.className = 'levels-editor';
+    const outer = document.createElement('div');
+    outer.className = 'levels-editor';
+    const [head, box] = cardOf(t('indicators.cardPeriods'));
+    outer.append(head, box);
     const config = () => manager.list.find((c) => c.id === id)!;
     const set = (patch: Partial<IndicatorConfig>) => manager.update(id, patch);
     const list = (): LevelDef[] => (config().levels ?? []).map((l) => ({ ...l }));
     const check = (checked: boolean, onChange: (on: boolean) => void) => {
-      const c = document.createElement('input');
-      c.type = 'checkbox';
-      c.checked = checked;
+      const c = switchInput(checked);
       c.addEventListener('change', () => onChange(c.checked));
       return c;
     };
@@ -663,31 +657,25 @@ export function setupIndicatorsUi(opts: {
       color.value = l.color;
       color.title = t('indicators.color');
       color.addEventListener('input', () => update({ color: color.value }));
+      on.setAttribute('aria-label', names.name);
       r.append(on, name, short, color);
       box.append(r);
     });
 
-    return box;
+    return outer;
   }
 
   /** Previous highs and lows, after the line width: line style, names, past periods. */
-  function levelsOptions(id: string): HTMLElement {
-    const box = document.createElement('div');
+  function levelsOptions(id: string, box: HTMLElement): void {
     const config = () => manager.list.find((c) => c.id === id)!;
     const set = (patch: Partial<IndicatorConfig>) => manager.update(id, patch);
     const row = (label: string, control: HTMLElement) => {
-      const r = document.createElement('div');
-      r.className = 'indicator-field';
-      const text = document.createElement('span');
-      text.textContent = label;
-      r.append(text, control);
+      const r = fieldRow(label, control);
       box.append(r);
       return r;
     };
     const check = (checked: boolean, onChange: (on: boolean) => void) => {
-      const c = document.createElement('input');
-      c.type = 'checkbox';
-      c.checked = checked;
+      const c = switchInput(checked);
       c.addEventListener('change', () => onChange(c.checked));
       return c;
     };
@@ -707,7 +695,6 @@ export function setupIndicatorsUi(opts: {
     row(t('indicators.names'), check(config().showNames !== false, (v) => set({ showNames: v })));
     const past = row(t('indicators.pastPeriods'), check(!!config().history, (v) => set({ history: v })));
     past.title = t('indicators.pastPeriodsTip');
-    return box;
   }
 
   /**
@@ -715,19 +702,19 @@ export function setupIndicatorsUi(opts: {
    * color; lines can be added and taken out.
    */
   function maLinesEditor(id: string): HTMLElement {
-    const box = document.createElement('div');
-    box.className = 'ma-lines';
+    const outer = document.createElement('div');
+    outer.className = 'ma-lines';
+    const [head, box] = cardOf(t('indicators.cardLines'));
+    outer.append(head, box);
     const lines = (): MaLine[] => (manager.list.find((c) => c.id === id)?.lines ?? []).map((l) => ({ ...l }));
     const save = (next: MaLine[]) => manager.update(id, { lines: next });
-    const refresh = () => box.replaceWith(maLinesEditor(id));
+    const refresh = () => outer.replaceWith(maLinesEditor(id));
 
     lines().forEach((line, k) => {
       const row = document.createElement('div');
       row.className = 'ma-line' + (line.on ? '' : ' off');
 
-      const on = document.createElement('input');
-      on.type = 'checkbox';
-      on.checked = line.on;
+      const on = switchInput(line.on);
       on.title = t(line.on ? 'indicators.hideLine' : 'indicators.showLine');
       on.addEventListener('change', () => {
         const next = lines();
@@ -797,8 +784,11 @@ export function setupIndicatorsUi(opts: {
       save([...current, { type: 'sma', length, color, on: true }]);
       refresh();
     });
-    box.append(add);
-    return box;
+    const addRow = document.createElement('div');
+    addRow.className = 'ma-add-row';
+    addRow.append(add);
+    box.append(addRow);
+    return outer;
   }
 
   // --- closing ----------------------------------------------------------------------------
@@ -835,4 +825,37 @@ function numberInput(value: number, min: number, max: number, step: number): HTM
   input.step = String(step);
   input.value = String(value);
   return input;
+}
+
+/** A card's title and the card (a `.settings-group`, as in Settings), for the settings panel. */
+function cardOf(title: string): [HTMLElement, HTMLElement] {
+  const head = document.createElement('h3');
+  head.textContent = title;
+  const body = document.createElement('div');
+  body.className = 'settings-group';
+  return [head, body];
+}
+
+/** A row of a card: its name on the left, its controls on the right. */
+function fieldRow(label: string, ...controls: HTMLElement[]): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'setting indicator-field';
+  const text = document.createElement('span');
+  text.className = 'setting-label';
+  text.textContent = label;
+  const right = document.createElement('span');
+  right.className = 'setting-control';
+  right.append(...controls);
+  row.append(text, right);
+  return row;
+}
+
+/** An on/off switch (a check box drawn as one, see input.switch in style.css). */
+function switchInput(checked: boolean): HTMLInputElement {
+  const c = document.createElement('input');
+  c.type = 'checkbox';
+  c.className = 'switch';
+  c.setAttribute('role', 'switch');
+  c.checked = checked;
+  return c;
 }

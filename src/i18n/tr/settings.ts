@@ -9,6 +9,7 @@ export default {
   language: 'Dil',
   languageHint: 'Yeni dil, ChartDesk yeniden başlayınca geçerli olur.',
   restartNow: 'Şimdi yeniden başlat',
+  general: 'Genel',
   appearance: 'Görünüm',
   theme: 'Tema',
   dark: 'Koyu',

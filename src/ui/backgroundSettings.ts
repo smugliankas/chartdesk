@@ -1,6 +1,7 @@
 import type { AlertManager } from '../alerts/AlertManager';
 import { IS_DESKTOP } from '../desktop';
 import { t } from '../i18n';
+import { group, row, toggle } from './settingsRows';
 
 const KEY = 'chartdesk:background';
 
@@ -46,13 +47,11 @@ export function setupBackgroundAlerts(alerts: AlertManager): HTMLElement | null 
 
   const section = document.createElement('section');
   const mac = /Mac/.test(navigator.platform);
-  section.innerHTML = `
-    <h3>${t('settings.alerts')}</h3>
-    <p class="hint">${t('settings.bgHint')}</p>
-    <div class="settings-row">
-      <label><input type="checkbox" class="bg-enabled" /> ${t('settings.bgEnabled')}</label>
-    </div>
-    <p class="hint">${t(mac ? 'settings.bgMac' : 'settings.bgOther')}</p>`;
+  section.innerHTML = group(
+    t('settings.alerts'),
+    row(t('settings.bgEnabled'), toggle('', 'bg-enabled'), { label: true, hint: t('settings.bgHint') }),
+    t(mac ? 'settings.bgMac' : 'settings.bgOther'),
+  );
   const box = section.querySelector<HTMLInputElement>('.bg-enabled')!;
   box.checked = enabled();
   box.addEventListener('change', () => {

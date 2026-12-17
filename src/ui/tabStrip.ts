@@ -4,6 +4,7 @@ import { showContextMenu } from './contextMenu';
 import { symbolIcon } from '../symbols/icon';
 import { ICONS } from './tools';
 import { t } from '../i18n';
+import { setupWindowFrame } from './windowFrame';
 
 interface Options {
   /** What a tab's tooltip calls its source ("Binance"). */
@@ -24,7 +25,8 @@ const DRAG_START_PX = 5;
 /**
  * The row of chart tabs above the top bar, like TradingView's: a tab per chart (symbol and
  * timeframe), × to close it (or a middle click), "+" for a new one, drag to put them in order,
- * and a right-click menu. Returns render(state) to show the tabs as they are.
+ * and a right-click menu. In the desktop app it is also the window's title bar (windowFrame.ts).
+ * Returns render(state) to show the tabs as they are.
  */
 export function createTabStrip(host: HTMLElement, o: Options): (state: TabsState) => void {
   const strip = document.createElement('nav');
@@ -40,6 +42,7 @@ export function createTabStrip(host: HTMLElement, o: Options): (state: TabsState
   add.setAttribute('aria-label', t('watchlist.newTab'));
   add.addEventListener('click', () => o.onAdd());
   strip.append(list, add);
+  setupWindowFrame(strip);
   // More tabs than fit scroll sideways; a mouse wheel's up and down scrolls them too.
   list.addEventListener(
     'wheel',

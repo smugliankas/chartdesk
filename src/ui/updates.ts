@@ -1,5 +1,6 @@
 import { desktopUpdater, IS_DESKTOP, type AvailableUpdate } from '../desktop';
 import { t } from '../i18n';
+import { group, row } from './settingsRows';
 
 /** How long after a look the desktop app looks again while it stays open. */
 const CHECK_EVERY_MS = 3600_000;
@@ -138,14 +139,15 @@ export function setupUpdates(): HTMLElement | null {
 
   // --- the settings section ------------------------------------------------------------
   const section = document.createElement('div');
-  section.innerHTML = `
-    <h3>${t('settings.updates')}</h3>
-    <div class="settings-row">
-      <span class="update-version">ChartDesk</span>
-      <button type="button" class="update-check">${t('settings.checkForUpdates')}</button>
-      <button type="button" class="update-install confirm-primary hidden">${t('settings.updateNow')}</button>
-    </div>
-    <p class="hint update-status">${t('settings.updatesHint')}</p>`;
+  section.innerHTML = group(
+    t('settings.updates'),
+    row(
+      '<span class="update-version">ChartDesk</span>',
+      `<button type="button" class="update-check">${t('settings.checkForUpdates')}</button>
+       <button type="button" class="update-install confirm-primary hidden">${t('settings.updateNow')}</button>`,
+      { hint: `<span class="update-status">${t('settings.updatesHint')}</span>` },
+    ),
+  );
   const version = section.querySelector<HTMLElement>('.update-version')!;
   const status = section.querySelector<HTMLElement>('.update-status')!;
   const sectionInstall = section.querySelector<HTMLButtonElement>('.update-install')!;

@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- The tabs are the window's title bar: the separate title bar above them is gone, so the app is
+  one piece from the top edge down, with the ChartDesk sign at the far left. The tabs are
+  taller and wider, so they are easier to click. On a Mac the
+  traffic lights sit in the tab row; on Windows and Linux the row has its own minimize,
+  maximize and close buttons at the right. Drag the empty part of the row to move the window;
+  double-click it to maximize. Closing the window with alerts waiting still leaves ChartDesk
+  running in the tray.
+- Settings looks cleaner: each group is a card with a title, every setting is a row with its
+  name on the left and its control on the right, and on/off settings are switches instead of
+  check boxes. A click anywhere on a switch's row flips it.
+- Indicator settings look the same way: Inputs, Style and the indicator's own lines, periods
+  or sessions each in a card, with switches to turn lines, periods and sessions on or off. So
+  does the indicator alert dialog.
+- Color picks, number fields and check boxes (such as the Fibonacci levels) look the same
+  everywhere in the app; the Fibonacci "Trend line" is a switch.
+- Opening Settings no longer draws a focus ring around its first page's name.
+
 ## v0.13.5
 
 Indicators remember their settings, and no more hitch where a dragged chart is let go.

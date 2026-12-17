@@ -89,6 +89,31 @@ test('the right-click menu closes on Escape and on a click elsewhere', async ({ 
   await expect(menu).toHaveCount(0);
 });
 
+test('Settings: on/off settings are switches in titled cards; a click anywhere on the row flips one', async ({ app }) => {
+  await app.locator('#settings').click();
+  const dialog = app.locator('#settingsDialog');
+  // Opened with the mouse: the dialog itself has the focus, no tab shows a focus ring.
+  await expect(dialog).toBeFocused();
+  await dialog.locator('.settings-tab', { hasText: 'Chart' }).click();
+  const page = dialog.locator('.settings-page:not(.hidden)');
+  // No plain check boxes left: every one is a switch.
+  await expect(page.locator('input[type="checkbox"]:not([role="switch"])')).toHaveCount(0);
+  await expect(page.locator('input[role="switch"]')).toHaveCount(8);
+  await expect(page.locator('.settings-group')).toHaveCount(6);
+
+  // The row's name flips the switch, and the chart follows (the volume pane goes).
+  const volume = page.locator('input[data-field="showVolume"]');
+  await expect(volume).toBeChecked();
+  await page.locator('.setting', { hasText: 'Show volume' }).locator('.setting-label').click();
+  await expect(volume).not.toBeChecked();
+  await expect(app.locator('#volume')).not.toHaveClass(/active/);
+  // Borders off: their colors can't be picked.
+  await page.locator('input[data-field="borders"]').click();
+  await expect(page.locator('input[data-field="borderUpColor"]')).toBeDisabled();
+  await page.locator('input[data-field="borders"]').click();
+  await expect(page.locator('input[data-field="borderUpColor"]')).toBeEnabled();
+});
+
 test('smooth scrolling is on in Settings; the wheel and trackpad still move and zoom the chart, with it on or off', async ({ app }) => {
   await app.locator('#settings').click();
   await app.locator('.settings-tab', { hasText: 'Chart' }).click();

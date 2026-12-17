@@ -50,4 +50,8 @@ export default {
   exitFullScreen: 'Tam ekrandan çık ({keys}, Esc)',
   fullScreen: 'Tam ekran ({keys})',
   autoScale: 'Fiyat ölçeğini otomatik sığdır ({keys})',
+  minimize: 'Simge durumuna küçült',
+  maximize: 'Ekranı kapla',
+  restore: 'Önceki boyut',
+  closeWindow: 'Kapat',
 } satisfies Dict<typeof en>;

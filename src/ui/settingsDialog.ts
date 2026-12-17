@@ -1,4 +1,5 @@
 import { enhanceSelect } from './selectMenu';
+import { group, row, stackRow, toggle } from './settingsRows';
 import { defaultAppearance, FONT_SIZES, withTheme, type Appearance, type Theme } from '../chart/appearance';
 import { t, language, LANGUAGES, saveLanguage, type Language } from '../i18n';
 
@@ -15,6 +16,7 @@ export function createSettingsDialog(
 ): { open: () => void; sync: () => void } {
   const dialog = document.createElement('dialog');
   dialog.id = 'settingsDialog';
+  dialog.tabIndex = -1;
   dialog.innerHTML = `
     <form method="dialog">
       <h2>${t('settings.title')}</h2>
@@ -22,80 +24,89 @@ export function createSettingsDialog(
         <nav class="settings-tabs" role="tablist"></nav>
         <div class="settings-pages">
           <section class="settings-page" data-title="${t('settings.appearance')}">
-            <h3>${t('settings.language')}</h3>
-            <div class="settings-row">
-              <select data-language>${LANGUAGES.map((l) => `<option value="${l.code}"${l.code === language() ? ' selected' : ''}>${l.name}</option>`).join('')}</select>
-              <button type="button" class="hidden" data-restart>${t('settings.restartNow')}</button>
-            </div>
-            <p class="hint hidden" data-language-hint>${t('settings.languageHint')}</p>
-
-            <h3>${t('settings.theme')}</h3>
-            <div class="segmented" data-field="theme">
-              <button type="button" value="dark">${t('settings.dark')}</button>
-              <button type="button" value="light">${t('settings.light')}</button>
-            </div>
-            <p class="hint">${t('settings.themeHint')}</p>
-
-            <h3>${t('settings.text')}</h3>
-            <div class="settings-row">
-              <label>${t('settings.color')} <input type="color" data-field="textColor" /></label>
-              <label>${t('settings.size')} <select data-field="fontSize">${FONT_SIZES.map((s) => `<option value="${s}">${s}px</option>`).join('')}</select></label>
-            </div>
-            <p class="hint">${t('settings.textHint')}</p>
+            ${group(
+              t('settings.general'),
+              row(
+                t('settings.language'),
+                `<button type="button" class="hidden" data-restart>${t('settings.restartNow')}</button>
+                 <select data-language>${LANGUAGES.map((l) => `<option value="${l.code}"${l.code === language() ? ' selected' : ''}>${l.name}</option>`).join('')}</select>`,
+                { hint: t('settings.languageHint') },
+              ) +
+                row(
+                  t('settings.theme'),
+                  `<span class="segmented" data-field="theme">
+                    <button type="button" value="dark">${t('settings.dark')}</button>
+                    <button type="button" value="light">${t('settings.light')}</button>
+                  </span>`,
+                  { hint: t('settings.themeHint') },
+                ),
+            )}
+            ${group(
+              t('settings.text'),
+              row(t('settings.color'), '<input type="color" data-field="textColor" />', { label: true }) +
+                row(t('settings.size'), `<select data-field="fontSize">${FONT_SIZES.map((s) => `<option value="${s}">${s}px</option>`).join('')}</select>`),
+              t('settings.textHint'),
+            )}
           </section>
 
           <section class="settings-page" data-title="${t('settings.chart')}">
-            <h3>${t('settings.candles')}</h3>
-            <div class="candle-grid">
-              <span></span><span class="col-head">${t('settings.up')}</span><span class="col-head">${t('settings.down')}</span>
-              <span class="row-head">${t('settings.body')}</span>
-              <input type="color" data-field="upColor" title="${t('settings.bodyUp')}" />
-              <input type="color" data-field="downColor" title="${t('settings.bodyDown')}" />
-              <label class="row-head"><input type="checkbox" data-field="borders" /> ${t('settings.borders')}</label>
-              <input type="color" data-field="borderUpColor" title="${t('settings.borderUp')}" />
-              <input type="color" data-field="borderDownColor" title="${t('settings.borderDown')}" />
-              <label class="row-head"><input type="checkbox" data-field="wicks" /> ${t('settings.wicks')}</label>
-              <input type="color" data-field="wickUpColor" title="${t('settings.wickUp')}" />
-              <input type="color" data-field="wickDownColor" title="${t('settings.wickDown')}" />
-            </div>
-
-            <h3>${t('settings.background')}</h3>
-            <div class="settings-row">
-              <label>${t('settings.color')} <input type="color" data-field="background" /></label>
-            </div>
-
-            <h3>${t('settings.grid')}</h3>
-            <div class="settings-row">
-              <label><input type="checkbox" data-field="gridVert" /> ${t('settings.gridVert')}</label>
-              <label><input type="checkbox" data-field="gridHorz" /> ${t('settings.gridHorz')}</label>
-              <label>${t('settings.color')} <input type="color" data-field="gridColor" /></label>
-            </div>
-
-            <h3>${t('settings.priceScale')}</h3>
-            <div class="settings-row">
-              <label><input type="checkbox" data-field="countdown" /> ${t('settings.countdown')}</label>
-              <label><input type="checkbox" data-field="indicatorLabels" /> ${t('settings.indicatorValues')}</label>
-            </div>
-
-            <h3>${t('settings.volume')}</h3>
-            <div class="settings-row">
-              <label><input type="checkbox" data-field="showVolume" /> ${t('settings.showVolume')}</label>
-            </div>
-
-            <h3>${t('settings.motion')}</h3>
-            <div class="settings-row">
-              <label><input type="checkbox" data-field="smoothScroll" /> ${t('settings.smoothScroll')}</label>
-            </div>
-            <p class="hint">${t('settings.smoothScrollHint')}</p>
+            ${group(
+              t('settings.candles'),
+              row('', `<span class="col-head">${t('settings.up')}</span><span class="col-head">${t('settings.down')}</span><span class="switch-space"></span>`, { cls: 'candle candle-head' }) +
+                row(
+                  t('settings.body'),
+                  `<input type="color" data-field="upColor" title="${t('settings.bodyUp')}" />
+                   <input type="color" data-field="downColor" title="${t('settings.bodyDown')}" />
+                   <span class="switch-space"></span>`,
+                  { cls: 'candle' },
+                ) +
+                row(
+                  t('settings.borders'),
+                  `<input type="color" data-field="borderUpColor" title="${t('settings.borderUp')}" />
+                   <input type="color" data-field="borderDownColor" title="${t('settings.borderDown')}" />
+                   ${toggle(`data-field="borders" aria-label="${t('settings.borders')}"`)}`,
+                  { cls: 'candle' },
+                ) +
+                row(
+                  t('settings.wicks'),
+                  `<input type="color" data-field="wickUpColor" title="${t('settings.wickUp')}" />
+                   <input type="color" data-field="wickDownColor" title="${t('settings.wickDown')}" />
+                   ${toggle(`data-field="wicks" aria-label="${t('settings.wicks')}"`)}`,
+                  { cls: 'candle' },
+                ),
+            )}
+            ${group(
+              t('settings.background'),
+              row(t('settings.color'), '<input type="color" data-field="background" />', { label: true }),
+            )}
+            ${group(
+              t('settings.grid'),
+              row(t('settings.gridVert'), toggle('data-field="gridVert"'), { label: true }) +
+                row(t('settings.gridHorz'), toggle('data-field="gridHorz"'), { label: true }) +
+                row(t('settings.color'), '<input type="color" data-field="gridColor" />', { label: true }),
+            )}
+            ${group(
+              t('settings.priceScale'),
+              row(t('settings.countdown'), toggle('data-field="countdown"'), { label: true }) +
+                row(t('settings.indicatorValues'), toggle('data-field="indicatorLabels"'), { label: true }),
+            )}
+            ${group(t('settings.volume'), row(t('settings.showVolume'), toggle('data-field="showVolume"'), { label: true }))}
+            ${group(
+              t('settings.motion'),
+              row(t('settings.smoothScroll'), toggle('data-field="smoothScroll"'), { label: true, hint: t('settings.smoothScrollHint') }),
+            )}
           </section>
 
           <section class="settings-page" data-title="${t('settings.backup')}">
-            <h3>${t('settings.backup')}</h3>
-            <div class="settings-row">
-              <button type="button" id="backupExport">${t('settings.exportBackup')}</button>
-              <button type="button" id="backupImport">${t('settings.restoreBackup')}</button>
-            </div>
-            <p class="hint">${t('settings.backupHint')}</p>
+            ${group(
+              t('settings.backup'),
+              stackRow(`
+                <span class="setting-hint">${t('settings.backupHint')}</span>
+                <span class="setting-buttons">
+                  <button type="button" id="backupExport">${t('settings.exportBackup')}</button>
+                  <button type="button" id="backupImport">${t('settings.restoreBackup')}</button>
+                </span>`),
+            )}
           </section>
         </div>
       </div>
@@ -188,11 +199,14 @@ export function createSettingsDialog(
   // The language: saved at once, applied after a restart (the UI is built once).
   const languageSelect = dialog.querySelector<HTMLSelectElement>('[data-language]')!;
   const restart = dialog.querySelector<HTMLButtonElement>('[data-restart]')!;
+  // "Applies after a restart", under the language, only once it was changed.
+  const languageHint = languageSelect.closest('.setting')!.querySelector('.setting-hint')!;
+  languageHint.classList.add('hidden');
   languageSelect.addEventListener('change', () => {
     saveLanguage(languageSelect.value as Language);
     const changed = languageSelect.value !== language();
     restart.classList.toggle('hidden', !changed);
-    dialog.querySelector('[data-language-hint]')!.classList.toggle('hidden', !changed);
+    languageHint.classList.toggle('hidden', !changed);
   });
   restart.addEventListener('click', () => location.reload());
   dialog.querySelector('#backupExport')!.addEventListener('click', () => backup.onExport());
@@ -205,6 +219,9 @@ export function createSettingsDialog(
     open: () => {
       sync();
       dialog.showModal();
+      // The dialog itself takes the focus: showModal gives it to the first tab, and WebKit
+      // draws a focus ring around it though it was opened with the mouse. Tab still goes in.
+      dialog.focus();
     },
     sync,
   };

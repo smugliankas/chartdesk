@@ -159,3 +159,76 @@ test('desktop app: tab shortcuts (⌘ on a Mac, Ctrl elsewhere)', async ({ page,
   await page.keyboard.press('Digit1');
   await expect(tabs).toHaveCount(1);
 });
+
+/** The desktop app as the page sees it, on `platform`; window calls are recorded in __calls. */
+async function fakeDesktop(page: import('@playwright/test').Page, platform: string, maximized = false) {
+  await page.addInitScript(
+    ({ platform, maximized }) => {
+      Object.defineProperty(navigator, 'platform', { get: () => platform });
+      const calls: string[] = [];
+      const w = window as unknown as Record<string, unknown>;
+      w.__calls = calls;
+      w.__TAURI_INTERNALS__ = {
+        invoke: (cmd: string) => {
+          calls.push(cmd);
+          if (cmd === 'plugin:window|is_maximized') return Promise.resolve(maximized);
+          if (cmd === 'plugin:window|is_fullscreen') return Promise.resolve(false);
+          if (cmd === 'plugin:event|listen') return Promise.resolve(1);
+          if (cmd.startsWith('plugin:window|')) return Promise.resolve(null);
+          return new Promise(() => {});
+        },
+        transformCallback: () => 0,
+        metadata: { currentWindow: { label: 'main' }, currentWebview: { windowLabel: 'main', label: 'main' } },
+      };
+    },
+    { platform, maximized },
+  );
+}
+
+test('the tab row is the title bar: logo everywhere, window buttons only in the desktop app on Windows', async ({ page, market }) => {
+  // In a browser: the logo, no window buttons, no drag region.
+  await page.goto('./');
+  await market.waitForStream('BTCUSDT', '1h');
+  const strip = page.locator('#tabStrip');
+  await expect(strip.locator('.app-logo svg')).toBeVisible();
+  await expect(strip.locator('.window-controls')).toHaveCount(0);
+  await expect(strip).not.toHaveAttribute('data-tauri-drag-region');
+});
+
+test('desktop app on a Mac: the row leaves room for the traffic lights and drags the window', async ({ page }) => {
+  await fakeDesktop(page, 'MacIntel');
+  await page.goto('./');
+  const strip = page.locator('#tabStrip');
+  await expect(strip).toHaveAttribute('data-tauri-drag-region', 'deep');
+  await expect(strip.locator('.window-controls')).toHaveCount(0);
+  // The logo starts after the traffic lights (about 68 px wide).
+  const logo = await strip.locator('.app-logo').boundingBox();
+  expect(logo!.x).toBeGreaterThanOrEqual(80);
+});
+
+test('desktop app on Windows: our own minimize, maximize and close at the right of the row', async ({ page }) => {
+  await fakeDesktop(page, 'Win32', true);
+  await page.goto('./');
+  const strip = page.locator('#tabStrip');
+  await expect(strip).toHaveAttribute('data-tauri-drag-region', 'deep');
+  const buttons = strip.locator('.window-controls button');
+  await expect(buttons).toHaveCount(3);
+  // A maximized window offers "Restore down".
+  await expect(strip.locator('.window-maximize')).toHaveAttribute('aria-label', 'Restore down');
+  // At the right edge, the row's full height.
+  const close = (await strip.locator('.window-close').boundingBox())!;
+  const row = (await strip.boundingBox())!;
+  expect(Math.round(close.x + close.width)).toBe(Math.round(row.x + row.width));
+  expect(Math.round(close.height)).toBe(Math.round(row.height) - 1); // over the 1 px line under the row
+
+  const calls = () => page.evaluate(() => (window as unknown as { __calls: string[] }).__calls);
+  await strip.locator('.window-minimize').click();
+  await strip.locator('.window-maximize').click();
+  // Close asks the window to close, as the system's × does (Rust may keep it in the tray).
+  await strip.locator('.window-close').click();
+  await expect.poll(calls).toEqual(
+    expect.arrayContaining(['plugin:window|minimize', 'plugin:window|toggle_maximize', 'plugin:window|close']),
+  );
+  // Never destroy: that would skip the tray for waiting alerts.
+  expect(await calls()).not.toContain('plugin:window|destroy');
+});

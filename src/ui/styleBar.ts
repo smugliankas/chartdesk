@@ -307,6 +307,9 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
   trendLabel.className = 'levels-trend';
   const trendBox = document.createElement('input');
   trendBox.type = 'checkbox';
+  // On or off (the levels above are a list of picks, so they stay check boxes).
+  trendBox.className = 'switch';
+  trendBox.setAttribute('role', 'switch');
   trendBox.addEventListener('change', () => drawings.setStyle({ trendLine: trendBox.checked }));
   trendLabel.append(trendBox, t('drawings.trendLine'));
   levelsMenu.append(trendLabel);

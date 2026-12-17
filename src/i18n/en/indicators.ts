@@ -106,5 +106,12 @@ export default {
   switchMa: 'Switch between MA and EMA',
   removeLine: 'Remove this line',
   addLine: '+ Add line',
+  // the settings panel's groups
+  cardInputs: 'Inputs',
+  cardStyle: 'Style',
+  cardLines: 'Lines',
+  cardPeriods: 'Periods',
+  cardSessions: 'Sessions',
+  cardKillzones: 'Killzones',
   resetDefaults: 'Reset to defaults',
 };

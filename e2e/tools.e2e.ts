@@ -748,3 +748,35 @@ test('a removed indicator comes back with its own settings; Reset to defaults br
   await row.dblclick();
   expect(await values()).toEqual(builtIn);
 });
+
+test('indicator settings come in titled cards, with switches for on and off', async ({ app }) => {
+  for (const q of ['moving averages', 'killzones', 'previous day']) {
+    await app.keyboard.press('/');
+    await app.keyboard.type(q);
+    await app.keyboard.press('Enter');
+    await app.keyboard.press('Escape');
+  }
+  const panel = app.locator('.indicator-settings');
+  const open = async (name: string) => {
+    await app.locator('.indicator-legend:not(.in-pane) .indicator-row', { hasText: name }).first().dblclick();
+    await expect(panel).toBeVisible();
+  };
+  await open('Moving Averages');
+  await expect(panel.locator('h3')).toHaveText(['Inputs', 'Style', 'Lines']);
+  await expect(panel.locator('input[type="checkbox"]:not([role="switch"])')).toHaveCount(0);
+  // A line's switch turns it off.
+  const first = panel.locator('.ma-line').nth(1);
+  await expect(first.locator('input.switch')).toBeChecked();
+  await first.locator('input.switch').click();
+  await expect(first).toHaveClass(/off/);
+  await app.keyboard.press('Escape');
+
+  await open('Killzones');
+  await expect(panel.locator('h3')).toHaveText(['Killzones']);
+  await expect(panel.locator('input[type="checkbox"]:not([role="switch"])')).toHaveCount(0);
+  await app.keyboard.press('Escape');
+
+  await open('PDH');
+  await expect(panel.locator('h3')).toHaveText(['Periods', 'Style']);
+  await expect(panel.locator('.setting', { hasText: 'Past periods' }).locator('input.switch')).not.toBeChecked();
+});

@@ -27,6 +27,8 @@
   --button-line: rgba(255, 255, 255, 0.12);
   --primary-line: rgba(80, 150, 255, 0.85);
   --focus-ring: 0 0 0 3px rgba(43, 127, 255, 0.25);
+  --switch-off: rgba(255, 255, 255, 0.16); /* input: a switch's track when off */
+  --check-line: rgba(255, 255, 255, 0.32); /* a check box's frame */
   --shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
   --shadow-sm: 0 6px 18px rgba(0, 0, 0, 0.4);
   /* Corner radius scale (shadcn --radius: 0.625rem). */
@@ -80,6 +82,8 @@ body.light {
   --button-line: rgba(0, 0, 0, 0.14);
   --primary-line: #1447e6;
   --focus-ring: 0 0 0 3px rgba(21, 93, 252, 0.18);
+  --switch-off: rgba(0, 0, 0, 0.16);
+  --check-line: rgba(0, 0, 0, 0.3);
   --shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
   --shadow-sm: 0 6px 18px rgba(0, 0, 0, 0.1);
   color-scheme: light;
@@ -119,7 +123,8 @@ button,
 .button,
 select,
 input[type='text'],
-input[type='password'] {
+input[type='password'],
+input[type='number'] {
   height: 28px;
   padding: 0 10px;
   border: 1px solid transparent;
@@ -127,6 +132,81 @@ input[type='password'] {
   background: var(--surface);
   color: var(--text);
   font: inherit;
+}
+
+/* Color picks: a rounded swatch in a thin frame, the same everywhere. */
+input[type='color'] {
+  width: 36px;
+  height: 24px;
+  padding: 2px;
+  border: 1px solid var(--button-line);
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  cursor: pointer;
+}
+
+input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+input[type='color']::-webkit-color-swatch {
+  border: none;
+  border-radius: 5px;
+}
+
+input[type='color']::-moz-color-swatch {
+  border: none;
+  border-radius: 5px;
+}
+
+input[type='color']:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* Check boxes (lists of several picks; on/off is a switch, input.switch): a rounded box, blue
+   with a white tick when checked. */
+input[type='checkbox']:not(.switch) {
+  display: inline-grid;
+  place-content: center;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--check-line);
+  border-radius: var(--r-xs);
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  transition:
+    background-color var(--t-fast) ease,
+    border-color var(--t-fast) ease;
+}
+
+input[type='checkbox']:not(.switch):checked {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+input[type='checkbox']:not(.switch):checked::before {
+  content: '';
+  width: 8px;
+  height: 4px;
+  margin-top: -2px;
+  border-left: 2px solid #fff;
+  border-bottom: 2px solid #fff;
+  transform: rotate(-45deg);
+}
+
+input[type='checkbox']:not(.switch):focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+input[type='checkbox']:not(.switch):disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 button,
@@ -379,7 +459,7 @@ button.icon.active:hover:not(:disabled) {
 }
 
 .tab .sym-icon {
-  --size: 16px;
+  --size: 18px;
 }
 
 .wl-label {
@@ -538,7 +618,7 @@ button.icon.active:hover:not(:disabled) {
   display: flex;
   align-items: flex-end;
   gap: 2px;
-  height: 34px;
+  height: 40px;
   padding: 0 8px;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
@@ -566,13 +646,13 @@ button.icon.active:hover:not(:disabled) {
   gap: 6px;
   /* Narrower as tabs are added, down to where the symbol still reads; then the row scrolls. */
   flex: 0 1 auto;
-  min-width: 136px;
-  max-width: 190px;
-  height: 28px;
-  padding: 0 6px 0 14px;
+  min-width: 156px;
+  max-width: 220px;
+  height: 34px;
+  padding: 0 8px 0 16px;
   border-radius: var(--r-sm) var(--r-sm) 0 0;
   color: var(--muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
@@ -591,11 +671,11 @@ button.icon.active:hover:not(:disabled) {
 .tab.active::before {
   content: '';
   position: absolute;
-  left: 5px;
+  left: 6px;
   top: 50%;
   width: 3px;
-  height: 14px;
-  margin-top: -7px;
+  height: 16px;
+  margin-top: -8px;
   border-radius: 2px;
   background: var(--accent);
 }
@@ -645,15 +725,16 @@ body.light .tab:hover:not(.active) {
 }
 
 .tab-close svg {
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
 }
 
 .tab-add {
-  align-self: center;
-  width: 26px;
-  height: 26px;
-  margin-left: 2px;
+  /* On the tabs' middle line. */
+  align-self: flex-end;
+  width: 30px;
+  height: 30px;
+  margin: 0 0 2px 4px;
 }
 
 .tab-add svg {
@@ -674,6 +755,92 @@ body.light .tab:hover:not(.active) {
 
 .tab.active .tab-close:hover {
   background: var(--border);
+}
+
+/* The logo at the far left; in the desktop app the row is the title bar (ui/windowFrame.ts). */
+.app-logo {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  /* On the tabs' middle line (tabs are 34 px, at the row's foot), as the traffic lights are. */
+  align-self: flex-end;
+  width: 22px;
+  height: 22px;
+  margin: 0 10px 6px 4px;
+  color: var(--text);
+  opacity: 0.9;
+}
+
+.app-logo svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* A press on the empty part of the row moves the window: no text gets selected. */
+#tabStrip[data-tauri-drag-region] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* macOS: room for the traffic lights, which sit over the row on the tabs' middle line
+   (trafficLightPosition in tauri.conf.json; gone in full screen). */
+body.frame-mac #tabStrip {
+  padding-left: 80px;
+}
+
+body.frame-mac.window-fullscreen #tabStrip {
+  padding-left: 8px;
+}
+
+/* Windows, Linux: our own minimize, maximize and close at the right, the row's full height. */
+body.frame-own #tabStrip {
+  padding-right: 0;
+}
+
+.window-controls {
+  display: flex;
+  align-self: stretch;
+  margin-left: auto;
+  padding-left: 8px;
+}
+
+.window-button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+}
+
+.window-button svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.window-close svg {
+  shape-rendering: geometricPrecision;
+}
+
+.window-button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+body.light .window-button:hover:not(:disabled) {
+  background: var(--border);
+}
+
+/* Red under the close button, as in Windows. */
+body .window-close:hover:not(:disabled) {
+  background: #c42b1c;
+  color: #fff;
 }
 
 #tabStrip.dragging .tab {
@@ -942,6 +1109,11 @@ dialog {
   color: var(--text);
 }
 
+/* A dialog that takes the focus itself on opening (Settings) shows no ring for it. */
+dialog:focus {
+  outline: none;
+}
+
 dialog::backdrop {
   background: rgba(0, 0, 0, 0.55);
 }
@@ -951,7 +1123,8 @@ dialog h2 {
   font-size: var(--text-xl);
 }
 
-dialog h3 {
+dialog h3,
+.indicator-settings h3 {
   margin: 18px 0 6px;
   font-size: var(--text-xs);
   text-transform: uppercase;
@@ -999,30 +1172,6 @@ kbd {
 
 /* --- Chart settings dialog --------------------------------------------------------- */
 
-.settings-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 18px;
-}
-
-.settings-row label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-}
-
-.settings-row input[type='color'] {
-  width: 34px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--r-xs);
-  background: transparent;
-  cursor: pointer;
-}
-
 .segmented {
   display: inline-flex;
   gap: 2px;
@@ -1047,51 +1196,203 @@ kbd {
   box-shadow: inset 0 0 0 1px var(--active-border);
 }
 
-.settings-row select {
-  height: 26px;
-  padding: 0 6px;
-}
-
 dialog .hint {
   margin: 6px 0 0;
   font-size: var(--text-sm);
   color: var(--muted);
 }
 
-.candle-grid {
-  display: grid;
-  grid-template-columns: 120px 52px 52px;
-  align-items: center;
-  gap: 6px 10px;
-}
+/* --- Settings cards and rows (settingsRows.ts) --------------------------------------
+   A titled card per group; in it a row per setting: its name (and a hint) on the left, the
+   control on the right, a hairline between rows. On/off is a switch. */
 
-.candle-grid .col-head {
-  font-size: var(--text-sm);
-  color: var(--muted);
-  text-align: center;
-}
-
-.candle-grid .row-head {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-}
-
-.candle-grid input[type='color'],
-.settings-row input[type='color'] {
-  width: 34px;
-  height: 24px;
-  padding: 0;
+.settings-group {
   border: 1px solid var(--border);
-  border-radius: var(--r-xs);
-  background: transparent;
-  cursor: pointer;
-  justify-self: center;
+  border-radius: var(--r-md);
+  background: var(--surface);
 }
 
-.candle-grid input[type='color']:disabled {
-  opacity: 0.3;
+.settings-group + .hint {
+  margin: 8px 2px 0;
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 46px;
+  padding: 8px 14px;
+}
+
+/* A hairline between a card's rows (whatever they are: settings, table rows). */
+.settings-group > :not(:first-child) {
+  border-top: 1px solid var(--border);
+}
+
+.settings-group > .candle-head + *,
+.settings-group > .session-head + * {
+  border-top: none;
+}
+
+label.setting {
+  cursor: pointer;
+}
+
+.setting-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.setting-label {
+  color: var(--text);
+}
+
+.setting-label:empty {
+  display: none;
+}
+
+.setting-hint {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.setting-hint:empty {
+  display: none;
+}
+
+.setting-control {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+/* A row whose text runs the whole width, its buttons under it. */
+.setting.stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.setting-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.setting-control .select-button {
+  height: 28px;
+  padding: 0 8px 0 10px;
+  gap: 6px;
+}
+
+/* A text field takes the room the row has. */
+.setting.field .setting-text {
+  flex: 0 0 auto;
+}
+
+.setting.field .setting-control {
+  flex: 1;
+  justify-content: flex-end;
+}
+
+.setting.field input[type='text'],
+.setting.field input[type='password'] {
+  width: 100%;
+  max-width: 300px;
+}
+
+/* Fields and buttons on the card's own color would not show: the dialog's color and a line. */
+.settings-group input[type='text'],
+.settings-group input[type='password'],
+.settings-group input[type='number'] {
+  background: var(--panel);
+  border-color: var(--button-line);
+}
+
+.setting-control button,
+.setting-buttons button {
+  white-space: nowrap;
+}
+
+/* The version names its row (it is muted elsewhere). */
+.setting-label .update-version {
+  color: inherit;
+}
+
+/* Candles: Up and Down over the color columns, then a switch (or its room) on each row. */
+.setting.candle-head {
+  min-height: 0;
+  padding-top: 10px;
+  padding-bottom: 0;
+}
+
+.setting.candle .setting-control {
+  gap: 16px;
+}
+
+.setting .col-head {
+  display: flex;
+  justify-content: center;
+  width: 36px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.switch-space {
+  width: 32px;
+}
+
+/* The on/off switch: a check box drawn as a pill with a knob, blue when on. */
+input.switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 32px;
+  height: 18px;
+  margin: 0;
+  border-radius: var(--r-pill);
+  background: var(--switch-off);
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: background-color var(--t-fast) ease;
+}
+
+input.switch::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  transition: transform var(--t-fast) ease;
+}
+
+input.switch:checked {
+  background: var(--primary);
+}
+
+input.switch:checked::before {
+  transform: translateX(14px);
+}
+
+input.switch:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+input.switch:disabled {
+  opacity: 0.5;
   cursor: default;
 }
 
@@ -1436,8 +1737,10 @@ button:active:not(:disabled),
   transform: scale(0.95);
 }
 
-/* A drop-down's button stays still: wide ones (the alert dialog's) visibly jumped when pressed. */
-.select-button:active:not(:disabled) {
+/* A drop-down's button stays still: wide ones (the alert dialog's) visibly jumped when pressed.
+   So do the window's own buttons, as in Windows. */
+.select-button:active:not(:disabled),
+.window-button:active:not(:disabled) {
   transform: none;
 }
 
@@ -1808,6 +2111,9 @@ body.light #tooltip {
 
 .levels-menu .levels-trend {
   grid-column: 1 / -1;
+  /* Its name on the left, the switch on the right, as in Settings. */
+  flex-direction: row-reverse;
+  justify-content: space-between;
   margin-top: 4px;
   padding-top: 8px;
   border-top: 1px solid var(--border);
@@ -2931,8 +3237,7 @@ body.light .wl-section:hover {
   box-shadow: var(--focus-ring);
 }
 
-.sb-group .select-button,
-.settings-row .select-button {
+.sb-group .select-button {
   height: 26px;
   padding: 0 6px 0 8px;
   gap: 6px;
@@ -3020,6 +3325,18 @@ body.light .wl-section:hover {
 
 .alert-fields {
   margin-top: 14px;
+}
+
+/* The condition's second and third parts: under the first, in the same row of the card. */
+.alert-fields > .setting.follows {
+  min-height: 0;
+  margin-top: -2px;
+  padding-top: 0;
+  border-top: none;
+}
+
+.alert-fields > .setting.follows .setting-label {
+  display: block;
 }
 
 .alert-controls,
@@ -3462,8 +3779,11 @@ body.light .indicator-dialog {
 .indicator-settings {
   position: absolute;
   z-index: 40;
-  width: 270px;
-  padding: 12px;
+  width: 300px;
+  /* Tall settings (Moving Averages with many lines) scroll inside. */
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  padding: 14px;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
@@ -3472,30 +3792,27 @@ body.light .indicator-dialog {
 }
 
 .indicator-settings-title {
-  margin-bottom: 10px;
+  font-size: var(--text-md);
   font-weight: 600;
 }
 
-.indicator-field {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 32px;
+/* Its cards (Inputs, Style, Lines…): the same as Settings', with tighter rows. */
+.indicator-settings h3 {
+  margin: 14px 0 6px;
 }
 
-.indicator-field > span {
-  color: var(--muted);
+.indicator-settings .setting {
+  gap: 12px;
+  min-height: 40px;
+  padding: 6px 12px;
+}
+
+.indicator-settings .setting-control {
+  gap: 6px;
 }
 
 .indicator-field input[type='number'] {
   width: 80px;
-}
-
-.indicator-field input[type='color'] {
-  width: 40px;
-  height: 24px;
-  padding: 0 2px;
 }
 
 .indicator-field .select-box,
@@ -3524,21 +3841,13 @@ body.light .indicator-dialog {
   border-radius: 1px;
 }
 
-/* Moving Averages: one row per line in its settings. */
-.ma-lines {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-}
-
+/* Moving Averages: one row per line (on, MA/EMA, length, color, ×), "+ Add line" under them. */
 .ma-line {
   display: grid;
-  grid-template-columns: 18px 46px 1fr 36px 24px;
+  grid-template-columns: 32px 46px 1fr 36px 24px;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
 }
 
 .ma-line.off .ma-type,
@@ -3549,41 +3858,26 @@ body.light .indicator-dialog {
 
 .ma-line input[type='number'] {
   width: 100%;
+  min-width: 0;
 }
 
-.ma-line input[type='color'] {
-  width: 36px;
-  height: 24px;
-  padding: 0 2px;
+.ma-add-row {
+  padding: 8px 12px;
 }
 
-/* Previous Day/Week/Month High & Low: a row per period under the title, then the line settings. */
-.levels-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-bottom: 6px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--border);
-}
-
+/* Previous Day/Week/Month High & Low: a row per period (on, name, short names, color). */
 .level-row {
   display: grid;
-  grid-template-columns: 18px 1fr auto 36px;
+  grid-template-columns: 32px 1fr auto 36px;
   align-items: center;
-  gap: 8px;
-  min-height: 30px;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 12px;
 }
 
 .level-short {
   color: var(--muted);
   font-size: var(--text-xs);
-}
-
-.level-row input[type='color'] {
-  width: 36px;
-  height: 24px;
-  padding: 0 2px;
 }
 
 .level-row.off .level-name,
@@ -3612,8 +3906,6 @@ body.light .indicator-dialog {
 }
 
 .ma-add {
-  align-self: flex-start;
-  margin-top: 4px;
   height: 26px;
   padding: 0 10px;
   font-size: var(--text-sm);
@@ -3622,48 +3914,33 @@ body.light .indicator-dialog {
 /* "Reset to defaults": quiet, at the end of an indicator's settings. */
 .indicator-reset {
   display: block;
-  margin-top: 10px;
+  margin-top: 14px;
   height: 26px;
   padding: 0 10px;
   font-size: var(--text-sm);
 }
 
-/* Sessions settings (a wider panel). */
+/* Sessions settings (a wider panel): time zone and names, then a row per session. */
 .indicator-settings.wide {
-  width: 560px;
+  width: 580px;
 }
 
-.sessions-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.field-controls {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.field-controls .select-button {
+.sessions-editor .select-box,
+.sessions-editor .select-button {
   min-width: 0;
 }
 
 .session-row {
   display: grid;
-  grid-template-columns: 18px 1fr 64px 64px 34px 34px 58px;
+  grid-template-columns: 32px 1fr 64px 64px 36px 36px 58px;
   align-items: center;
   gap: 6px;
-}
-
-.hours-only .session-row {
-  grid-template-columns: 18px 1fr 64px 64px;
+  padding: 6px 12px;
 }
 
 .session-head {
-  margin-top: 8px;
   padding-top: 10px;
-  border-top: 1px solid var(--border);
+  padding-bottom: 0;
   color: var(--muted);
   font-size: var(--text-xs);
 }
@@ -3674,20 +3951,26 @@ body.light .indicator-dialog {
   min-width: 0;
 }
 
-.session-row input[type='color'] {
-  width: 34px;
-  height: 24px;
-  padding: 0 2px;
-}
-
-.session-row.off input:not([type='checkbox']) {
+.session-row.off input:not(.switch) {
   opacity: 0.45;
 }
-
 
 .session-time {
   font-variant-numeric: tabular-nums;
   text-align: center;
+}
+
+/* Narrow fields: less padding, so a name like "New York" still fits. */
+.session-row input[type='text'] {
+  padding: 0 8px;
+}
+
+.session-row input.session-time {
+  padding: 0 4px;
+}
+
+.hours-only .session-row {
+  grid-template-columns: 32px 1fr 56px 56px;
 }
 
 /* --- Symbol search opened by typing on the chart (quickSearch.ts) ------------------- */
@@ -3838,7 +4121,7 @@ dialog.shortcuts-dialog {
 /* --- Settings: tabs on the left, one page at a time ----------------------------------- */
 
 #settingsDialog {
-  width: 620px;
+  width: 680px;
   max-width: calc(100vw - 32px);
 }
 
@@ -3880,8 +4163,9 @@ dialog.shortcuts-dialog {
 .settings-pages {
   min-width: 0;
   /* The same height for every page, so the dialog doesn't jump when switching. */
-  height: min(430px, 60vh);
+  height: min(500px, 64vh);
   overflow-y: auto;
+  padding-right: 4px;
 }
 
 .settings-page > h3:first-child {
@@ -3927,32 +4211,8 @@ dialog.licenses-dialog {
   margin-bottom: 4px;
 }
 
-.tg-field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-bottom: 10px;
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
-.tg-field input {
-  width: 100%;
-  color: var(--text);
-}
-
-.tg-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-}
-
-.tg-row .tg-field {
-  flex: 1;
-}
-
-.tg-row button {
-  margin-bottom: 10px;
+.tg-steps + .settings-group {
+  margin-top: 4px;
 }
 
 .tg-status.bad {

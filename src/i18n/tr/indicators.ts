@@ -106,5 +106,11 @@ export default {
   switchMa: 'MA ile EMA arasında geçiş',
   removeLine: 'Bu çizgiyi kaldır',
   addLine: '+ Çizgi ekle',
+  cardInputs: 'Girdiler',
+  cardStyle: 'Stil',
+  cardLines: 'Çizgiler',
+  cardPeriods: 'Dönemler',
+  cardSessions: 'Seanslar',
+  cardKillzones: 'Seanslar', // "Killzone'lar" would be uppercased to KİLLZONE'LAR
   resetDefaults: 'Varsayılanlara dön',
 } satisfies Dict<typeof en>;
