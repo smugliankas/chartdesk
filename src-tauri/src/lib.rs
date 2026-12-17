@@ -14,6 +14,8 @@ mod telegram;
 mod updater;
 
 use tauri::ipc::{InvokeBody, Request};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 use tauri::{Manager, PhysicalPosition, PhysicalSize};
 use tauri_plugin_dialog::DialogExt;
 
@@ -50,6 +52,30 @@ async fn save_file(app: tauri::AppHandle, request: Request<'_>) -> Result<bool, 
 
 /// Room left around the window when it has to shrink to fit the screen, in points.
 const SCREEN_MARGIN: f64 = 16.0;
+
+/// The window stays hidden until the page has its look (window_ready), so a start never shows
+/// a white window with the page's bare text. If the page never says so, it shows anyway.
+const SHOW_ANYWAY_AFTER: Duration = Duration::from_secs(4);
+
+/// Whether the window has been shown once (by the page or by the fallback).
+#[derive(Default)]
+struct Shown(AtomicBool);
+
+fn show_first_time(app: &tauri::AppHandle) {
+    if app.state::<Shown>().0.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+/// The page calls this once its theme, texts and layout are in place (main.ts).
+#[tauri::command]
+fn window_ready(app: tauri::AppHandle) {
+    show_first_time(&app);
+}
 
 /// Where a window of `outer` size goes in a screen's work area (the screen minus the taskbar
 /// or Dock and menu bar), all in pixels: shrunk to fit with `margin` around it if it is too
@@ -98,6 +124,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updater::Pending::default())
         .manage(background::Background::default())
+        .manage(Shown::default())
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 // The tab row is the title bar. macOS keeps its traffic lights over it
@@ -109,8 +136,12 @@ pub fn run() {
                 fit_to_screen(&window);
                 #[cfg(target_os = "macos")]
                 fullscreen::watch(&window);
-                let _ = window.show();
-                let _ = window.set_focus();
+                // Shown by the page (window_ready), or after SHOW_ANYWAY_AFTER if it never says so.
+                let app = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(SHOW_ANYWAY_AFTER);
+                    show_first_time(&app);
+                });
             }
             background::create_tray(app.handle())?;
             Ok(())
@@ -126,6 +157,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             save_file,
+            window_ready,
             ctrader::ctrader_app,
             ctrader::ctrader_login,
             telegram::telegram_send,

@@ -21,7 +21,7 @@ import { chooseAndRestoreBackup, downloadBackup } from './backup';
 import { contrastText, effectiveTextColor, loadAppearance, saveAppearance, withAlpha, type Appearance } from './chart/appearance';
 import { ChartController } from './chart/ChartController';
 import { BarCountdown } from './chart/countdown';
-import { IS_DESKTOP, openLinksInBrowser } from './desktop';
+import { desktopWindow, IS_DESKTOP, openLinksInBrowser } from './desktop';
 import { DrawingManager } from './drawings/DrawingManager';
 import { initDrawingStorage } from './drawings/storage';
 import { IndicatorManager } from './indicators/IndicatorManager';
@@ -899,6 +899,9 @@ renderTabs(tabs);
 syncProviderUi();
 syncTimeframeUi(timeframe);
 drawings.setTool('cursor');
+// Desktop: the window appears now, with the theme, texts and layout in place (not as a white
+// page with bare text); the chart's data comes after.
+if (IS_DESKTOP) void desktopWindow.ready().catch(() => {});
 // Drawings are read from the browser's database first, then the chart loads.
 void initDrawingStorage().then(() => {
   if (provider.freeSymbolInput && symbol) void load();

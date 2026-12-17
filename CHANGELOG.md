@@ -18,6 +18,8 @@
 - Color picks, number fields and check boxes (such as the Fibonacci levels) look the same
   everywhere in the app; the Fibonacci "Trend line" is a switch.
 - Opening Settings no longer draws a focus ring around its first page's name.
+- The desktop app no longer flashes a white window with bare text as it starts: the window
+  appears once the app has its look.
 - Mac: after leaving full screen, the window buttons no longer overlap the logo and the first
   tab; in full screen the tabs start at the left edge.
 

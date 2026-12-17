@@ -209,6 +209,8 @@ test('desktop app on a Mac: the row leaves room for the traffic lights and drags
   await expect(strip).toHaveAttribute('data-tauri-drag-region', 'deep');
   await expect(strip.locator('.window-controls')).toHaveCount(0);
   // The logo starts after the traffic lights (about 68 px wide).
+  // The window, created hidden, is shown once the page has its look (lib.rs window_ready).
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __calls: string[] }).__calls.includes('window_ready'))).toBe(true);
   const logoX = async () => (await strip.locator('.app-logo').boundingBox())!.x;
   expect(await logoX()).toBeGreaterThanOrEqual(80);
   // Full screen: no lights, no room. The room comes back as full screen starts to end

@@ -36,6 +36,11 @@ const SETTLE_MS = [250, 800, 1500];
 
 /** The desktop window's own full screen (the web page's full screen doesn't apply there). */
 export const desktopWindow = {
+  /** Shows the window, hidden until the page has its look (lib.rs window_ready). */
+  async ready(): Promise<void> {
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('window_ready');
+  },
   async isFullscreen(): Promise<boolean> {
     const { getCurrentWindow } = await import('@tauri-apps/api/window');
     return getCurrentWindow().isFullscreen();
