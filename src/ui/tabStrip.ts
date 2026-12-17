@@ -21,6 +21,8 @@ interface Options {
 
 /** How far the mouse moves before a press on a tab becomes a drag. */
 const DRAG_START_PX = 5;
+/** How long a dragged tab takes to glide into its place (style.css .tab.settling). */
+const SETTLE_MS = 150;
 
 /**
  * The row of chart tabs above the top bar, like TradingView's: a tab per chart (symbol and
@@ -125,44 +127,84 @@ export function createTabStrip(host: HTMLElement, o: Options): (state: TabsState
     return el;
   };
 
-  /** Drags a tab along the row; the others make room as it passes their middle. */
+  /**
+   * Drags a tab along the row, as in a browser: the tab follows the mouse (kept inside the row),
+   * the others slide aside as it passes their middle, and on release it glides into its place.
+   * Only transforms move during the drag; the order is changed once, at the end.
+   */
   function startDrag(down: PointerEvent, el: HTMLElement, id: string): void {
     if (down.button !== 0) return;
     const startX = down.clientX;
     let dragging = false;
-    let offset = 0;
+    let tabs: HTMLElement[] = [];
+    let rects: DOMRect[] = [];
+    let from = 0;
+    let to = 0;
+    let slot = 0;
+    let minDx = 0;
+    let maxDx = 0;
+
+    const begin = () => {
+      dragging = true;
+      tabs = [...list.querySelectorAll<HTMLElement>('.tab')];
+      rects = tabs.map((t) => t.getBoundingClientRect());
+      from = to = tabs.indexOf(el);
+      // How far a tab moves to make room: the dragged tab's width and the gap after it.
+      const gap = parseFloat(getComputedStyle(list).columnGap) || 0;
+      slot = rects[from].width + gap;
+      minDx = rects[0].left - rects[from].left;
+      maxDx = rects[rects.length - 1].right - rects[from].right;
+      strip.classList.add('dragging');
+      el.classList.add('moving');
+    };
 
     const onMove = (e: PointerEvent) => {
       if (!dragging) {
         if (Math.abs(e.clientX - startX) < DRAG_START_PX) return;
-        dragging = true;
-        strip.classList.add('dragging');
-        el.classList.add('moving');
-        offset = startX - el.getBoundingClientRect().left;
+        begin();
       }
       e.preventDefault();
-      // Before the first other tab whose middle is right of the dragged tab's middle.
-      const middle = e.clientX - offset + el.offsetWidth / 2;
-      const others = [...list.querySelectorAll<HTMLElement>('.tab')].filter((t) => t !== el);
-      const before = others.find((t) => {
-        const r = t.getBoundingClientRect();
-        return middle < r.left + r.width / 2;
+      const dx = Math.min(maxDx, Math.max(minDx, e.clientX - startX));
+      el.style.transform = `translateX(${dx}px)`;
+      // A tab the dragged one covers half of moves one slot toward where the dragged one began.
+      const left = rects[from].left + dx;
+      const right = rects[from].right + dx;
+      to = from;
+      tabs.forEach((t, i) => {
+        if (i === from) return;
+        const theirs = rects[i].left + rects[i].width / 2;
+        let shift = 0;
+        if (i < from && left < theirs) shift = slot;
+        else if (i > from && right > theirs) shift = -slot;
+        if (shift > 0) to = Math.min(to, i);
+        if (shift < 0) to = Math.max(to, i);
+        t.style.transform = shift ? `translateX(${shift}px)` : '';
       });
-      if (before) {
-        if (el.nextElementSibling !== before) list.insertBefore(el, before);
-      } else if (list.lastElementChild !== el) list.append(el);
     };
+
     const onUp = () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
       if (!dragging) return;
-      strip.classList.remove('dragging');
-      el.classList.remove('moving');
       dragClick = true;
       setTimeout(() => (dragClick = false), 0);
-      const index = [...list.children].indexOf(el);
-      o.onMove(id, index);
+      // Glide into the place it will have, then put it there for real.
+      const left = to > from ? rects[to].right - rects[from].width : rects[to].left;
+      el.classList.add('settling');
+      el.style.transform = `translateX(${left - rects[from].left}px)`;
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        strip.classList.remove('dragging');
+        for (const t of tabs) t.style.transform = '';
+        el.classList.remove('moving', 'settling');
+        if (to !== from) o.onMove(id, to);
+      };
+      el.addEventListener('transitionend', (e) => e.propertyName === 'transform' && finish());
+      // No transition when nothing has to move, or with reduced motion.
+      setTimeout(finish, SETTLE_MS + 50);
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);

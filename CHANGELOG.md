@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.14.0
+
+The tabs are the window's title bar; Settings and indicator settings in cards with switches.
 
 - The tabs are the window's title bar: the separate title bar above them is gone, so the app is
   one piece from the top edge down, with the ChartDesk sign at the far left. The tabs are
@@ -17,6 +19,9 @@
   does the indicator alert dialog.
 - Color picks, number fields and check boxes (such as the Fibonacci levels) look the same
   everywhere in the app; the Fibonacci "Trend line" is a switch.
+- Dragging a tab to a new place is smooth: the tab follows the mouse, the others slide aside
+  to make room, and on release it glides into its place (before, it jumped from one place to
+  the next).
 - Opening Settings no longer draws a focus ring around its first page's name.
 - The desktop app no longer flashes a white window with bare text as it starts: the window
   appears once the app has its look.

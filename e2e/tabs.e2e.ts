@@ -43,12 +43,18 @@ test('tabs keep their own chart, come back after a reload, and close', async ({ 
   await expect(legend).toContainText('ETHUSDT · 4H');
   await expect(app.locator('#replayBar')).toBeHidden();
 
-  // Dragged to the front of the row.
+  // Dragged to the front of the row: it follows the mouse, the other tab slides aside, and on
+  // release it settles into its place.
   const first = await tabs.nth(0).boundingBox();
   const second = await tabs.nth(1).boundingBox();
   await app.mouse.move(second!.x + 30, second!.y + 14);
   await app.mouse.down();
+  await app.mouse.move(second!.x - 100, second!.y + 14, { steps: 6 });
+  await expect.poll(async () => (await tabs.nth(1).boundingBox())!.x).toBeCloseTo(second!.x - 130, 0);
+  await expect.poll(async () => (await tabs.nth(0).boundingBox())!.x).toBeGreaterThan(first!.x + 50);
   await app.mouse.move(first!.x + 5, first!.y + 14, { steps: 8 });
+  // Kept inside the row: never left of where the first tab starts.
+  await expect.poll(async () => (await tabs.nth(1).boundingBox())!.x).toBeCloseTo(first!.x, 0);
   await app.mouse.up();
   await expect(tabs.nth(0)).toHaveText(/ETHUSDT/);
   await expect(tabs.nth(0)).toHaveClass(/active/);

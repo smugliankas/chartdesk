@@ -844,8 +844,18 @@ body .window-close:hover:not(:disabled) {
   color: #fff;
 }
 
+/* A dragged tab follows the mouse; the others slide aside to make room (tabStrip.ts). */
 #tabStrip.dragging .tab {
   cursor: grabbing;
+  transition: transform 150ms ease;
+}
+
+#tabStrip.dragging .tab.moving {
+  transition: none;
+}
+
+#tabStrip.dragging .tab.moving.settling {
+  transition: transform 150ms ease;
 }
 
 .tab.moving {
@@ -853,6 +863,13 @@ body .window-close:hover:not(:disabled) {
   color: var(--text);
   box-shadow: var(--shadow-sm);
   z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #tabStrip.dragging .tab,
+  #tabStrip.dragging .tab.moving.settling {
+    transition: none;
+  }
 }
 
 #body {
