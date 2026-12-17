@@ -459,7 +459,7 @@ button.icon.active:hover:not(:disabled) {
 }
 
 .tab .sym-icon {
-  --size: 20px;
+  --size: 19px;
 }
 
 .wl-label {
@@ -618,7 +618,7 @@ button.icon.active:hover:not(:disabled) {
   display: flex;
   align-items: flex-end;
   gap: 2px;
-  height: 46px;
+  height: 43px;
   padding: 0 8px;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
@@ -646,10 +646,10 @@ button.icon.active:hover:not(:disabled) {
   gap: 6px;
   /* Narrower as tabs are added, down to where the symbol still reads; then the row scrolls. */
   flex: 0 1 auto;
-  min-width: 176px;
-  max-width: 250px;
-  height: 40px;
-  padding: 0 10px 0 18px;
+  min-width: 166px;
+  max-width: 235px;
+  height: 37px;
+  padding: 0 9px 0 17px;
   border-radius: var(--r-md) var(--r-md) 0 0;
   color: var(--muted);
   font-size: var(--text-md);
@@ -674,8 +674,8 @@ button.icon.active:hover:not(:disabled) {
   left: 7px;
   top: 50%;
   width: 3px;
-  height: 18px;
-  margin-top: -9px;
+  height: 17px;
+  margin-top: -8.5px;
   border-radius: 2px;
   background: var(--accent);
 }
@@ -732,14 +732,14 @@ body.light .tab:hover:not(.active) {
 .tab-add {
   /* On the tabs' middle line. */
   align-self: flex-end;
-  width: 34px;
-  height: 34px;
+  width: 31px;
+  height: 31px;
   margin: 0 0 3px 4px;
 }
 
 .tab-add svg {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
 }
 
 /* × shows on the active tab and on the one pointed at, keeping its place on the others. */
@@ -762,18 +762,18 @@ body.light .tab:hover:not(.active) {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  /* On the tabs' middle line (tabs are 40 px, at the row's foot), as the traffic lights are. */
+  /* On the tabs' middle line (tabs are 37 px, at the row's foot), as the traffic lights are. */
   align-self: flex-end;
-  width: 26px;
-  height: 26px;
-  margin: 0 12px 7px 4px;
+  width: 24px;
+  height: 24px;
+  margin: 0 11px 6.5px 4px;
   color: var(--text);
   opacity: 0.9;
 }
 
 .app-logo svg {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
 }
 
 /* A press on the empty part of the row moves the window: no text gets selected. */
@@ -783,13 +783,11 @@ body.light .tab:hover:not(.active) {
 }
 
 /* macOS: room for the traffic lights, which sit over the row on the tabs' middle line
-   (trafficLightPosition in tauri.conf.json; gone in full screen). */
+   (trafficLightPosition in tauri.conf.json). Kept in full screen too: the lights come back
+   the moment full screen starts to end, a second before the window says it has, and they
+   also slide down with the menu bar while in full screen. */
 body.frame-mac #tabStrip {
   padding-left: 80px;
-}
-
-body.frame-mac.window-fullscreen #tabStrip {
-  padding-left: 8px;
 }
 
 /* Windows, Linux: our own minimize, maximize and close at the right, the row's full height. */

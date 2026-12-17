@@ -24,7 +24,7 @@
         "backgroundThrottling": "disabled",
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
-        "trafficLightPosition": { "x": 14, "y": 27 }
+        "trafficLightPosition": { "x": 14, "y": 25.5 }
       }
     ],
     "security": {

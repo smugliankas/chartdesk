@@ -35,7 +35,7 @@ const icon = (body: string) => `<svg viewBox="0 0 10 10" aria-hidden="true">${bo
  * The tab row is the window's title bar (desktop app). Puts the logo at its left; in the
  * desktop app it also makes the row's empty part a drag region (double-click maximizes), and:
  * - macOS: the traffic lights sit over the row (titleBarStyle Overlay), so the row leaves room
- *   for them, except in full screen where they are gone;
+ *   for them, in full screen too (they come back before the window says it has left it);
  * - Windows, Linux: the window has no frame (lib.rs), so minimize, maximize/restore and close
  *   are ours, at the right. Close asks the window to close, the same as the system's ×: with
  *   alerts waiting the app stays in the tray (background.rs).
@@ -75,14 +75,12 @@ export function setupWindowFrame(strip: HTMLElement): void {
     strip.append(controls);
   }
 
-  // Full screen (the traffic lights go) and maximized (the button becomes "Restore down").
+  // Maximized: the button becomes "Restore down" (Windows, Linux).
+  if (!maximize) return;
+  const button = maximize;
   void windowApi
     .then(async (w) => {
-      const sync = async () => {
-        const [full, max] = await Promise.all([w.isFullscreen(), w.isMaximized()]);
-        document.body.classList.toggle('window-fullscreen', full);
-        if (maximize) showMaximized(maximize, max);
-      };
+      const sync = async () => showMaximized(button, await w.isMaximized());
       await desktopWindow.onResized(() => void sync());
       await sync();
     })
