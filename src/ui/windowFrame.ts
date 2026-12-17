@@ -35,7 +35,8 @@ const icon = (body: string) => `<svg viewBox="0 0 10 10" aria-hidden="true">${bo
  * The tab row is the window's title bar (desktop app). Puts the logo at its left; in the
  * desktop app it also makes the row's empty part a drag region (double-click maximizes), and:
  * - macOS: the traffic lights sit over the row (titleBarStyle Overlay), so the row leaves room
- *   for them, in full screen too (they come back before the window says it has left it);
+ *   for them, except in full screen where they are gone. The room comes back the moment full
+ *   screen starts to end (fullscreen.rs), before the lights do;
  * - Windows, Linux: the window has no frame (lib.rs), so minimize, maximize/restore and close
  *   are ours, at the right. Close asks the window to close, the same as the system's ×: with
  *   alerts waiting the app stays in the tray (background.rs).
@@ -51,6 +52,7 @@ export function setupWindowFrame(strip: HTMLElement): void {
   // "deep": a press anywhere in the row drags the window, except on tabs and buttons.
   strip.dataset.tauriDragRegion = 'deep';
   document.body.classList.add(IS_MAC ? 'frame-mac' : 'frame-own');
+  if (IS_MAC) watchFullscreen();
 
   const windowApi = import('@tauri-apps/api/window').then(({ getCurrentWindow }) => getCurrentWindow());
   let maximize: HTMLButtonElement | null = null;
@@ -93,3 +95,23 @@ function showMaximized(button: HTMLButtonElement, on: boolean): void {
   button.dataset.tip = label;
   button.setAttribute('aria-label', label);
 }
+
+/**
+ * macOS: `window-fullscreen` on the body while the window is in full screen (the row needs no
+ * room for the traffic lights then). Switched by fullscreen.rs at the start of entering or
+ * leaving, not by a resize: leaving reports its resize only after the lights are back.
+ */
+function watchFullscreen(): void {
+  const set = (full: boolean) => document.body.classList.toggle('window-fullscreen', full);
+  void import('@tauri-apps/api/event')
+    .then(({ listen }) => listen<boolean>(FULLSCREEN_EVENT, (e) => set(e.payload)))
+    .catch(() => {});
+  // A window that starts in full screen (restored by macOS).
+  void import('@tauri-apps/api/window')
+    .then(({ getCurrentWindow }) => getCurrentWindow().isFullscreen())
+    .then(set)
+    .catch(() => {});
+}
+
+/** fullscreen.rs's event. */
+export const FULLSCREEN_EVENT = 'fullscreen-will-change';

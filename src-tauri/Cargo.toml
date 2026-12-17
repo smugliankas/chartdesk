@@ -27,6 +27,13 @@ tauri-plugin-updater = "2"
 ureq = { version = "2", features = ["json"] }
 url = "2"
 
+# macOS: AppKit's full-screen notifications (fullscreen.rs). The same crates and versions Tauri
+# already builds on, with only the parts we use.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSNotification", "NSOperation", "NSString"] }
+
 [profile.release]
 # Smaller installers.
 codegen-units = 1

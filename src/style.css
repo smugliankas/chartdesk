@@ -783,11 +783,14 @@ body.light .tab:hover:not(.active) {
 }
 
 /* macOS: room for the traffic lights, which sit over the row on the tabs' middle line
-   (trafficLightPosition in tauri.conf.json). Kept in full screen too: the lights come back
-   the moment full screen starts to end, a second before the window says it has, and they
-   also slide down with the menu bar while in full screen. */
+   (trafficLightPosition in tauri.conf.json); none in full screen, where they are gone.
+   window-fullscreen is switched as full screen starts to begin or end (windowFrame.ts). */
 body.frame-mac #tabStrip {
   padding-left: 80px;
+}
+
+body.frame-mac.window-fullscreen #tabStrip {
+  padding-left: 8px;
 }
 
 /* Windows, Linux: our own minimize, maximize and close at the right, the row's full height. */

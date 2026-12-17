@@ -166,18 +166,25 @@ async function fakeDesktop(page: import('@playwright/test').Page, platform: stri
     ({ platform, maximized }) => {
       Object.defineProperty(navigator, 'platform', { get: () => platform });
       const calls: string[] = [];
+      const callbacks: ((e: unknown) => void)[] = [];
+      const listeners: Record<string, number> = {};
       const w = window as unknown as Record<string, unknown>;
       w.__calls = calls;
+      // An event from the Rust side, as Tauri delivers it.
+      w.__emit = (event: string, payload: unknown) => callbacks[listeners[event]]?.({ event, id: 1, payload });
       w.__TAURI_INTERNALS__ = {
-        invoke: (cmd: string) => {
+        invoke: (cmd: string, args?: { event?: string; handler?: number }) => {
           calls.push(cmd);
           if (cmd === 'plugin:window|is_maximized') return Promise.resolve(maximized);
           if (cmd === 'plugin:window|is_fullscreen') return Promise.resolve(false);
-          if (cmd === 'plugin:event|listen') return Promise.resolve(1);
+          if (cmd === 'plugin:event|listen') {
+            if (args?.event !== undefined && args.handler !== undefined) listeners[args.event] = args.handler;
+            return Promise.resolve(1);
+          }
           if (cmd.startsWith('plugin:window|')) return Promise.resolve(null);
           return new Promise(() => {});
         },
-        transformCallback: () => 0,
+        transformCallback: (cb: (e: unknown) => void) => callbacks.push(cb) - 1,
         metadata: { currentWindow: { label: 'main' }, currentWebview: { windowLabel: 'main', label: 'main' } },
       };
     },
@@ -202,8 +209,17 @@ test('desktop app on a Mac: the row leaves room for the traffic lights and drags
   await expect(strip).toHaveAttribute('data-tauri-drag-region', 'deep');
   await expect(strip.locator('.window-controls')).toHaveCount(0);
   // The logo starts after the traffic lights (about 68 px wide).
-  const logo = await strip.locator('.app-logo').boundingBox();
-  expect(logo!.x).toBeGreaterThanOrEqual(80);
+  const logoX = async () => (await strip.locator('.app-logo').boundingBox())!.x;
+  expect(await logoX()).toBeGreaterThanOrEqual(80);
+  // Full screen: no lights, no room. The room comes back as full screen starts to end
+  // (fullscreen.rs's event), not when the window reports it has left.
+  const emit = (full: boolean) =>
+    page.evaluate((full) => (window as unknown as { __emit: (e: string, p: boolean) => void }).__emit('fullscreen-will-change', full), full);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __calls: string[] }).__calls.includes('plugin:event|listen'))).toBe(true);
+  await emit(true);
+  await expect.poll(logoX).toBeLessThan(20);
+  await emit(false);
+  await expect.poll(logoX).toBeGreaterThanOrEqual(80);
 });
 
 test('desktop app on Windows: our own minimize, maximize and close at the right of the row', async ({ page }) => {

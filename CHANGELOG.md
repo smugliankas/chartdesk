@@ -19,7 +19,7 @@
   everywhere in the app; the Fibonacci "Trend line" is a switch.
 - Opening Settings no longer draws a focus ring around its first page's name.
 - Mac: after leaving full screen, the window buttons no longer overlap the logo and the first
-  tab.
+  tab; in full screen the tabs start at the left edge.
 
 ## v0.13.5
 

@@ -6,6 +6,8 @@
 
 mod background;
 mod ctrader;
+#[cfg(target_os = "macos")]
+mod fullscreen;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod menu;
 mod telegram;
@@ -105,6 +107,8 @@ pub fn run() {
                 #[cfg(not(target_os = "macos"))]
                 let _ = window.set_decorations(false);
                 fit_to_screen(&window);
+                #[cfg(target_os = "macos")]
+                fullscreen::watch(&window);
                 let _ = window.show();
                 let _ = window.set_focus();
             }
