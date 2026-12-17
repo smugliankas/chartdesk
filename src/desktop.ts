@@ -31,6 +31,9 @@ export async function saveFile(blob: Blob, filename: string): Promise<boolean> {
   return true;
 }
 
+/** After the window's last resize, when to look at its state again (see onResized). */
+const SETTLE_MS = [250, 800, 1500];
+
 /** The desktop window's own full screen (the web page's full screen doesn't apply there). */
 export const desktopWindow = {
   async isFullscreen(): Promise<boolean> {
@@ -41,9 +44,19 @@ export const desktopWindow = {
     const { getCurrentWindow } = await import('@tauri-apps/api/window');
     await getCurrentWindow().setFullscreen(on);
   },
+  /**
+   * Calls `fn` when the window changes size, and again once it has settled: on the Mac the
+   * last resize of leaving full screen comes before the window has left it (isFullscreen is
+   * still true then), so the state read at that moment would stay wrong.
+   */
   async onResized(fn: () => void): Promise<void> {
     const { getCurrentWindow } = await import('@tauri-apps/api/window');
-    await getCurrentWindow().onResized(fn);
+    let timers: ReturnType<typeof setTimeout>[] = [];
+    await getCurrentWindow().onResized(() => {
+      fn();
+      timers.forEach(clearTimeout);
+      timers = SETTLE_MS.map((ms) => setTimeout(fn, ms));
+    });
   },
 };
 

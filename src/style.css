@@ -459,7 +459,7 @@ button.icon.active:hover:not(:disabled) {
 }
 
 .tab .sym-icon {
-  --size: 18px;
+  --size: 20px;
 }
 
 .wl-label {
@@ -618,7 +618,7 @@ button.icon.active:hover:not(:disabled) {
   display: flex;
   align-items: flex-end;
   gap: 2px;
-  height: 40px;
+  height: 46px;
   padding: 0 8px;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
@@ -646,13 +646,13 @@ button.icon.active:hover:not(:disabled) {
   gap: 6px;
   /* Narrower as tabs are added, down to where the symbol still reads; then the row scrolls. */
   flex: 0 1 auto;
-  min-width: 156px;
-  max-width: 220px;
-  height: 34px;
-  padding: 0 8px 0 16px;
-  border-radius: var(--r-sm) var(--r-sm) 0 0;
+  min-width: 176px;
+  max-width: 250px;
+  height: 40px;
+  padding: 0 10px 0 18px;
+  border-radius: var(--r-md) var(--r-md) 0 0;
   color: var(--muted);
-  font-size: var(--text-base);
+  font-size: var(--text-md);
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
@@ -671,11 +671,11 @@ button.icon.active:hover:not(:disabled) {
 .tab.active::before {
   content: '';
   position: absolute;
-  left: 6px;
+  left: 7px;
   top: 50%;
   width: 3px;
-  height: 16px;
-  margin-top: -8px;
+  height: 18px;
+  margin-top: -9px;
   border-radius: 2px;
   background: var(--accent);
 }
@@ -715,8 +715,8 @@ body.light .tab:hover:not(.active) {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   padding: 0;
   border: none;
   border-radius: var(--r-xs);
@@ -725,21 +725,21 @@ body.light .tab:hover:not(.active) {
 }
 
 .tab-close svg {
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
 }
 
 .tab-add {
   /* On the tabs' middle line. */
   align-self: flex-end;
-  width: 30px;
-  height: 30px;
-  margin: 0 0 2px 4px;
+  width: 34px;
+  height: 34px;
+  margin: 0 0 3px 4px;
 }
 
 .tab-add svg {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
 }
 
 /* × shows on the active tab and on the one pointed at, keeping its place on the others. */
@@ -762,18 +762,18 @@ body.light .tab:hover:not(.active) {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  /* On the tabs' middle line (tabs are 34 px, at the row's foot), as the traffic lights are. */
+  /* On the tabs' middle line (tabs are 40 px, at the row's foot), as the traffic lights are. */
   align-self: flex-end;
-  width: 22px;
-  height: 22px;
-  margin: 0 10px 6px 4px;
+  width: 26px;
+  height: 26px;
+  margin: 0 12px 7px 4px;
   color: var(--text);
   opacity: 0.9;
 }
 
 .app-logo svg {
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
 }
 
 /* A press on the empty part of the row moves the window: no text gets selected. */

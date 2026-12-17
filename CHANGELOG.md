@@ -4,7 +4,7 @@
 
 - The tabs are the window's title bar: the separate title bar above them is gone, so the app is
   one piece from the top edge down, with the ChartDesk sign at the far left. The tabs are
-  taller and wider, so they are easier to click. On a Mac the
+  taller and wider (and their text bigger), so they are easier to click. On a Mac the
   traffic lights sit in the tab row; on Windows and Linux the row has its own minimize,
   maximize and close buttons at the right. Drag the empty part of the row to move the window;
   double-click it to maximize. Closing the window with alerts waiting still leaves ChartDesk
@@ -18,6 +18,8 @@
 - Color picks, number fields and check boxes (such as the Fibonacci levels) look the same
   everywhere in the app; the Fibonacci "Trend line" is a switch.
 - Opening Settings no longer draws a focus ring around its first page's name.
+- Mac: after leaving full screen, the window buttons no longer overlap the logo and the first
+  tab.
 
 ## v0.13.5
 

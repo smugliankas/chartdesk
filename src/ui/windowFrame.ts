@@ -1,4 +1,4 @@
-import { IS_DESKTOP } from '../desktop';
+import { desktopWindow, IS_DESKTOP } from '../desktop';
 import { IS_MAC } from '../platform';
 import { t } from '../i18n';
 
@@ -83,7 +83,7 @@ export function setupWindowFrame(strip: HTMLElement): void {
         document.body.classList.toggle('window-fullscreen', full);
         if (maximize) showMaximized(maximize, max);
       };
-      await w.onResized(() => void sync());
+      await desktopWindow.onResized(() => void sync());
       await sync();
     })
     .catch(() => {});
