@@ -311,7 +311,15 @@ export class SmoothMotion {
     this.lastSet = null;
     this.tau = TUNING.dragTau;
     this.spring = false;
-    this.schedule();
+    // The glide's first step now, not in our next frame: a range set in a frame is drawn by the
+    // library in the frame after, so the chart stood still for a frame between the drag and the
+    // glide (a hitch on every release; two frames at 144 Hz). Set here, it is drawn in the
+    // coming frame, right after the drag's last move. Both this step and the next count as one frame.
+    if (this.frame) cancelAnimationFrame(this.frame);
+    this.frame = 0;
+    this.lastFrame = 0;
+    this.step(performance.now());
+    this.lastFrame = 0;
   };
 
   private onWheel = (e: WheelEvent): void => {

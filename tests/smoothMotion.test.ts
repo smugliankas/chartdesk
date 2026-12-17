@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { barSpacing, easeStep, scrollRange, wheelKind, zoomRange, dragGlide, springStep, sparseWheel } from '../src/chart/smoothMotion';
 
 /** Where the library puts bar `i` (lightweight-charts' indexToCoordinate). */
@@ -133,5 +133,56 @@ describe('sparseWheel', () => {
     expect(sparseWheel(true, 8, false, false)).toBe(true); // stays so for the gesture
     expect(sparseWheel(true, 300, true, false)).toBe(false); // a new gesture starts over
     expect(sparseWheel(false, 40, false, true)).toBe(false); // never on the Mac
+  });
+});
+
+describe('the glide after a drag', () => {
+  it('moves the chart at the release itself, not a frame later', async () => {
+    const { SmoothMotion } = await import('../src/chart/smoothMotion');
+    const win = new EventTarget();
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('window', win);
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    try {
+      // A chart 1000 px wide showing 100 bars; the library moves it on each move of the drag.
+      let range = { from: 100, to: 200 };
+      const set: { from: number; to: number }[] = [];
+      const timeScale = {
+        getVisibleLogicalRange: () => ({ ...range }),
+        setVisibleLogicalRange: (r: { from: number; to: number }) => set.push({ ...r }),
+        width: () => 1000,
+      };
+      const chart = { timeScale: () => timeScale, applyOptions: () => {} };
+      const element = new EventTarget();
+      const motion = new SmoothMotion(chart as never, element as never);
+      motion.setEnabled(true);
+      const event = (type: string, t: number) => {
+        const e = new Event(type);
+        Object.defineProperties(e, { timeStamp: { value: t }, button: { value: 0 }, pointerType: { value: 'mouse' } });
+        return e;
+      };
+      element.dispatchEvent(event('pointerdown', 0));
+      // Dragged toward older bars at 1 px a ms (one bar every 10 ms).
+      for (let t = 16; t <= 160; t += 16) {
+        win.dispatchEvent(event('pointermove', t));
+        range = { from: 100 - t / 10, to: 200 - t / 10 };
+      }
+      set.length = 0;
+      frames.length = 0;
+      win.dispatchEvent(event('pointerup', 164));
+      // The first step of the glide is set at once (the library draws it in the coming frame)...
+      expect(set).toHaveLength(1);
+      expect(set[0].from).toBeLessThan(range.from);
+      expect(set[0].to - set[0].from).toBeCloseTo(100);
+      // ...and the next ones follow frame by frame, further the same way.
+      expect(frames).toHaveLength(1);
+      range = { ...set[0] };
+      frames[0](performance.now() + 16);
+      expect(set).toHaveLength(2);
+      expect(set[1].from).toBeLessThan(set[0].from);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

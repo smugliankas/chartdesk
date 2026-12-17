@@ -9,6 +9,9 @@
   back, and new ones of that kind start from those again.
 - In the Turkish UI, searching the Indicators for "rsi" (or any name with a capital I) found
   nothing; it does now, whichever i is typed.
+- Letting go of a dragged chart no longer hitches: the chart stood still for a frame (two on a
+  144 Hz screen) before its short glide began, which felt like a small shake where it was let
+  go. The glide now starts in the very next frame.
 
 ## v0.13.4
 
