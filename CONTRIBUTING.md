@@ -25,9 +25,10 @@ npm run e2e     # click-through tests in a real browser, with made-up market dat
 
 The click-through tests need Playwright's browser once: `npx playwright install chromium`.
 
-The screenshots in the README are made the same way, from made-up prices
+The screenshots and short animations in the README are made the same way, from made-up prices
 (`showcase/market.ts`), into `docs/showcase/`: run `npm run showcase` after a change that
-shows on them.
+shows on them. The animations (animated WebP, `showcase/motion.shot.ts`) need `img2webp` from
+libwebp (`brew install webp` on a Mac); without it they are skipped.
 
 ## The desktop app
 
@@ -110,7 +111,7 @@ src/
   ui/                        toolbar, symbol search, watchlist, menus and dialogs
 tests/                       unit tests (npm test)
 e2e/                         click-through tests in a browser (npm run e2e)
-showcase/                    the README's screenshots, from made-up prices (npm run showcase)
+showcase/                    the README's screenshots and animations, from made-up prices (npm run showcase)
 src-tauri/                   desktop app (Tauri): window, installers, save dialog
 ```
 

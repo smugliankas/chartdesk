@@ -93,7 +93,20 @@ gaps, liquidity), and it follows TradingView's habits, so it feels familiar from
 
 ### Screenshots
 
-Trading in bar replay, with results in R and dollars:
+Marking up a setup: a fair value gap after London's sweep, and a long from it with the target
+at the previous day's high:
+
+![Drawing a rectangle over a fair value gap on gold, then placing a long position at its top and dragging the target to the previous day's high and the stop under the sweep](docs/showcase/drawing.webp)
+
+Smooth scrolling and zooming, with a mouse wheel or a trackpad; the price scale follows:
+
+![Gold on 15 minutes zooming out, scrolling back a day and returning, the price scale easing along](docs/showcase/smooth-zoom.webp)
+
+Trading in bar replay: an order from the ticket, then the bars play until the target is hit:
+
+![Bar replay on NAS100: a short placed from the order ticket, bars playing at 10x until the target is hit for +2R](docs/showcase/replay.webp)
+
+Every trade in R and dollars:
 
 ![Bar replay on NAS100 with four closed trades, one open with its stop and target on the chart, and the Trades view](docs/showcase/replay-trading.png)
 
