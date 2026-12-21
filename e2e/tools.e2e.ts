@@ -106,6 +106,23 @@ test('draws a trend line, undoes and redoes it, and keeps it after a reload', as
   await expect(app.locator('#drawingsList .dl-name')).toHaveCount(1);
 });
 
+test('a right-click while a line is being drawn opens no menu, and the line goes on', async ({ app }) => {
+  const area = await plotArea(app);
+  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.keyboard.press('Alt+T');
+  await app.mouse.click(area.x + area.width * 0.4, area.y + area.height * 0.6);
+  await app.mouse.move(area.x + area.width * 0.5, area.y + area.height * 0.5, { steps: 4 });
+  await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * 0.5, { button: 'right' });
+  await expect(app.locator('.context-menu')).toHaveCount(0);
+  await app.mouse.move(area.x + area.width * 0.7, area.y + area.height * 0.3, { steps: 4 });
+  await app.mouse.click(area.x + area.width * 0.7, area.y + area.height * 0.3);
+  await showDrawingsList(app);
+  await expect(app.locator('#drawingsList .dl-name')).toHaveCount(1);
+  // With no drawing in progress the menu opens as before.
+  await app.mouse.click(area.x + area.width * 0.2, area.y + area.height * 0.8, { button: 'right' });
+  await expect(app.locator('.context-menu')).toBeVisible();
+});
+
 test('removing all drawings asks first', async ({ app }) => {
   const area = await plotArea(app);
   await app.locator('#chart').click({ position: { x: 300, y: 300 } });

@@ -426,6 +426,15 @@ export class DrawingManager implements DrawingSource {
     this.changed();
   }
 
+  /**
+   * Whether a drawing is being made or moved right now: a first point placed, a channel's or
+   * extension's base line, a brush stroke, a ruler being drawn, a drag. A right-click then opens
+   * no menu (its cover would catch the mouse and leave the preview stuck halfway).
+   */
+  get isBusy(): boolean {
+    return this.pending !== null || this.baseLine !== null || this.stroke !== null || this.measuring || this.drag !== null;
+  }
+
   /** Whether Esc has something to cancel here: a tool in use, a selection, a ruler, text being edited. */
   get hasEscapable(): boolean {
     return (

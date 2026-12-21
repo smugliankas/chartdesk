@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A right-click while drawing (a line after its first point, a brush stroke, the ruler) no
+  longer opens the menu and leaves the line stuck halfway: the drawing simply goes on.
+
 ## v0.14.0
 
 The tabs are the window's title bar; Settings and indicator settings in cards with switches.

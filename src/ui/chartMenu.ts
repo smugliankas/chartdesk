@@ -24,6 +24,8 @@ interface ChartMenuOptions {
 export function setupChartMenu({ chartEl, cc, drawings, alerts, live, confirmClearAll, viewChanged, drawingEntries }: ChartMenuOptions): void {
   chartEl.addEventListener('contextmenu', (e) => {
     e.preventDefault();
+    // Mid-drawing a right-click does nothing: the drawing goes on (as in TradingView).
+    if (drawings.isBusy) return;
     const { clientX, clientY } = e;
     const d = drawings.currentTool === 'cursor' ? drawings.selectAt(clientX, clientY) : null;
 
