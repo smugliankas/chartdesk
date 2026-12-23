@@ -189,3 +189,52 @@ test('a dragged chart stops where a slow drag lets go, and glides only a little 
   await app.waitForTimeout(600);
   expect(await barAt(700)).toBe(rest);
 });
+
+test('a chart opened before appears from the candle cache before its source answers; fresh bars and live prices follow', async ({ app, market }) => {
+  const legend = app.locator('#legend');
+  const box = app.locator('#symbol');
+  // ETHUSDT once, so BTCUSDT (on screen at start) and ETHUSDT are both in the cache.
+  await box.click();
+  await box.fill('eth');
+  await app.locator('.symbol-item', { hasText: 'ETHUSDT' }).first().click();
+  await expect(legend).toContainText('ETHUSDT · 1H');
+  await market.waitForStream('ETHUSDT', '1h');
+
+  // A slow network: bars take 3 s to come.
+  market.klineDelayMs = 3000;
+  await box.click();
+  await box.fill('btc');
+  const started = Date.now();
+  await app.locator('.symbol-item', { hasText: 'BTCUSDT' }).first().click();
+  await expect(legend).toContainText('BTCUSDT · 1H', { timeout: 1500 });
+  await expect(legend.locator('span')).toHaveCount(4); // O H L C of a bar: drawn, not empty
+  const drawnAfter = Date.now() - started;
+  expect(market.pendingKlines, 'the source has not answered yet').toBe(1);
+  expect(drawnAfter).toBeLessThan(1500);
+
+  // The fresh bars come, then the live feed as before.
+  await expect.poll(() => market.pendingKlines, { timeout: 5000 }).toBe(0);
+  await market.waitForStream('BTCUSDT', '1h');
+  await expect(app.locator('#status')).toHaveText('');
+  await app.mouse.move(5, 5); // off the chart: the legend shows the last bar, not one under the mouse
+  market.sendPrice('BTCUSDT', '1h', 95_432.1);
+  await expect(legend.locator('span').last()).toHaveText('95432.10');
+
+  // Starting the app again: the chart is there before the source answers.
+  await app.reload();
+  await expect(legend).toContainText('BTCUSDT · 1H', { timeout: 1500 });
+  await expect(legend.locator('span')).toHaveCount(4);
+  expect(market.pendingKlines).toBe(1);
+  await expect.poll(() => market.pendingKlines, { timeout: 5000 }).toBe(0);
+  await market.waitForStream('BTCUSDT', '1h');
+
+  // Settings → Backup shows what the cache holds; Clear empties it.
+  market.klineDelayMs = 0;
+  await app.locator('#settings').click();
+  await app.locator('.settings-tab', { hasText: 'Backup' }).click();
+  const row = app.locator('.setting', { hasText: 'Recent bars on this computer' });
+  await expect(row).toContainText('2 charts');
+  await row.locator('button', { hasText: 'Clear' }).click();
+  await expect(row).toContainText('0 charts');
+  await expect(row.locator('button')).toBeDisabled();
+});

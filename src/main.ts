@@ -27,6 +27,7 @@ import { initDrawingStorage } from './drawings/storage';
 import { IndicatorManager } from './indicators/IndicatorManager';
 import { IS_MAC } from './platform';
 import { csv, getProvider, PROVIDERS, type DataProvider, type SymbolInfo } from './providers';
+import { cacheKey, candleCache, meetsCache, MAX_BARS } from './providers/candleCache';
 import { searchAll } from './providers/search';
 import { onWake } from './providers/wake';
 import { Replay } from './replay';
@@ -99,6 +100,12 @@ let historyLoading = false;
 let historyDone = false;
 /** Timeframe of the live (still forming) bars on screen, or null for static data like a CSV file. */
 let liveTimeframe: Timeframe | null = null;
+/**
+ * The chart on screen, to keep in the candle cache when it is left (with the live bars it got
+ * since): its cache key and how many bars one load of it fetched. Null while nothing is to be
+ * kept (a replay's bars are the past, a CSV file is on the disk already).
+ */
+let cacheTarget: { key: string; bars: number } | null = null;
 
 const cc = new ChartController(chartEl);
 cc.setAutoScale(settings.autoScale);
@@ -166,6 +173,8 @@ replayButton.addEventListener('click', () => {
 });
 
 function syncReplay(): void {
+  // A replay shows the past: its bars never go into the candle cache (the next load sets it again).
+  if (replay.active) cacheTarget = null;
   replayButton.classList.toggle('active', replay.active || replay.isSelecting);
   // The drawings already there could give away what happens next: hidden while replaying.
   drawings.setReplay(replay.active);
@@ -248,6 +257,7 @@ const settingsDialog = createSettingsDialog(() => cc.appearance, applyAppearance
     );
   },
   onImport: () => chooseAndRestoreBackup((message) => status.set(message, true)),
+  chartData: { usage: () => candleCache.usage(), clear: () => candleCache.clear() },
 }, [setupTelegramSettings(), alertsInBackground, setupUpdates()]);
 applyAppearance(loadAppearance());
 // Canvas text (scales, drawings) is measured with the font loaded at that moment: draw again once Roboto is in.
@@ -298,6 +308,8 @@ providerSelect.addEventListener('change', () => {
 
 /** A source with nothing to show yet (a CSV file not opened): an empty chart, no live prices, a hint. */
 function showNoChart(): void {
+  saveChartToCache();
+  cacheTarget = null;
   syncTab();
   ++loadSeq; // a chart still loading is not shown
   loadedKey = '';
@@ -543,7 +555,49 @@ function startLoading(): () => void {
   };
 }
 
+/** Keeps the chart's latest bars, so it appears at once when it is opened again. */
+function saveChartToCache(): void {
+  if (!cacheTarget || replay.active || replay.isSelecting || cc.barCount === 0) return;
+  void candleCache.write(cacheTarget.key, cc.candlesView().slice(-cacheTarget.bars));
+}
+// Also when the window is hidden or closed: the next start then opens on the latest bars.
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && saveChartToCache());
+
+/**
+ * Puts a new chart's bars on screen, with everything that goes with them (drawings, legend,
+ * levels). `loaded` settles once the chart's own fresh bars are in (see chartShown).
+ */
+function showCandles(candles: Candle[], loaded: Promise<unknown>): void {
+  cc.setData(candles, TF_SECONDS[timeframe]);
+  chartShown(loaded);
+}
+
+/** What follows a new chart's bars on screen (set by showCandles, or by a replay going on). */
+function chartShown(loaded: Promise<unknown>): void {
+  // A new symbol or timeframe: frame its prices once, even with auto-scale off.
+  cc.fitPrice();
+  // Previous day/week/month highs and lows come from this source's own bars of those periods,
+  // asked once the chart's own bars are in: cTrader drops a history request still waiting when
+  // another one is asked for, so they never go ahead of the chart's.
+  const source = provider;
+  const sym = symbol;
+  const after = loaded.then(
+    () => {},
+    () => {},
+  );
+  indicators.setPeriodSource({ key: `${source.id}:${sym}`, fetch: (tf) => after.then(() => source.getCandles(sym, tf)) });
+  // Another symbol ends a replay trading session; another timeframe redraws its marks.
+  trading.chartChanged();
+  drawings.setStorageKey(`${provider.id}:${symbol}`);
+  drawings.setTimeframe(timeframe);
+  watchlist.sync();
+  showLegend(cc.lastCandle);
+  controls.sync();
+}
+
 async function load(): Promise<void> {
+  saveChartToCache();
+  cacheTarget = null;
   syncTab();
   if (!symbol) return;
   const seq = ++loadSeq;
@@ -563,16 +617,22 @@ async function load(): Promise<void> {
   }
   status.set(t('app.loading', { symbol, timeframe: TF_LABELS[timeframe] }));
   const done = startLoading();
-  if (cc.barCount > 0) chartEl.classList.add('loading');
+  const key = cacheKey(provider.id, symbol, timeframe);
+  // Not in a replay (it needs the bars up to its date) and not for a CSV file (already local).
+  const useCache = !replay.active && provider !== csv;
 
   try {
-    let candles = await provider.getCandles(symbol, timeframe);
+    // The source is asked at once; meanwhile a chart opened before is drawn from the cache.
+    const fresh = provider.getCandles(symbol, timeframe);
+    fresh.catch(() => {}); // a newer chart may leave it unawaited; its error is shown below otherwise
+    const cached = useCache ? await candleCache.read(key) : null;
     if (seq !== loadSeq) return; // a newer request has started
+    if (cached?.length) showCandles(cached, fresh);
+    else if (cc.barCount > 0) chartEl.classList.add('loading');
+
+    let candles = await fresh;
+    if (seq !== loadSeq) return;
     if (candles.length === 0) throw new Error(t('app.noData', { symbol }));
-    // Previous day/week/month highs and lows come from this source's own bars of those periods.
-    const source = provider;
-    const sym = symbol;
-    indicators.setPeriodSource({ key: `${source.id}:${sym}`, fetch: (tf) => source.getCandles(sym, tf) });
 
     if (replay.active) {
       // Keep the replay's date: fetch older bars until it is covered, then show up to it.
@@ -584,20 +644,23 @@ async function load(): Promise<void> {
         candles = [...add, ...candles];
       }
       replay.resume(candles, TF_SECONDS[timeframe]);
+      chartShown(fresh);
+    } else if (cached?.length && meetsCache(cached, candles)) {
+      // The fresh bars go over the cached ones; the view stays where it is.
+      cc.mergeRecent(candles);
+      cc.reframeIfOffscreen();
+      showLegend(cc.lastCandle);
+      controls.sync();
     } else {
-      cc.setData(candles, TF_SECONDS[timeframe]);
+      // Nothing cached, or the chart was away longer than one load covers: the fresh bars alone.
+      showCandles(candles, fresh);
     }
-    // A new symbol or timeframe: frame its prices once, even with auto-scale off.
-    cc.fitPrice();
-    // Another symbol ends a replay trading session; another timeframe redraws its marks.
-    trading.chartChanged();
-    drawings.setStorageKey(`${provider.id}:${symbol}`);
-    drawings.setTimeframe(timeframe);
-    watchlist.sync();
-    showLegend(cc.lastCandle);
     status.ready();
-    controls.sync();
     loadedKey = chartKey(provider.id, symbol, timeframe);
+    if (useCache) {
+      cacheTarget = { key, bars: Math.min(MAX_BARS, candles.length) };
+      saveChartToCache();
+    }
 
     if (provider.subscribe) {
       liveTimeframe = timeframe;

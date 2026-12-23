@@ -1,7 +1,9 @@
 import { enhanceSelect } from './selectMenu';
 import { group, row, stackRow, toggle } from './settingsRows';
 import { defaultAppearance, FONT_SIZES, withTheme, type Appearance, type Theme } from '../chart/appearance';
-import { t, language, LANGUAGES, saveLanguage, type Language } from '../i18n';
+import { t, plural, language, LANGUAGES, saveLanguage, type Language } from '../i18n';
+import { formatAmount } from '../format';
+import { MAX_BYTES } from '../providers/candleCache';
 
 /**
  * The chart settings dialog. Every change is applied right away through `onChange`.
@@ -10,7 +12,12 @@ import { t, language, LANGUAGES, saveLanguage, type Language } from '../i18n';
 export function createSettingsDialog(
   get: () => Appearance,
   onChange: (a: Appearance) => void,
-  backup: { onExport: () => void; onImport: () => void },
+  backup: {
+    onExport: () => void;
+    onImport: () => void;
+    /** The candle cache (src/providers/candleCache.ts): its size, and clearing it. */
+    chartData: { usage(): Promise<{ bytes: number; charts: number }>; clear(): Promise<void> };
+  },
   /** More sections, each on a page of its own named by its heading (e.g. Updates in the desktop app). */
   extra: (HTMLElement | null)[] = [],
 ): { open: () => void; sync: () => void } {
@@ -106,6 +113,10 @@ export function createSettingsDialog(
                   <button type="button" id="backupExport">${t('settings.exportBackup')}</button>
                   <button type="button" id="backupImport">${t('settings.restoreBackup')}</button>
                 </span>`),
+            )}
+            ${group(
+              t('settings.chartData'),
+              row(t('settings.chartDataLabel'), `<button type="button" id="chartDataClear">${t('settings.clearChartData')}</button>`, { hint: ' ' }),
             )}
           </section>
         </div>
@@ -211,6 +222,23 @@ export function createSettingsDialog(
   restart.addEventListener('click', () => location.reload());
   dialog.querySelector('#backupExport')!.addEventListener('click', () => backup.onExport());
   dialog.querySelector('#backupImport')!.addEventListener('click', () => backup.onImport());
+  // The candle cache: how much it holds, and a button to empty it.
+  const chartDataClear = dialog.querySelector<HTMLButtonElement>('#chartDataClear')!;
+  const chartDataHint = chartDataClear.closest('.setting')!.querySelector('.setting-hint')!;
+  const sizeText = (bytes: number) =>
+    bytes < 1048576
+      ? t('settings.sizeKb', { n: formatAmount(Math.ceil(bytes / 1024)) })
+      : t('settings.sizeMb', { n: formatAmount(Math.round((bytes / 1048576) * 10) / 10) });
+  const syncChartData = async () => {
+    const { bytes, charts } = await backup.chartData.usage().catch(() => ({ bytes: 0, charts: 0 }));
+    chartDataHint.textContent = t('settings.chartDataHint', {
+      size: sizeText(bytes),
+      charts: plural(charts, 'settings.chartsOne', 'settings.chartsOther'),
+      max: sizeText(MAX_BYTES),
+    });
+    chartDataClear.disabled = charts === 0;
+  };
+  chartDataClear.addEventListener('click', () => void backup.chartData.clear().finally(() => void syncChartData()));
   dialog.addEventListener('click', (e) => {
     if (e.target === dialog) dialog.close(); // click on the backdrop
   });
@@ -218,6 +246,7 @@ export function createSettingsDialog(
   return {
     open: () => {
       sync();
+      void syncChartData();
       dialog.showModal();
       // The dialog itself takes the focus: showModal gives it to the first tab, and WebKit
       // draws a focus ring around it though it was opened with the mouse. Tab still goes in.

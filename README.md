@@ -33,6 +33,8 @@ gaps, liquidity), and it follows TradingView's habits, so it feels familiar from
 - Your own files: MetaTrader 5 exports and other CSVs.
 - One symbol search across every source, with plain names ("gold", "nasdaq").
 - Timeframes from 1 minute to 1 month; older history loads as you scroll left.
+- Charts you opened before appear at once, from a small store of their latest bars on your
+  computer (at most 40 MB, see Settings → Backup); the newest bars follow a moment later.
 - Chart tabs, and a watchlist with live prices and 24h change, in sections of your own.
 - Every symbol with a small icon: a forex pair's two flags, a coin's logo, and badges of our own
   for gold, silver, indices, oil, gas and stocks.
@@ -230,7 +232,8 @@ Next: more interface languages after Turkish, and signed installers. What change
 ## Privacy
 
 ChartDesk has no server and collects no data about you. Your drawings, alerts, watchlist and
-settings stay on your own computer.
+settings stay on your own computer, and so do the latest bars of the charts you opened (kept
+only so they appear at once).
 
 The app talks only to:
 

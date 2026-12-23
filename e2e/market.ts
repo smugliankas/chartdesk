@@ -86,6 +86,10 @@ export class Market {
 
   /** Requests the app made for bars, in order ("BTCUSDT 1h"). */
   readonly klineRequests: string[] = [];
+  /** How long the made-up exchange takes to answer a request for bars (a slow network). */
+  klineDelayMs = 0;
+  /** Requests for bars not answered yet. */
+  pendingKlines = 0;
 
   async attach(page: Page): Promise<void> {
     await page.context().route(
@@ -98,6 +102,11 @@ export class Market {
         if (path === 'klines') {
           this.klineRequests.push(`${url.searchParams.get('symbol')} ${url.searchParams.get('interval')}`);
           body = klines(url);
+          if (this.klineDelayMs > 0) {
+            this.pendingKlines++;
+            await new Promise((r) => setTimeout(r, this.klineDelayMs));
+            this.pendingKlines--;
+          }
         } else if (path === '24hr') body = miniTickers(url);
         else if (path === 'exchangeInfo') body = exchangeInfo(url);
         else return route.fulfill({ status: 404, body: '{}' });

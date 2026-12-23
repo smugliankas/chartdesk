@@ -83,6 +83,12 @@ interface DataProvider {
 Implement it, register it in [`src/providers/index.ts`](src/providers/index.ts), and it shows up in the UI.
 Pull requests for new sources are welcome.
 
+A source needs nothing for charts to appear at once: the app keeps the latest bars of each chart
+`getCandles` gave it ([`src/providers/candleCache.ts`](src/providers/candleCache.ts), its own
+IndexedDB database, at most 5,000 bars a chart and 40 MB in all), draws a chart opened before
+from there, and merges the fresh `getCandles` bars over it when they reach back to the cached
+ones (otherwise they replace them).
+
 Data always goes from the source straight to your own machine. This project does not
 run a server or redistribute anyone's market data.
 

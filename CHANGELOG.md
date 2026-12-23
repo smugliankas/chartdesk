@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Charts appear at once. A chart you opened before (on a symbol pick, a tab switch, another
+  timeframe or at start) is drawn right away from its latest bars kept on this computer, and
+  the newest bars from its source are put over it a moment later. With cTrader the chart is
+  there while ChartDesk is still connecting. Only the bars of one load are kept per chart
+  (about 240 KB at most) and 40 MB in all, the charts opened longest ago going first; it is no
+  history archive and is never in backups. Settings → Backup shows the space it takes and has
+  a Clear button. Bar replay, live prices and alerts work as before.
 - A right-click while drawing (a line after its first point, a brush stroke, the ruler) no
   longer opens the menu and leaves the line stuck halfway: the drawing simply goes on.
 

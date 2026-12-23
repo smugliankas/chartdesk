@@ -217,6 +217,16 @@ export class ChartController {
     this.framePrice(this.shownFrom);
   }
 
+  /**
+   * With auto-scale off, frames the bars on screen when the last price has gone off the price
+   * scale (fresh bars merged over cached ones may have moved on). Auto-scale stays off.
+   */
+  reframeIfOffscreen(): void {
+    if (this.isAutoScale() || this.data.length === 0) return;
+    const range = this.chart.timeScale().getVisibleLogicalRange();
+    this.fitPriceIfOffscreen(Math.max(0, Math.min(this.data.length - 1, Math.floor(range?.from ?? 0))));
+  }
+
   /** Bar size in seconds. */
   get intervalSeconds(): number {
     return this.interval;
