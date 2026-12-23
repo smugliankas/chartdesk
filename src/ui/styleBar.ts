@@ -15,6 +15,11 @@ import {
   isFib,
   fibShowsTrendLine,
   FONT_SIZES,
+  hasInfoOption,
+  HIGHLIGHTER_WIDTH,
+  HIGHLIGHTER_WIDTHS,
+  isProfile,
+  VWAP_BANDS,
   LABEL_POSITIONS,
   LINE_STYLES,
   LINE_WIDTHS,
@@ -51,6 +56,15 @@ const LABEL_ICON =
 
 const MID_LINE_ICON =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M7 12h2M11 12h2M15 12h2"/></svg>';
+
+const INFO_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16M4 19L18 7"/><path d="M11 19a7 7 0 00-2-4.9"/></svg>';
+
+const ARROW_END_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18l6-7 4 4 7-8"/><path d="M15.5 6.8 20 7l-.2 4.5"/></svg>';
+
+const BANDS_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 13c4-1 5-5 9-5s5 3 9 1"/><path d="M3 8c4-1 5-5 9-5s5 3 9 1M3 18c4-1 5-5 9-5s5 3 9 1" stroke-dasharray="1.6 2.4"/></svg>';
 
 const TEMPLATE_ICON =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a1 1 0 011 1v15l-6-4-6 4V5a1 1 0 011-1z"/></svg>';
@@ -169,7 +183,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     if (!d) return '#000000';
     if (target === 'color') return d.color;
     if (target === 'upColor' || target === 'downColor') {
-      return d.type === 'vprofile' ? (d[target] ?? PROFILE_DEFAULTS[target]) : d.color;
+      return isProfile(d) ? (d[target] ?? PROFILE_DEFAULTS[target]) : d.color;
     }
     if (target === 'fillColor') return fillOf(d) ?? d.color;
     if (d.type !== 'long' && d.type !== 'short') return d.color;
@@ -257,6 +271,13 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     widthButtons.set(w, button(widthGroup, lineIcon(w), `${w}px`, () => drawings.setStyle({ width: w })));
   }
 
+  // A highlighter's broad widths, in place of the line widths and styles.
+  const thickGroup = group();
+  const thickButtons = new Map<number, HTMLButtonElement>();
+  for (const w of HIGHLIGHTER_WIDTHS) {
+    thickButtons.set(w, button(thickGroup, lineIcon(Math.round(w / 2.5)), `${w}px`, () => drawings.setStyle({ width: w })));
+  }
+
   const lineStyleGroup = group();
   const styleButtons = new Map<LineStyle, HTMLButtonElement>();
   for (const s of LINE_STYLES) {
@@ -269,6 +290,55 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     const rects = drawings.styleTargets.filter((t) => t.type === 'rect');
     drawings.setStyle({ midLine: !rects.every((t) => t.type === 'rect' && t.midLine) });
   });
+
+  // --- lines: their figures (info line); a path: its arrowhead ----------------------------
+  const infoGroup = group();
+  const infoButton = button(infoGroup, INFO_ICON, t('drawings.infoLine'), () => {
+    const lines = drawings.styleTargets.filter((x) => hasInfoOption(x.type));
+    drawings.setStyle({ info: !lines.every((x) => 'info' in x && x.info) });
+  });
+  const arrowEndGroup = group();
+  const arrowEndButton = button(arrowEndGroup, ARROW_END_ICON, t('drawings.arrowEnd'), () => {
+    const paths = drawings.styleTargets.filter((x) => x.type === 'path');
+    drawings.setStyle({ arrowEnd: !paths.every((x) => x.type === 'path' && x.arrowEnd !== false) });
+  });
+
+  // --- anchored VWAP: its bands --------------------------------------------------------
+  const bandsGroup = group();
+  const bandsButton = button(bandsGroup, BANDS_ICON, t('drawings.vwapBands'), () => {
+    const open = !bandsMenu.classList.contains('hidden');
+    closePopovers();
+    if (!open) {
+      bandsMenu.style.left = `${bandsGroup.offsetLeft}px`;
+      bandsMenu.classList.remove('hidden');
+    }
+    syncMenuButtons();
+  });
+  const bandsMenu = document.createElement('div');
+  bandsMenu.className = 'levels-menu bands-menu hidden';
+  bar.append(bandsMenu);
+  const bandsTitle = document.createElement('div');
+  bandsTitle.className = 'tf-title';
+  bandsTitle.textContent = t('drawings.vwapBands');
+  bandsMenu.append(bandsTitle);
+  const bandChecks = new Map<number, HTMLInputElement>();
+  for (const k of VWAP_BANDS) {
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.name = `band${k}`;
+    box.addEventListener('change', () => {
+      const d = drawings.styleTarget;
+      if (!d || d.type !== 'avwap') return;
+      const set = new Set(d.bands ?? []);
+      if (box.checked) set.add(k);
+      else set.delete(k);
+      drawings.setStyle({ bands: [...set] });
+    });
+    label.append(box, t('drawings.bandTimes', { n: k }));
+    bandsMenu.append(label);
+    bandChecks.set(k, box);
+  }
 
   // --- Fibonacci levels ---------------------------------------------------------
   const fibGroup = group();
@@ -563,6 +633,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     labelMenu.classList.add('hidden');
     templateMenu.classList.add('hidden');
     profileMenu.classList.add('hidden');
+    bandsMenu.classList.add('hidden');
     syncMenuButtons();
   }
 
@@ -573,6 +644,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     templateButton.classList.toggle('active', open(templateMenu));
     levelsButton.classList.toggle('active', open(levelsMenu));
     profileButton.classList.toggle('active', open(profileMenu));
+    bandsButton.classList.toggle('active', open(bandsMenu));
     tfButton.classList.toggle('active', !!drawings.styleTarget?.timeframes || open(tfMenu));
   }
   document.addEventListener('keydown', (e) => {
@@ -612,6 +684,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
       fib: any('fib') && sameKind,
       label: any('label') && !many,
       profile: any('profile'),
+      thick: any('thick'),
     };
     const allLocked = targets.every((t) => t.locked);
     templateGroup.classList.toggle('hidden', many && !sameKind);
@@ -619,6 +692,17 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     colorGroup.classList.toggle('hidden', !support.color);
     zoneGroup.classList.toggle('hidden', !support.zones);
     widthGroup.classList.toggle('hidden', !support.line);
+    thickGroup.classList.toggle('hidden', !support.thick);
+    const infoLines = targets.filter((x) => hasInfoOption(x.type));
+    infoGroup.classList.toggle('hidden', infoLines.length === 0);
+    infoButton.classList.toggle('active', infoLines.length > 0 && infoLines.every((x) => 'info' in x && x.info));
+    const paths = targets.filter((x) => x.type === 'path');
+    arrowEndGroup.classList.toggle('hidden', paths.length === 0);
+    arrowEndButton.classList.toggle('active', paths.length > 0 && paths.every((x) => x.type === 'path' && x.arrowEnd !== false));
+    const vwap = !many && d.type === 'avwap' ? d : null;
+    bandsGroup.classList.toggle('hidden', !vwap);
+    if (!vwap) bandsMenu.classList.add('hidden');
+    else for (const [k, box] of bandChecks) box.checked = (vwap.bands ?? []).includes(k);
     lineStyleGroup.classList.toggle('hidden', !support.line);
     fibGroup.classList.toggle('hidden', !support.fib);
     const rects = targets.filter((t) => t.type === 'rect');
@@ -635,7 +719,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     lockButton.classList.toggle('active', allLocked);
     lockButton.dataset.tip = t(allLocked ? 'drawings.unlock' : many ? 'drawings.lockMany' : 'drawings.lockOne');
     lockButton.removeAttribute('title');
-    for (const g of [colorGroup, zoneGroup, profileGroup, widthGroup, lineStyleGroup, midGroup, fibGroup, tfGroup, fontGroup, labelGroup, templateGroup]) g.classList.toggle('locked', allLocked);
+    for (const g of [colorGroup, zoneGroup, profileGroup, widthGroup, thickGroup, lineStyleGroup, midGroup, infoGroup, arrowEndGroup, bandsGroup, fibGroup, tfGroup, fontGroup, labelGroup, templateGroup]) g.classList.toggle('locked', allLocked);
     if (!support.fib) levelsMenu.classList.add('hidden');
 
     const limited = !!d.timeframes;
@@ -656,7 +740,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     lineColor.swatch.classList.toggle('ring', support.fill);
     lineColor.swatch.style.background = support.fill ? 'transparent' : colorOf;
     lineColor.swatch.style.borderColor = support.fill ? colorOf : '';
-    lineColor.button.dataset.tip = support.fill ? t('drawings.borderColor') : d.type === 'vprofile' && targets.every((x) => x.type === 'vprofile') ? t('drawings.pocColor') : t('drawings.color');
+    lineColor.button.dataset.tip = support.fill ? t('drawings.borderColor') : isProfile(d) && targets.every((x) => isProfile(x)) ? t('drawings.pocColor') : t('drawings.color');
     lineColor.button.removeAttribute('title');
     fillColor.button.classList.toggle('hidden', !support.fill);
     fillColor.swatch.style.background = withAlpha(currentColor('fillColor'), 0.55);
@@ -665,8 +749,8 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     lossColor.swatch.style.background = currentColor('lossColor');
     upColor.swatch.style.background = currentColor('upColor');
     downColor.swatch.style.background = currentColor('downColor');
-    const profile = targets.find((t) => t.type === 'vprofile');
-    if (profile && profile.type === 'vprofile') {
+    const profile = targets.find((t) => isProfile(t));
+    if (profile && isProfile(profile)) {
       for (const [key, input] of profileInputs) {
         // Don't overwrite what is being typed.
         if (document.activeElement !== input) input.value = String(profile[key] ?? PROFILE_DEFAULTS[key]);
@@ -681,8 +765,13 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     const lineStyle = line.lineStyle ?? 'solid';
     const sameStyle = lines.every((t) => (t.lineStyle ?? 'solid') === lineStyle);
     for (const [s, b] of styleButtons) b.classList.toggle('active', sameStyle && s === lineStyle);
-    const text = targets.find((t) => t.type === 'text');
-    if (text) fontSelect.value = String(text.fontSize ?? DEFAULT_FONT_SIZE);
+    const thick = targets.filter((x) => styleSupport(x.type).thick);
+    const thickWidth = thick[0]?.width ?? HIGHLIGHTER_WIDTH;
+    const sameThick = thick.every((x) => (x.width ?? HIGHLIGHTER_WIDTH) === thickWidth);
+    for (const [w, b] of thickButtons) b.classList.toggle('active', sameThick && w === thickWidth);
+    const text = targets.find((t) => styleSupport(t.type).font);
+    if (text && 'fontSize' in text) fontSelect.value = String(text.fontSize ?? DEFAULT_FONT_SIZE);
+    else if (text) fontSelect.value = String(DEFAULT_FONT_SIZE);
     if (support.label) {
       // Don't overwrite what is being typed.
       if (document.activeElement !== labelInput) labelInput.value = d.label ?? '';
@@ -691,6 +780,10 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
       sizeSelect.value = String(d.labelSize ?? DEFAULT_LABEL_SIZE);
       const isBox = d.type === 'rect';
       for (const [p, b] of posButtons) b.title = (isBox ? BOX_POS_NAMES : LABEL_POS_NAMES)[p];
+      // Arrow marks write their text at the tail: nothing to place.
+      const fixed = !!styleSupport(d.type).fixedLabel;
+      posTitle.classList.toggle('hidden', fixed);
+      posGrid.classList.toggle('hidden', fixed);
     }
     syncMenuButtons();
     if (!templateMenu.classList.contains('hidden')) renderTemplates();

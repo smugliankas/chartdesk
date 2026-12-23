@@ -27,6 +27,25 @@ export const ICONS = {
   daterange: svg('<path d="M4 4v16M20 4v16M7 12h10M9.5 9L6.5 12l3 3M14.5 9l3 3-3 3"/>'),
   // Rows of volume growing from the range's left edge, the longest (the point of control) in the middle.
   vprofile: svg('<path d="M4 3v18M20 3v18" stroke-dasharray="2 2"/><path d="M4 6h5M4 9.5h9M4 13h13M4 16.5h8M4 20h4"/>'),
+  // A path of three legs with an arrowhead at its end (our own).
+  path: svg('<path d="M3 19l5-8 4 4 7-10"/><path d="M14.6 5.3 19 5l-.4 4.4"/>'),
+  // A box with both arrows across it: price up, time right.
+  dprange: svg('<rect x="4" y="4" width="16" height="16" rx="1" stroke-dasharray="2 2"/><path d="M12 17V7m-2.5 2.5L12 7l2.5 2.5M7 12h10m-2.5-2.5L17 12l-2.5 2.5"/>'),
+  // Rows of volume from the anchor, and an arrow on to the latest bar.
+  avprofile: svg('<path d="M4 3v18"/><circle cx="4" cy="12" r="1.6"/><path d="M7 6h5M7 9.5h9M7 13h6M7 16.5h3"/><path d="M14 20h6m-2-2 2 2-2 2"/>'),
+  // The average from its anchor, with a dashed band above and below.
+  avwap: svg('<circle cx="4" cy="15" r="1.6"/><path d="M5.6 14.4c3.4-1.4 5-4.4 8-4.4 2.4 0 3.6 1.4 6.4 0"/><path d="M8 9.5c2.4-1.6 4-4 6.4-4 2 0 3.2 1 5.6 0M8 19c2.4-1.2 4-3.6 6.4-3.6 2 0 3.2 1 5.6 0" stroke-dasharray="1.6 2.2"/>'),
+  // A marker pen and its broad see-through stroke.
+  highlighter: svg('<path d="M14.5 3.5l5 5-7.5 7.5H7v-5z"/><path d="M7 11l5 5"/><path d="M3 20.5h11" stroke-width="3.4" stroke-opacity=".45"/>'),
+  // Arrows standing on a candle (our own).
+  arrowup: svg('<path d="M12 3.5l6.5 7H15v9H9v-9H5.5z"/>'),
+  arrowdown: svg('<path d="M12 20.5l6.5-7H15v-9H9v9H5.5z"/>'),
+  // A note pinned to the chart: a page with a folded corner.
+  note: svg('<path d="M5 4h14v10.5L13.5 20H5z"/><path d="M13.5 20v-5.5H19"/><path d="M8.5 8.5h7M8.5 11.5h4"/>'),
+  // A speech bubble pointing down left.
+  callout: svg('<path d="M4 4.5h16v10.5H11l-5 4.5v-4.5H4z"/><path d="M8 8.5h8M8 11.5h5"/>'),
+  // A tag pointing left, at a price.
+  pricelabel: svg('<path d="M2.5 12l5-6.5h13.5v13H7.5z"/><path d="M11 10h7M11 14h5"/>'),
   brush: svg('<path d="M20.5 3.5 11 13"/><path d="M11 13c-1.9-1.4-4.7-.6-5.4 1.6-.5 1.7-1.2 3.3-3.1 4.2 2.6 1.6 6.4 1.4 8.2-.6 1.2-1.4 1.3-3.6.3-5.2z"/>'),
   more: '<svg viewBox="0 0 6 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5L4.5 5l-3 3.5"/></svg>',
   vline: svg('<path d="M12 3v18"/><circle cx="12" cy="12" r="1.6"/>'),
@@ -90,6 +109,7 @@ export const TOOLS: readonly ToolDef[] = [
   { id: 'ray', title: t('drawings.toolRay') },
   { id: 'extended', title: t('drawings.toolExtended') },
   { id: 'arrow', title: t('drawings.toolArrow') },
+  { id: 'path', title: t('drawings.toolPath'), key: 'KeyP' },
   { id: 'hline', title: t('drawings.toolHline'), key: 'KeyH' },
   { id: 'hray', title: t('drawings.toolHray'), key: 'KeyJ' },
   { id: 'vline', title: t('drawings.toolVline'), key: 'KeyV' },
@@ -99,13 +119,22 @@ export const TOOLS: readonly ToolDef[] = [
   { id: 'channel', title: t('drawings.toolChannel') },
   { id: 'rect', title: t('drawings.toolRect'), key: 'KeyR' },
   { id: 'brush', title: t('drawings.toolBrush'), key: 'KeyB' },
+  { id: 'highlighter', title: t('drawings.toolHighlighter') },
   { id: 'long', title: t('drawings.toolLong'), key: 'KeyL' },
   { id: 'short', title: t('drawings.toolShort'), key: 'KeyS' },
   { id: 'pricerange', title: t('drawings.toolPricerange') },
   { id: 'daterange', title: t('drawings.toolDaterange') },
+  { id: 'dprange', title: t('drawings.toolDprange') },
   { id: 'vprofile', title: t('drawings.toolVprofile') },
+  { id: 'avprofile', title: t('drawings.toolAvprofile') },
+  { id: 'avwap', title: t('drawings.toolAvwap'), key: 'KeyW' },
   { id: 'measure', title: t('drawings.toolMeasure'), key: 'KeyM', keyLabel: t('about.shiftClick') },
   { id: 'text', title: t('drawings.toolText'), key: 'KeyN' },
+  { id: 'note', title: t('drawings.toolNote') },
+  { id: 'callout', title: t('drawings.toolCallout') },
+  { id: 'pricelabel', title: t('drawings.toolPricelabel') },
+  { id: 'arrowup', title: t('drawings.toolArrowup'), key: 'KeyU' },
+  { id: 'arrowdown', title: t('drawings.toolArrowdown'), key: 'KeyD' },
 ];
 
 export function toolDef(id: ToolId): ToolDef {
@@ -118,12 +147,12 @@ export function toolDef(id: ToolId): ToolDef {
  */
 export const TOOL_GROUPS: readonly (readonly ToolId[])[] = [
   ['cursor'],
-  ['trend', 'ray', 'extended', 'arrow', 'hline', 'hray', 'vline', 'cross'],
+  ['trend', 'ray', 'extended', 'arrow', 'path', 'hline', 'hray', 'vline', 'cross'],
   ['fib', 'fibext', 'channel'],
   ['rect'],
-  ['brush'],
-  ['long', 'short', 'pricerange', 'daterange', 'vprofile', 'measure'],
-  ['text'],
+  ['brush', 'highlighter'],
+  ['long', 'short', 'pricerange', 'daterange', 'dprange', 'vprofile', 'avprofile', 'avwap', 'measure'],
+  ['text', 'note', 'callout', 'pricelabel', 'arrowup', 'arrowdown'],
 ];
 
 export const ALT = IS_MAC ? '⌥' : 'Alt+';

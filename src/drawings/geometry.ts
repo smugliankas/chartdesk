@@ -1,12 +1,16 @@
 import type { ChartController } from '../chart/ChartController';
+import { firstBarFrom } from './anchoredVwap';
 import type { Drawing, Point } from './model';
+import type { Candle } from '../types';
 
 /** A handle the user can grab to reshape a drawing. */
 export type HandlePart =
   | 'p1' | 'p2' | 'p3' | 'p' | 'c1' | 'c2' | 'entry' | 'tp' | 'sl' | 'end'
   // A rectangle's other two corners and the middles of its four sides (p1's time side, p2's
   // time side, p1's price side, p2's price side).
-  | 'q1' | 'q2' | 'side1' | 'side2' | 'side3' | 'side4';
+  | 'q1' | 'q2' | 'side1' | 'side2' | 'side3' | 'side4'
+  // A path's points, by index.
+  | `n${number}`;
 export type Part = HandlePart | 'body';
 
 /**
@@ -41,14 +45,24 @@ export function handlesOf(
     case 'fib':
     case 'pricerange':
     case 'daterange':
+    case 'dprange':
     case 'vprofile':
+    case 'callout':
       return [
         { part: 'p1', point: d.p1 },
         { part: 'p2', point: d.p2 },
       ];
     case 'hray':
     case 'cross':
+    case 'avwap':
+    case 'avprofile':
+    case 'arrowup':
+    case 'arrowdown':
+    case 'note':
+    case 'pricelabel':
       return [{ part: 'p', point: d.p }];
+    case 'path':
+      return d.points.map((point, i) => ({ part: `n${i}` as const, point }));
     case 'fibext':
       return [
         { part: 'p1', point: d.p1 },
@@ -84,9 +98,18 @@ export const MIN_SIDE_FOR_MIDDLE = 48;
  */
 export function handlesOnScreen(
   d: Drawing,
-  cc: Pick<ChartController, 'midTime' | 'timeToX' | 'priceToY'>,
+  cc: Pick<ChartController, 'midTime' | 'timeToX' | 'priceToY'> & { candlesView?: () => readonly Candle[] },
 ): { part: HandlePart; x: number; y: number }[] {
   const out: { part: HandlePart; x: number; y: number }[] = [];
+  if (d.type === 'avwap' && cc.candlesView) {
+    // On the line's first point: the anchor bar's hlc3, whatever the timeframe.
+    const candles = cc.candlesView();
+    const i = firstBarFrom(candles, d.p.time);
+    const c = i >= 0 ? candles[i] : null;
+    const x = c ? cc.timeToX(c.time) : cc.timeToX(d.p.time);
+    const y = cc.priceToY(c ? (c.high + c.low + c.close) / 3 : d.p.price);
+    return x === null || y === null ? [] : [{ part: 'p', x, y }];
+  }
   for (const h of handlesOf(d, (a, b) => cc.midTime(a, b))) {
     const x = cc.timeToX(h.point.time);
     const y = cc.priceToY(h.point.price);
@@ -127,11 +150,24 @@ export function moveHandle(d: Drawing, part: HandlePart, pt: Point): Drawing {
     case 'fib':
     case 'pricerange':
     case 'daterange':
+    case 'dprange':
     case 'vprofile':
+    case 'callout':
       return part === 'p1' ? { ...d, p1: pt } : part === 'p2' ? { ...d, p2: pt } : d;
     case 'hray':
     case 'cross':
+    case 'avwap':
+    case 'avprofile':
+    case 'arrowup':
+    case 'arrowdown':
+    case 'note':
+    case 'pricelabel':
       return part === 'p' ? { ...d, p: pt } : d;
+    case 'path': {
+      const i = part.startsWith('n') ? Number(part.slice(1)) : -1;
+      if (!(i >= 0 && i < d.points.length)) return d;
+      return { ...d, points: d.points.map((p, k) => (k === i ? pt : p)) };
+    }
     case 'fibext':
       return part === 'p1' ? { ...d, p1: pt } : part === 'p2' ? { ...d, p2: pt } : part === 'p3' ? { ...d, p3: pt } : d;
     case 'channel':
@@ -182,9 +218,21 @@ export function moveWhole(d: Drawing, shiftTime: (t: number) => number, dPrice: 
     case 'fib':
     case 'pricerange':
     case 'daterange':
+    case 'dprange':
     case 'vprofile':
     case 'channel':
+    case 'callout':
       return { ...d, p1: shift(d.p1), p2: shift(d.p2) };
+    case 'avwap':
+    case 'avprofile':
+    case 'arrowup':
+    case 'arrowdown':
+    case 'note':
+    case 'pricelabel':
+      return { ...d, p: shift(d.p) };
+    case 'path':
+    case 'highlighter':
+      return { ...d, points: d.points.map(shift) };
     case 'fibext':
       return { ...d, p1: shift(d.p1), p2: shift(d.p2), p3: shift(d.p3) };
     case 'hray':

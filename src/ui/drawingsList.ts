@@ -20,7 +20,11 @@ function detailOf(d: Drawing, formatPrice: (p: number) => string): string {
     case 'cross':
       return formatPrice(d.p.price);
     case 'text':
+    case 'note':
+    case 'callout':
       return d.text.split('\n')[0];
+    case 'pricelabel':
+      return formatPrice(d.p.price);
     case 'long':
     case 'short':
       return t('drawings.entry', { price: formatPrice(d.entry.price) });

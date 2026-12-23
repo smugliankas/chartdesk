@@ -797,3 +797,217 @@ test('indicator settings come in titled cards, with switches for on and off', as
   await expect(panel.locator('h3')).toHaveText(['Periods', 'Style']);
   await expect(panel.locator('.setting', { hasText: 'Past periods' }).locator('input.switch')).not.toBeChecked();
 });
+
+// --- group 1 of TradingView's drawing tools -----------------------------------------------
+
+/** Picks a tool from its group's menu; groups by their place in the toolbar (TOOL_GROUPS). */
+async function pickFromGroup(app: Page, group: 'brush' | 'measure' | 'notes', name: string): Promise<void> {
+  const index = { brush: 4, measure: 5, notes: 6 }[group];
+  await app.locator('#sidebar .tool-group').nth(index).locator('.tool-more').click();
+  await app.locator('.context-menu .context-item', { hasText: name }).first().click();
+}
+
+/** A style bar button by its name (the tooltips move a title to data-tip once pointed at). */
+const barButton = (app: Page, name: string) => app.locator(`#styleBar .sb-button[title="${name}"], #styleBar .sb-button[data-tip="${name}"]`);
+
+test('draws a path click by click, ended by a click on its last point, with or without its arrow', async ({ app }) => {
+  const area = await plotArea(app);
+  const at = (fx: number, fy: number) => [area.x + area.width * fx, area.y + area.height * fy] as const;
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
+  await app.keyboard.press('Alt+P');
+  await app.mouse.click(...at(0.3, 0.6));
+  await app.mouse.click(...at(0.4, 0.4));
+  await showDrawingsList(app);
+  const rows = app.locator('#drawingsList .dl-name');
+  await expect(rows).toHaveCount(0); // still being drawn
+  await app.mouse.click(...at(0.5, 0.5));
+  await app.mouse.click(...at(0.5, 0.5)); // the last point again: done
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Path');
+
+  // Selected once drawn: the arrowhead is on, and can be turned off.
+  const arrow = barButton(app, 'Arrow at the end');
+  await expect(arrow).toHaveClass(/active/);
+  await arrow.click();
+  await expect(arrow).not.toHaveClass(/active/);
+  await app.locator('#undo').click();
+  await expect(arrow).toHaveClass(/active/);
+
+  // Enter ends one too; Esc drops one being drawn.
+  await app.keyboard.press('Alt+P');
+  await app.mouse.click(...at(0.6, 0.6));
+  await app.mouse.click(...at(0.7, 0.4));
+  await app.keyboard.press('Enter');
+  await expect(rows).toHaveCount(2);
+  await app.keyboard.press('Alt+P');
+  await app.mouse.click(...at(0.6, 0.3));
+  await app.mouse.click(...at(0.7, 0.2));
+  await app.keyboard.press('Escape');
+  await expect(rows).toHaveCount(2);
+
+  await app.reload();
+  await expect(app.locator('.chart-panel.active .legend')).toContainText('BTCUSDT');
+  await showDrawingsList(app);
+  await expect(app.locator('#drawingsList .dl-name')).toHaveCount(2);
+});
+
+test('an anchored VWAP from a picked bar, with bands kept after a reload', async ({ app }) => {
+  const area = await plotArea(app);
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
+  await app.keyboard.press('Alt+W');
+  await app.mouse.click(area.x + area.width * 0.4, area.y + area.height * 0.5);
+  await showDrawingsList(app);
+  const rows = app.locator('#drawingsList .dl-name');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Anchored VWAP');
+
+  await barButton(app, 'Bands (standard deviations)').click();
+  const band = (k: number) => app.locator(`#styleBar .bands-menu input[name="band${k}"]`);
+  await expect(band(1)).not.toBeChecked();
+  await band(1).check();
+  await band(2).check();
+  await app.keyboard.press('Escape');
+
+  await app.reload();
+  await expect(app.locator('.chart-panel.active .legend')).toContainText('BTCUSDT');
+  await showDrawingsList(app);
+  await app.locator('#drawingsList .dl-name').first().click();
+  await barButton(app, 'Bands (standard deviations)').click();
+  await expect(band(1)).toBeChecked();
+  await expect(band(2)).toBeChecked();
+  await expect(band(3)).not.toBeChecked();
+});
+
+test('the date and price range and the anchored volume profile come from the measuring group', async ({ app }) => {
+  const area = await plotArea(app);
+  await pickFromGroup(app, 'measure', 'Date and price range');
+  await app.mouse.click(area.x + area.width * 0.3, area.y + area.height * 0.6);
+  await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * 0.4);
+  await pickFromGroup(app, 'measure', 'Anchored volume profile');
+  await app.mouse.click(area.x + area.width * 0.6, area.y + area.height * 0.5);
+
+  await showDrawingsList(app);
+  const rows = app.locator('#drawingsList .dl-name');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText('Anchored volume profile'); // front first
+  await expect(rows.nth(1)).toContainText('Date and price range');
+  // The anchored profile has the fixed range one's settings.
+  await expect(barButton(app, 'Rows, value area and width')).toBeVisible();
+  await expect(barButton(app, 'Up volume color')).toBeVisible();
+});
+
+test('the highlighter draws thick strokes one after another, with its own widths', async ({ app }) => {
+  const area = await plotArea(app);
+  await pickFromGroup(app, 'brush', 'Highlighter');
+  const stroke = async (y: number) => {
+    await app.mouse.move(area.x + area.width * 0.3, area.y + area.height * y);
+    await app.mouse.down();
+    for (let i = 1; i <= 10; i++) await app.mouse.move(area.x + area.width * 0.3 + i * 12, area.y + area.height * y + (i % 3) * 4);
+    await app.mouse.up();
+  };
+  // Its widths, not the line widths, before the first stroke.
+  await expect(barButton(app, '12px')).toHaveClass(/active/);
+  await expect(barButton(app, '1px')).toBeHidden();
+  await barButton(app, '16px').click();
+  await stroke(0.4);
+  await stroke(0.6);
+  await showDrawingsList(app);
+  const rows = app.locator('#drawingsList .dl-name');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText('Highlighter');
+  // Delete takes the last stroke away; the highlighter stays on.
+  await app.keyboard.press('Delete');
+  await expect(rows).toHaveCount(1);
+  await app.keyboard.press('Escape');
+  await rows.first().click();
+  await expect(barButton(app, '16px')).toHaveClass(/active/);
+});
+
+test('arrow marks stand on a candle, with a word at their tail', async ({ app }) => {
+  const area = await plotArea(app);
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
+  await app.keyboard.press('Alt+U');
+  await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * 0.2);
+  await app.keyboard.press('Alt+D');
+  await app.mouse.click(area.x + area.width * 0.6, area.y + area.height * 0.9);
+  await showDrawingsList(app);
+  const rows = app.locator('#drawingsList .dl-name');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText('Arrow mark down');
+  await expect(rows.nth(1)).toContainText('Arrow mark up');
+
+  // Its text: no place to pick (it goes at the tail).
+  await barButton(app, 'Text on the drawing').click();
+  await expect(app.locator('#styleBar .label-grid')).toBeHidden();
+  await app.locator('#styleBar .label-menu input[type="text"]').fill('BOS');
+  await app.keyboard.press('Enter');
+  await app.reload();
+  await expect(app.locator('.chart-panel.active .legend')).toContainText('BTCUSDT');
+  await showDrawingsList(app);
+  await expect(app.locator('#drawingsList .dl-name')).toHaveCount(2);
+  await app.locator('#drawingsList .dl-name').nth(0).click();
+  await barButton(app, 'Text on the drawing').click();
+  await expect(app.locator('#styleBar .label-menu input[type="text"]')).toHaveValue('BOS');
+});
+
+test('a note, a callout and a price label: typed in place, kept after a reload', async ({ app }) => {
+  const area = await plotArea(app);
+  const editor = app.locator('.text-editor');
+  await pickFromGroup(app, 'notes', 'Note');
+  await app.mouse.click(area.x + area.width * 0.3, area.y + area.height * 0.4);
+  await expect(editor).toBeFocused();
+  await app.keyboard.type('Asia high taken');
+  await app.keyboard.press('Enter');
+
+  await pickFromGroup(app, 'notes', 'Callout');
+  await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * 0.5);
+  await expect(editor).toHaveCount(0); // the second click places the box
+  await app.mouse.click(area.x + area.width * 0.55, area.y + area.height * 0.3);
+  await expect(editor).toBeFocused();
+  await app.keyboard.type('London sweep');
+  await app.keyboard.press('Enter');
+
+  await pickFromGroup(app, 'notes', 'Price label');
+  await app.mouse.click(area.x + area.width * 0.7, area.y + area.height * 0.6);
+
+  // A note or callout left empty is not kept.
+  await pickFromGroup(app, 'notes', 'Note');
+  await app.mouse.click(area.x + area.width * 0.2, area.y + area.height * 0.7);
+  await expect(editor).toBeFocused();
+  await app.keyboard.press('Enter');
+
+  await showDrawingsList(app);
+  const details = app.locator('#drawingsList .dl-detail');
+  await expect(app.locator('#drawingsList .dl-name')).toHaveCount(3);
+  await expect(details.nth(2)).toHaveText('Asia high taken');
+  await expect(details.nth(1)).toHaveText('London sweep');
+  await expect(details.nth(0)).toHaveText(/^\d[\d,.]*$/); // the price
+
+  await app.reload();
+  await expect(app.locator('.chart-panel.active .legend')).toContainText('BTCUSDT');
+  await showDrawingsList(app);
+  await expect(app.locator('#drawingsList .dl-detail').nth(1)).toHaveText('London sweep');
+});
+
+test('a trend line shows its figures with the info option, kept after a reload', async ({ app }) => {
+  const area = await plotArea(app);
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
+  await app.keyboard.press('Alt+T');
+  await app.mouse.click(area.x + area.width * 0.3, area.y + area.height * 0.7);
+  await app.mouse.click(area.x + area.width * 0.6, area.y + area.height * 0.3);
+  const info = barButton(app, 'Info: price change, bars, time and angle');
+  await expect(info).not.toHaveClass(/active/);
+  await info.click();
+  await expect(info).toHaveClass(/active/);
+  await app.reload();
+  await expect(app.locator('.chart-panel.active .legend')).toContainText('BTCUSDT');
+  await showDrawingsList(app);
+  await app.locator('#drawingsList .dl-name').first().click();
+  await expect(barButton(app, 'Info: price change, bars, time and angle')).toHaveClass(/active/);
+  // Not on a horizontal line.
+  await app.keyboard.press('Escape');
+  await app.keyboard.press('Alt+H');
+  await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * 0.5);
+  await expect(app.locator('#styleBar')).toBeVisible();
+  await expect(barButton(app, 'Info: price change, bars, time and angle')).toBeHidden();
+});

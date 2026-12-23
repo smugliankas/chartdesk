@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- New drawing tools, TradingView's most used ones (group 1 of the plan):
+  - Anchored VWAP (`Alt/⌥+W`, in the measuring group): the volume-weighted average price from a
+    picked bar to the latest, growing with every new bar, its latest value on the price scale;
+    bands at 1, 2 and 3 standard deviations, each on or off.
+  - Anchored volume profile: like the fixed range one, from a picked bar to the latest.
+  - Date and price range: price change and %, bars, time and volume in one box that stays.
+  - Path (`Alt/⌥+P`, with the lines): an expected route, click by click, with an arrowhead at
+    the end (turn it off for a plain polyline). A click on the last point or `Enter` ends it.
+  - Highlighter (with the brush): a broad see-through stroke, 8 to 24 px.
+  - Arrow mark up and down (`Alt/⌥+U`, `Alt/⌥+D`): an arrow under a candle's low or over its high,
+    for a sweep or a BOS, with a word at its tail.
+  - Note (a pin whose text shows when pointed at), callout (a text box pointing at a spot) and
+    price label, in the text group.
+- The info line, as an option of the trend line, ray, extended line and arrow (a new button in
+  the style bar): price change and %, bars, time and the angle beside the line's end.
+
 ## v0.15.0
 
 Split layouts with up to four linked charts, charts that appear at once, and cTrader fixes.

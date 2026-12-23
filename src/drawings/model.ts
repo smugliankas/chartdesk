@@ -53,11 +53,12 @@ interface Base {
   labelSize?: number;
 }
 
-export type TrendLine = Base & { type: 'trend'; p1: Point; p2: Point };
+/** `info`: the line's figures beside its end (price change, %, bars, time, angle), TradingView's info line. */
+export type TrendLine = Base & { type: 'trend'; p1: Point; p2: Point; info?: boolean };
 /** Starts at p1, passes through p2 and continues to the edge of the chart. */
-export type Ray = Base & { type: 'ray'; p1: Point; p2: Point };
+export type Ray = Base & { type: 'ray'; p1: Point; p2: Point; info?: boolean };
 /** Passes through p1 and p2 and continues in both directions. */
-export type ExtendedLine = Base & { type: 'extended'; p1: Point; p2: Point };
+export type ExtendedLine = Base & { type: 'extended'; p1: Point; p2: Point; info?: boolean };
 /**
  * `fillColor`: the inside; without one the inside follows the border color. `midLine`: a dashed
  * line across the middle (the box's half, the 50% of a range or an FVG).
@@ -76,13 +77,17 @@ export type HorizontalRay = Base & { type: 'hray'; p: Point };
 /** A horizontal and a vertical line crossing at `p`. */
 export type CrossLine = Base & { type: 'cross'; p: Point };
 /** A trend line with an arrowhead at p2. */
-export type Arrow = Base & { type: 'arrow'; p1: Point; p2: Point };
+export type Arrow = Base & { type: 'arrow'; p1: Point; p2: Point; info?: boolean };
+/** An expected price path: straight lines through the points, clicked one by one, with an arrowhead at the last (unless `arrowEnd` is false). */
+export type PathDrawing = Base & { type: 'path'; points: Point[]; arrowEnd?: boolean };
 /** Base line p1→p2 and a parallel line `offset` above it (below when negative), with a dashed middle line. */
 export type ParallelChannel = Base & { type: 'channel'; p1: Point; p2: Point; offset: number; fillColor?: string };
 /** Measures the price distance from p1 to p2. */
 export type PriceRange = Base & { type: 'pricerange'; p1: Point; p2: Point };
 /** Measures the time (bars) from p1 to p2. */
 export type DateRange = Base & { type: 'daterange'; p1: Point; p2: Point };
+/** Measures both: price change and %, bars and time, volume, from p1 to p2. */
+export type DatePriceRange = Base & { type: 'dprange'; p1: Point; p2: Point };
 /**
  * Fixed range volume profile: the volume of the bars from p1's time to p2's, row by row in
  * price, drawn over that range (TradingView's tool of the same name). Only the times pick the
@@ -101,8 +106,42 @@ export type VolumeProfileDrawing = Base & {
   upColor?: string;
   downColor?: string;
 };
+/**
+ * Anchored volume profile: like the fixed range one, but from the bar at `p`'s time to the
+ * latest bar, so it grows as new bars come. `p.price` is only where its handle sits.
+ */
+export type AnchoredProfileDrawing = Base & {
+  type: 'avprofile';
+  p: Point;
+  rows?: number;
+  valueArea?: number;
+  widthPct?: number;
+  upColor?: string;
+  downColor?: string;
+};
+export type ProfileDrawing = VolumeProfileDrawing | AnchoredProfileDrawing;
+/**
+ * Anchored VWAP: the volume-weighted average price (of each bar's hlc3) from the bar at `p`'s
+ * time to the latest. `bands`: the standard deviation multipliers drawn above and below it
+ * (none when missing or empty). The handle sits on the line's first point, not at `p.price`.
+ */
+export type AnchoredVwap = Base & { type: 'avwap'; p: Point; bands?: number[] };
 /** A freehand line. Times can fall between bars. */
 export type Brush = Base & { type: 'brush'; points: Point[] };
+/** A thick, see-through freehand stroke over the chart, to mark an area. */
+export type Highlighter = Base & { type: 'highlighter'; points: Point[] };
+/**
+ * An arrow on a candle, for a sweep or a break of structure: `p` is the price its tip points
+ * at (a bar's low for the up arrow, its high for the down one, when placed), the arrow standing
+ * a few pixels off it. Its `label` is written at the arrow's tail.
+ */
+export type ArrowMark = Base & { type: 'arrowup' | 'arrowdown'; p: Point };
+/** A pin on the chart; its text shows while it is pointed at or selected. */
+export type Note = Base & { type: 'note'; p: Point; text: string; fontSize?: number };
+/** A text box (its top left corner at p2) with a tail pointing at p1. */
+export type Callout = Base & { type: 'callout'; p1: Point; p2: Point; text: string; fontSize?: number };
+/** A label showing the price at `p`, standing above and right of it with a tail to it. */
+export type PriceLabel = Base & { type: 'pricelabel'; p: Point; fontSize?: number };
 export type VerticalLine = Base & { type: 'vline'; time: number };
 export type TextNote = Base & { type: 'text'; p: Point; text: string; fontSize?: number };
 /** Long or short position: entry, take-profit and stop-loss prices, drawn from entry time to `endTime`. */
@@ -135,17 +174,26 @@ export type Drawing =
   | Brush
   | TextNote
   | Position
-  | VolumeProfileDrawing;
+  | VolumeProfileDrawing
+  | PathDrawing
+  | DatePriceRange
+  | AnchoredProfileDrawing
+  | AnchoredVwap
+  | Highlighter
+  | ArrowMark
+  | Note
+  | Callout
+  | PriceLabel;
 
 export type DrawingType = Drawing['type'];
 /** Drawn with two clicks and reshaped by two handles, p1 and p2. */
-export type TwoPointDrawing = TrendLine | Ray | ExtendedLine | Arrow | Rectangle | FibRetracement | PriceRange | DateRange | VolumeProfileDrawing;
+export type TwoPointDrawing = TrendLine | Ray | ExtendedLine | Arrow | Rectangle | FibRetracement | PriceRange | DateRange | DatePriceRange | VolumeProfileDrawing;
 export type TwoPointType = TwoPointDrawing['type'];
 
 /** `measure` is a temporary ruler; it is never saved. */
 export type ToolId = 'cursor' | 'measure' | DrawingType;
 
-export const TWO_POINT_TYPES: readonly TwoPointType[] = ['trend', 'ray', 'extended', 'arrow', 'rect', 'fib', 'pricerange', 'daterange', 'vprofile'];
+export const TWO_POINT_TYPES: readonly TwoPointType[] = ['trend', 'ray', 'extended', 'arrow', 'rect', 'fib', 'pricerange', 'daterange', 'dprange', 'vprofile'];
 
 export function isTwoPointType(t: ToolId): t is TwoPointType {
   return (TWO_POINT_TYPES as readonly string[]).includes(t);
@@ -157,8 +205,27 @@ export function isStraightLineType(t: ToolId): t is 'trend' | 'ray' | 'extended'
 }
 
 /** Drawings placed with one click at a point. */
-export function isOnePointType(t: ToolId): t is 'hray' | 'cross' {
-  return t === 'hray' || t === 'cross';
+export function isOnePointType(t: ToolId): t is 'hray' | 'cross' | 'avwap' | 'avprofile' | 'pricelabel' {
+  return t === 'hray' || t === 'cross' || t === 'avwap' || t === 'avprofile' || t === 'pricelabel';
+}
+
+/** Lines that can show their figures (TradingView's info line). */
+export function hasInfoOption(t: DrawingType): t is 'trend' | 'ray' | 'extended' | 'arrow' {
+  return t === 'trend' || t === 'ray' || t === 'extended' || t === 'arrow';
+}
+
+/** Freehand tools: they stay on from stroke to stroke. */
+export function isStrokeType(t: ToolId): t is 'brush' | 'highlighter' {
+  return t === 'brush' || t === 'highlighter';
+}
+
+export function isProfile(d: Drawing): d is ProfileDrawing {
+  return d.type === 'vprofile' || d.type === 'avprofile';
+}
+
+/** Drawings with text typed into them on the chart. */
+export function isTextual(d: Drawing): d is TextNote | Note | Callout {
+  return d.type === 'text' || d.type === 'note' || d.type === 'callout';
 }
 
 export function isTwoPoint(d: Drawing): d is TwoPointDrawing {
@@ -185,7 +252,26 @@ export const DEFAULT_COLORS: Record<DrawingType, string> = {
   long: '#26a69a',
   short: '#ef5350',
   vprofile: '#ff5252',
+  avprofile: '#ff5252',
+  path: '#4f8cff',
+  dprange: '#4f8cff',
+  avwap: '#4f8cff',
+  highlighter: '#f5d742',
+  arrowup: '#26a69a',
+  arrowdown: '#ef5350',
+  note: '#f5a623',
+  callout: '#4f8cff',
+  pricelabel: '#4f8cff',
 };
+
+/** A highlighter's widths (a brush's are LINE_WIDTHS), and a new one's. */
+export const HIGHLIGHTER_WIDTHS: readonly number[] = [8, 12, 16, 24];
+export const HIGHLIGHTER_WIDTH = 12;
+/** How see-through a highlighter stroke is. */
+export const HIGHLIGHTER_ALPHA = 0.35;
+
+/** An anchored VWAP's band multipliers to pick from (standard deviations). */
+export const VWAP_BANDS: readonly number[] = [1, 2, 3];
 
 /** A new fixed range volume profile's settings, as the Volume Profile indicators have them. */
 export const PROFILE_DEFAULTS = { rows: 24, valueArea: 70, widthPct: 30, upColor: '#2962ff', downColor: '#fbc02d' } as const;
@@ -215,6 +301,12 @@ export interface DrawingStyle {
   widthPct?: number;
   upColor?: string;
   downColor?: string;
+  /** Lines: their figures beside the end (info line). */
+  info?: boolean;
+  /** Path: the arrowhead at its end. */
+  arrowEnd?: boolean;
+  /** Anchored VWAP: the bands' multipliers. */
+  bands?: number[];
 }
 
 /** A named style for one kind of drawing (e.g. a dashed rectangle called "FVG"), kept for reuse. */
@@ -252,6 +344,10 @@ export interface StyleSupport {
   label: boolean;
   /** Volume profile: up and down colors, rows, value area, width. */
   profile: boolean;
+  /** A highlighter's thick widths instead of line widths and styles. */
+  thick?: boolean;
+  /** The text has one place (arrow marks): no position to pick. */
+  fixedLabel?: boolean;
 }
 
 /** Which style controls apply to a drawing type. */
@@ -261,14 +357,27 @@ export function styleSupport(type: DrawingType): StyleSupport {
     case 'short':
       return { color: false, line: false, font: false, zones: true, fill: false, fib: false, label: false, profile: false };
     case 'text':
+    case 'note':
+    case 'callout':
+    case 'pricelabel':
       return { color: true, line: false, font: true, zones: false, fill: false, fib: false, label: false, profile: false };
+    case 'arrowup':
+    case 'arrowdown':
+      return { color: true, line: false, font: false, zones: false, fill: false, fib: false, label: true, profile: false, fixedLabel: true };
+    case 'highlighter':
+      return { color: true, line: false, font: false, zones: false, fill: false, fib: false, label: false, profile: false, thick: true };
+    case 'path':
+    case 'avwap':
+      return { color: true, line: true, font: false, zones: false, fill: false, fib: false, label: false, profile: false };
     case 'fib':
     case 'fibext':
       return { color: true, line: true, font: false, zones: false, fill: false, fib: true, label: false, profile: false };
     case 'pricerange':
     case 'daterange':
+    case 'dprange':
       return { color: true, line: false, font: false, zones: false, fill: false, fib: false, label: false, profile: false };
     case 'vprofile':
+    case 'avprofile':
       // The color and line are the point of control's.
       return { color: true, line: true, font: false, zones: false, fill: false, fib: false, label: false, profile: true };
     case 'brush':

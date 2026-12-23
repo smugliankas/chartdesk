@@ -16,7 +16,10 @@ import {
   fibLevelsOf,
   fibPrice,
   fibShowsTrendLine,
+  hasInfoOption,
+  HIGHLIGHTER_WIDTH,
   isOnePointType,
+  isStrokeType,
   isStraightLineType,
   isTwoPoint,
   isTwoPointType,
@@ -32,7 +35,10 @@ import {
   type DrawingType,
   PROFILE_DEFAULTS,
   type FibExtension,
+  type Callout,
+  type Note,
   type ParallelChannel,
+  type PathDrawing,
   type Point,
   type TextNote,
   type ToolId,
@@ -40,6 +46,7 @@ import {
   type TwoPointType,
 } from './model';
 import type { Timeframe } from '../types';
+import { NOTE_TEXT_OFFSET } from './DrawingsPrimitive';
 import { loadDrawings, loadStyleDefaults, loadTemplates, onDrawingsSaved, saveDrawings, saveStyleDefaults, saveTemplates } from './storage';
 import { t } from '../i18n';
 
@@ -114,6 +121,8 @@ export class DrawingManager implements DrawingSource {
   private baseLine: { p1: Point; p2: Point } | null = null;
   /** Brush stroke being drawn (mouse held down). */
   private stroke: Point[] | null = null;
+  /** A path being clicked out: its points so far (the last leg follows the mouse). */
+  private pathPoints: Point[] | null = null;
   /** The stroke drawn last while the brush is on (nothing is selected then): delete removes it. */
   private lastStroke: string | null = null;
   private measuring = false;
@@ -213,7 +222,7 @@ export class DrawingManager implements DrawingSource {
    * (the crosshair jumping to the candles looked like the stroke would snap to them).
    */
   private get magnetActive(): boolean {
-    const drawing = (this.tool !== 'cursor' && this.tool !== 'brush') || this.drag !== null;
+    const drawing = (this.tool !== 'cursor' && !isStrokeType(this.tool)) || this.drag !== null;
     return drawing && this.magnet !== this.magnetHeld;
   }
 
@@ -225,7 +234,7 @@ export class DrawingManager implements DrawingSource {
     if (held === this.magnetHeld) return;
     this.magnetHeld = held;
     this.syncCrosshairMagnet();
-    if (this.pending || this.measuring || this.drag) this.redraw();
+    if (this.pending || this.pathPoints || this.measuring || this.drag) this.redraw();
   }
 
   private onModifierKey = (e: KeyboardEvent): void => {
@@ -290,7 +299,7 @@ export class DrawingManager implements DrawingSource {
    */
   get styleTargets(): Drawing[] {
     if (this.tool === 'cursor') return this.selectedDrawings;
-    if (this.tool === 'brush') return [{ id: TOOL_STYLE_ID, type: 'brush', ...this.styleFor('brush'), points: [] } as Drawing];
+    if (isStrokeType(this.tool)) return [{ id: TOOL_STYLE_ID, type: this.tool, ...this.styleFor(this.tool), points: [] } as Drawing];
     return [];
   }
 
@@ -380,7 +389,7 @@ export class DrawingManager implements DrawingSource {
 
   /** Style a new drawing of this type starts with. */
   private styleFor(type: DrawingType): { color: string } & DrawingStyle {
-    return { color: DEFAULT_COLORS[type], ...this.styleDefaults[type] };
+    return { color: DEFAULT_COLORS[type], ...(type === 'highlighter' ? { width: HIGHLIGHTER_WIDTH } : {}), ...this.styleDefaults[type] };
   }
 
   /** Called when the active tool changes. */
@@ -398,6 +407,7 @@ export class DrawingManager implements DrawingSource {
     this.tool = tool;
     this.lastStroke = null;
     this.pending = null;
+    this.pathPoints = null;
     this.baseLine = null;
     this.preview = null;
     this.measuring = false;
@@ -427,6 +437,7 @@ export class DrawingManager implements DrawingSource {
       if (this.replayHidden) this.replayHidden = new Set([...this.replayHidden, ...this.drawings.map((d) => d.id)]);
       this.selectedId = null;
       this.pending = null;
+      this.pathPoints = null;
       this.baseLine = null;
       this.preview = null;
       this.measure = null;
@@ -464,7 +475,7 @@ export class DrawingManager implements DrawingSource {
    * no menu (its cover would catch the mouse and leave the preview stuck halfway).
    */
   get isBusy(): boolean {
-    return this.pending !== null || this.baseLine !== null || this.stroke !== null || this.measuring || this.drag !== null;
+    return this.pending !== null || this.pathPoints !== null || this.baseLine !== null || this.stroke !== null || this.measuring || this.drag !== null;
   }
 
   /** Whether Esc has something to cancel here: a tool in use, a selection, a ruler, text being edited. */
@@ -474,6 +485,7 @@ export class DrawingManager implements DrawingSource {
       this.sel.length > 0 ||
       this.measure !== null ||
       this.pending !== null ||
+      this.pathPoints !== null ||
       this.baseLine !== null ||
       this.stroke !== null ||
       this.textEditor !== null
@@ -647,7 +659,7 @@ export class DrawingManager implements DrawingSource {
   /** The stroke just drawn while the brush is on, if it is still there. */
   get lastStrokeId(): string | null {
     const id = this.lastStroke;
-    return this.tool === 'brush' && id && this.drawings.some((d) => d.id === id) ? id : null;
+    return isStrokeType(this.tool) && id && this.drawings.some((d) => d.id === id) ? id : null;
   }
 
   /** Deletes the stroke just drawn (the brush stays on); undo brings it back. */
@@ -864,7 +876,18 @@ export class DrawingManager implements DrawingSource {
 
   // --- text notes (edited in place) ---------------------------------------------------
 
-  private openTextEditor(point: Point, existing?: TextNote): void {
+  /**
+   * Types a text in place: a box over the chart at `point` (moved by `offset` pixels). An
+   * existing drawing gets the new text (none: it is deleted); otherwise `make` turns the text
+   * into a new drawing (no text: nothing is made).
+   */
+  private openTextEditor(
+    point: Point,
+    existing?: TextNote | Note | Callout,
+    make: (text: string) => Drawing = (text) => ({ id: newId(), type: 'text', ...this.styleFor('text'), p: point, text }),
+    offset = { x: 0, y: 0 },
+    look: { color: string; fontSize?: number } = existing ?? this.styleFor('text'),
+  ): void {
     this.closeTextEditor(true);
     const pos = this.xy(point);
     const host = this.container.parentElement;
@@ -872,18 +895,17 @@ export class DrawingManager implements DrawingSource {
 
     const hostRect = host.getBoundingClientRect();
     const rect = this.container.getBoundingClientRect();
-    const style = existing ?? this.styleFor('text');
-    const fontSize = style.fontSize ?? DEFAULT_FONT_SIZE;
+    const fontSize = look.fontSize ?? DEFAULT_FONT_SIZE;
     const ta = document.createElement('textarea');
     ta.className = 'text-editor';
     ta.value = existing?.text ?? '';
     ta.placeholder = t('drawings.textPlaceholder');
-    ta.style.left = `${rect.left - hostRect.left + pos.x}px`;
-    ta.style.top = `${rect.top - hostRect.top + pos.y}px`;
+    ta.style.left = `${rect.left - hostRect.left + pos.x + offset.x}px`;
+    ta.style.top = `${rect.top - hostRect.top + pos.y + offset.y}px`;
     ta.style.font = textFont(fontSize);
     ta.style.lineHeight = `${textLineHeight(fontSize)}px`;
     const theme = this.cc.themeColors;
-    ta.style.color = readable(style.color, theme.background, theme.text);
+    ta.style.color = readable(look.color, theme.background, theme.text);
     ta.rows = Math.max(1, ta.value.split('\n').length);
     host.append(ta);
     this.textEditor = ta;
@@ -903,10 +925,11 @@ export class DrawingManager implements DrawingSource {
           if (!text) {
             this.mutate(() => (this.drawings = this.drawings.filter((d) => d.id !== existing.id)));
           } else if (text !== existing.text) {
-            this.mutate(() => (this.drawings = this.drawings.map((d) => (d.id === existing.id ? { ...existing, text } : d))));
+            this.mutate(() => (this.drawings = this.drawings.map((d) => (d.id === existing.id ? ({ ...existing, text } as Drawing) : d))));
           }
         } else if (text) {
-          this.add({ id: newId(), type: 'text', ...this.styleFor('text'), p: point, text });
+          this.preview = null;
+          this.add(make(text));
           return;
         }
       }
@@ -928,6 +951,13 @@ export class DrawingManager implements DrawingSource {
     requestAnimationFrame(() => ta.focus());
   }
 
+  /** Edits a text, note or callout where its text is. */
+  private editTextOf(d: TextNote | Note | Callout): void {
+    if (d.type === 'text') this.openTextEditor(d.p, d);
+    else if (d.type === 'note') this.openTextEditor(d.p, d, undefined, { x: NOTE_TEXT_OFFSET.x + 2, y: NOTE_TEXT_OFFSET.y + 2 });
+    else this.openTextEditor(d.p2, d, undefined, { x: 2, y: 2 });
+  }
+
   private closeTextEditor(keep: boolean): void {
     const ta = this.textEditor as (HTMLTextAreaElement & { finish?: (keep: boolean) => void }) | null;
     ta?.finish?.(keep);
@@ -940,12 +970,12 @@ export class DrawingManager implements DrawingSource {
    * between frames), so quick strokes stay round; when the stroke ends, points that add
    * nothing to its shape are dropped. The brush stays on for the next stroke (Esc leaves it).
    */
-  private startStroke(x: number, y: number): void {
+  private startStroke(x: number, y: number, type: 'brush' | 'highlighter'): void {
     const pt = this.toExactPoint(x, y);
     if (!pt) return;
     this.stroke = [pt];
     const screen: { x: number; y: number }[] = [{ x, y }];
-    this.preview = { id: 'preview', type: 'brush', ...this.styleFor('brush'), points: this.stroke };
+    this.preview = { id: 'preview', type, ...this.styleFor(type), points: this.stroke };
     let frame = 0;
     const take = (e: PointerEvent) => {
       const events = e.getCoalescedEvents?.() ?? [];
@@ -963,7 +993,7 @@ export class DrawingManager implements DrawingSource {
         frame = requestAnimationFrame(() => {
           frame = 0;
           if (!this.stroke) return;
-          this.preview = { id: 'preview', type: 'brush', ...this.styleFor('brush'), points: [...this.stroke] };
+          this.preview = { id: 'preview', type, ...this.styleFor(type), points: [...this.stroke] };
           this.redraw();
         });
       }
@@ -979,12 +1009,45 @@ export class DrawingManager implements DrawingSource {
         const keep = simplify(screen, 0.6);
         const id = newId();
         this.lastStroke = id;
-        this.add({ id, type: 'brush', ...this.styleFor('brush'), points: keep.map((i) => points[i]) }, true);
+        this.add({ id, type, ...this.styleFor(type), points: keep.map((i) => points[i]) }, true);
       } else this.redraw();
     };
     window.addEventListener('pointermove', take);
     window.addEventListener('pointerup', up);
     this.redraw();
+  }
+
+  // --- path ---------------------------------------------------------------------------
+
+  private makePath(points: Point[]): PathDrawing {
+    return { id: newId(), type: 'path', ...this.styleFor('path'), points };
+  }
+
+  /** Ends the path being clicked out: kept with two points or more, else dropped. */
+  private finishPath(): void {
+    const pts = this.pathPoints;
+    this.pathPoints = null;
+    this.preview = null;
+    if (pts && pts.length >= 2) this.add(this.makePath(pts));
+    else this.setTool('cursor');
+  }
+
+  /** The path so far and a last leg to the mouse (kept straight with Shift). */
+  private previewPath(x: number, y: number, shift: boolean): void {
+    const pts = this.pathPoints;
+    if (!pts) return;
+    const last = pts[pts.length - 1];
+    const pt = shift ? this.constrain(last, x, y) : this.toPoint(x, y);
+    this.preview = { ...this.makePath(pt ? [...pts, pt] : pts), id: 'preview' };
+    this.redraw();
+  }
+
+  /** An arrow mark on the bar under x: the up arrow under its low, the down arrow over its high. */
+  private makeMark(type: 'arrowup' | 'arrowdown', pt: Point, x: number): Drawing {
+    const logical = this.cc.xToLogical(x);
+    const c = logical === null ? undefined : this.cc.candleAt(Math.round(logical));
+    const p = c ? { time: c.time, price: type === 'arrowup' ? c.low : c.high } : pt;
+    return { id: newId(), type, ...this.styleFor(type), p };
   }
 
   // --- hit testing ------------------------------------------------------------------
@@ -1029,9 +1092,47 @@ export class DrawingManager implements DrawingSource {
         const p = this.xy(d.p);
         return p !== null && (Math.abs(p.y - y) <= LINE_TOLERANCE || Math.abs(p.x - x) <= LINE_TOLERANCE);
       }
-      case 'brush': {
+      case 'brush':
+      case 'path': {
         const pts = d.points.map((pt) => this.xy(pt)).filter((pt): pt is { x: number; y: number } => pt !== null);
         return distToPolyline(x, y, pts) <= LINE_TOLERANCE;
+      }
+      case 'highlighter': {
+        const pts = d.points.map((pt) => this.xy(pt)).filter((pt): pt is { x: number; y: number } => pt !== null);
+        return distToPolyline(x, y, pts) <= (d.width ?? HIGHLIGHTER_WIDTH) / 2 + 2;
+      }
+      case 'avwap': {
+        const pts = this.primitive.vwapScreen(d);
+        if (pts.length === 0) {
+          const p = this.xy(d.p);
+          return p !== null && Math.hypot(p.x - x, p.y - y) <= LINE_TOLERANCE;
+        }
+        return distToPolyline(x, y, pts) <= LINE_TOLERANCE;
+      }
+      case 'avprofile': {
+        const box = this.primitive.profileBox(d);
+        if (!box) {
+          const xx = this.cc.timeToX(d.p.time);
+          return xx !== null && Math.abs(x - xx) <= LINE_TOLERANCE;
+        }
+        return x >= box.left && x <= box.right && y >= box.top - LINE_TOLERANCE && y <= box.bottom + LINE_TOLERANCE;
+      }
+      case 'arrowup':
+      case 'arrowdown': {
+        const b = this.primitive.markBox(d);
+        return !!b && inBox(x, y, b, 3);
+      }
+      case 'note': {
+        const b = this.primitive.pinBox(d);
+        return !!b && inBox(x, y, b, 2);
+      }
+      case 'callout':
+      case 'pricelabel': {
+        const g = this.primitive.bubble(d);
+        if (!g) return false;
+        const cx = (g.box.left + g.box.right) / 2;
+        const cy = (g.box.top + g.box.bottom) / 2;
+        return inBox(x, y, g.box, 2) || distToSegment(x, y, cx, cy, g.tip.x, g.tip.y) <= LINE_TOLERANCE;
       }
       case 'text': {
         const p = this.xy(d.p);
@@ -1081,6 +1182,7 @@ export class DrawingManager implements DrawingSource {
       case 'rect':
       case 'pricerange':
       case 'daterange':
+      case 'dprange':
         return (
           x >= Math.min(a.x, b.x) - LINE_TOLERANCE &&
           x <= Math.max(a.x, b.x) + LINE_TOLERANCE &&
@@ -1129,9 +1231,9 @@ export class DrawingManager implements DrawingSource {
       this.redraw();
     }
 
-    // ⌘/Ctrl with the brush on (it stays on stroke after stroke, and its points use no magnet):
-    // back to the cursor, and this click selects as the cursor's does.
-    if (this.tool === 'brush' && modifierHeld(e)) this.setTool('cursor');
+    // ⌘/Ctrl with the brush or highlighter on (they stay on stroke after stroke, and their points
+    // use no magnet): back to the cursor, and this click selects as the cursor's does.
+    if (isStrokeType(this.tool) && modifierHeld(e)) this.setTool('cursor');
 
     const tool = this.tool === 'cursor' && e.shiftKey ? 'measure' : this.tool;
 
@@ -1154,6 +1256,14 @@ export class DrawingManager implements DrawingSource {
       return;
     }
 
+    // A click while a text is being typed only ends the typing (the text is kept).
+    if (this.textEditor) {
+      e.stopPropagation();
+      e.preventDefault();
+      this.closeTextEditor(true);
+      return;
+    }
+
     if (tool !== 'cursor') {
       e.stopPropagation();
       e.preventDefault();
@@ -1161,8 +1271,40 @@ export class DrawingManager implements DrawingSource {
       if (!pt) return;
 
       if (tool === 'hline') return this.add({ id: newId(), type: 'hline', ...this.styleFor('hline'), price: pt.price });
-      if (isOnePointType(tool)) return this.add({ id: newId(), type: tool, ...this.styleFor(tool), p: pt });
-      if (tool === 'brush') return this.startStroke(x, y);
+      if (isOnePointType(tool)) return this.add({ id: newId(), type: tool, ...this.styleFor(tool), p: pt } as Drawing);
+      if (isStrokeType(tool)) return this.startStroke(x, y, tool);
+      if (tool === 'arrowup' || tool === 'arrowdown') return this.add(this.makeMark(tool, pt, x));
+      if (tool === 'path') {
+        // Each click adds a point; a click on the last one (a double-click) ends the path.
+        const pts = this.pathPoints;
+        if (pts) {
+          const last = this.xy(pts[pts.length - 1]);
+          if (last && Math.hypot(x - last.x, y - last.y) <= HANDLE_RADIUS) return this.finishPath();
+          const next = e.shiftKey ? (this.constrain(pts[pts.length - 1], x, y) ?? pt) : pt;
+          this.pathPoints = [...pts, next];
+        } else this.pathPoints = [pt];
+        this.previewPath(x, y, e.shiftKey);
+        return;
+      }
+      if (tool === 'note') {
+        const make = (text: string): Drawing => ({ id: newId(), type: 'note', ...this.styleFor('note'), p: pt, text });
+        this.preview = { ...make(''), id: 'preview' };
+        return this.openTextEditor(pt, undefined, make, { x: NOTE_TEXT_OFFSET.x + 2, y: NOTE_TEXT_OFFSET.y + 2 }, this.styleFor('note'));
+      }
+      if (tool === 'callout') {
+        // Two clicks: the point it is about, then where its box goes; then its text is typed.
+        if (!this.pending) {
+          this.pending = pt;
+          this.preview = { id: 'preview', type: 'callout', ...this.styleFor('callout'), p1: pt, p2: pt, text: '' };
+          this.redraw();
+          return;
+        }
+        const target = this.pending;
+        this.pending = null;
+        const make = (text: string): Drawing => ({ id: newId(), type: 'callout', ...this.styleFor('callout'), p1: target, p2: pt, text });
+        this.preview = { ...make(''), id: 'preview' };
+        return this.openTextEditor(pt, undefined, make, { x: 2, y: 2 }, this.styleFor('callout'));
+      }
       if (tool === 'channel') {
         if (this.baseLine) return this.add(this.makeChannel(this.baseLine, x, y));
         if (!this.pending) {
@@ -1297,6 +1439,20 @@ export class DrawingManager implements DrawingSource {
       return;
     }
 
+    if (this.pathPoints) {
+      this.previewPath(x, y, e.shiftKey);
+      return;
+    }
+
+    if (this.pending && this.tool === 'callout') {
+      const pt = this.toPoint(x, y);
+      if (pt) {
+        this.preview = { id: 'preview', type: 'callout', ...this.styleFor('callout'), p1: this.pending, p2: pt, text: '' };
+        this.redraw();
+      }
+      return;
+    }
+
     if (this.pending && isTwoPointType(this.tool)) {
       const pt = e.shiftKey && isStraightLineType(this.tool) ? this.constrain(this.pending, x, y) : this.toPoint(x, y);
       if (pt) {
@@ -1319,8 +1475,8 @@ export class DrawingManager implements DrawingSource {
     const was = this.drawings.find((d) => d.id === this.hoveredId);
     const now = this.drawings.find((d) => d.id === id);
     this.hoveredId = id;
-    // Only positions look different while pointed at; skip the redraw for the rest.
-    if ([was, now].some((d) => d && (d.type === 'long' || d.type === 'short'))) this.redraw();
+    // Only positions and notes look different while pointed at; skip the redraw for the rest.
+    if ([was, now].some((d) => d && (d.type === 'long' || d.type === 'short' || d.type === 'note'))) this.redraw();
   }
 
   private onDoubleClick = (e: MouseEvent): void => {
@@ -1328,10 +1484,10 @@ export class DrawingManager implements DrawingSource {
     const { x, y } = this.local(e);
     const hit = this.hitTest(x, y);
     const d = hit && this.drawings.find((dd) => dd.id === hit.id);
-    if (d && d.type === 'text') {
+    if (d && (d.type === 'text' || d.type === 'note' || d.type === 'callout') && !d.locked) {
       e.stopPropagation();
       e.preventDefault();
-      this.openTextEditor(d.p, d);
+      this.editTextOf(d);
     }
   };
 
@@ -1463,9 +1619,29 @@ export class DrawingManager implements DrawingSource {
         if (!a || !c || !a2 || !c2) return false;
         return seg(a, c) || seg(a2, c2) || insideChannel((left + right) / 2, (top + bottom) / 2, a, c, a2.y - a.y);
       }
-      case 'brush': {
+      case 'brush':
+      case 'highlighter':
+      case 'path': {
         const pts = d.points.map((p) => this.xy(p)).filter((p): p is { x: number; y: number } => p !== null);
         return pts.some((p, i) => (i === 0 ? xIn(p.x) && yIn(p.y) : seg(pts[i - 1], p)));
+      }
+      case 'avwap': {
+        const pts = this.primitive.vwapScreen(d);
+        return pts.some((p, i) => (i === 0 ? xIn(p.x) && yIn(p.y) : seg(pts[i - 1], p)));
+      }
+      case 'avprofile': {
+        const b = this.primitive.profileBox(d);
+        if (b) return boxOverlap(b.left, b.top, b.right, b.bottom);
+        const p = this.xy(d.p);
+        return !!p && xIn(p.x) && yIn(p.y);
+      }
+      case 'arrowup':
+      case 'arrowdown':
+      case 'note':
+      case 'callout':
+      case 'pricelabel': {
+        const b = d.type === 'note' ? this.primitive.pinBox(d) : d.type === 'callout' || d.type === 'pricelabel' ? this.primitive.bubble(d)?.box : this.primitive.markBox(d);
+        return !!b && boxOverlap(b.left, b.top, b.right, b.bottom);
       }
       case 'fibext': {
         // Its move, or the area its levels cover.
@@ -1548,6 +1724,9 @@ export class DrawingManager implements DrawingSource {
       else if (e.key === 'ArrowRight') this.nudge(big ? 10 : 1, 0);
       else if (e.key === 'ArrowUp') this.nudge(0, big ? 10 : 1);
       else if (e.key === 'ArrowDown') this.nudge(0, big ? -10 : -1);
+    } else if (e.key === 'Enter' && this.pathPoints) {
+      e.preventDefault();
+      this.finishPath();
     } else if (e.key === 'Escape') {
       this.measure = null;
       this.sel = [];
@@ -1562,6 +1741,11 @@ export class DrawingManager implements DrawingSource {
   };
 }
 
+/** Whether (x, y) is inside a box on screen, give or take `margin` pixels. */
+function inBox(x: number, y: number, b: { left: number; top: number; right: number; bottom: number }, margin: number): boolean {
+  return x >= b.left - margin && x <= b.right + margin && y >= b.top - margin && y <= b.bottom + margin;
+}
+
 /** Every look setting a drawing of this type can have, at its default. */
 function lookDefaults(type: DrawingType, color: string): DrawingStyle {
   const s = styleSupport(type);
@@ -1574,12 +1758,16 @@ function lookDefaults(type: DrawingType, color: string): DrawingStyle {
     ...(s.label ? { labelPos: DEFAULT_LABEL_POS, labelSize: DEFAULT_LABEL_SIZE } : {}),
     ...(s.profile ? { ...PROFILE_DEFAULTS } : {}),
     ...(type === 'rect' ? { midLine: false } : {}),
+    ...(s.thick ? { width: HIGHLIGHTER_WIDTH } : {}),
+    ...(hasInfoOption(type) ? { info: false } : {}),
+    ...(type === 'path' ? { arrowEnd: true } : {}),
+    ...(type === 'avwap' ? { bands: [] } : {}),
   };
 }
 
 /** The style properties a drawing has set (what a template keeps). */
 function styleOf(d: Drawing): DrawingStyle {
-  const keys = ['color', 'width', 'lineStyle', 'fontSize', 'profitColor', 'lossColor', 'fillColor', 'levels', 'trendLine', 'midLine', 'label', 'labelPos', 'labelSize', 'rows', 'valueArea', 'widthPct', 'upColor', 'downColor'] as const;
+  const keys = ['color', 'width', 'lineStyle', 'fontSize', 'profitColor', 'lossColor', 'fillColor', 'levels', 'trendLine', 'midLine', 'label', 'labelPos', 'labelSize', 'rows', 'valueArea', 'widthPct', 'upColor', 'downColor', 'info', 'arrowEnd', 'bands'] as const;
   const out: Record<string, unknown> = {};
   for (const k of keys) {
     const v = (d as unknown as Record<string, unknown>)[k];
@@ -1597,7 +1785,7 @@ function drawingStyleFor(d: Drawing, patch: DrawingStyle): DrawingStyle {
   const support = styleSupport(d.type);
   const clean: DrawingStyle = {};
   if (support.color && patch.color) clean.color = patch.color;
-  if (support.line && patch.width) clean.width = patch.width;
+  if ((support.line || support.thick) && patch.width) clean.width = patch.width;
   if (support.line && patch.lineStyle) clean.lineStyle = patch.lineStyle;
   if (support.font && patch.fontSize) clean.fontSize = patch.fontSize;
   if (support.zones && patch.profitColor) clean.profitColor = patch.profitColor;
@@ -1607,6 +1795,9 @@ function drawingStyleFor(d: Drawing, patch: DrawingStyle): DrawingStyle {
   if (support.fib && patch.levels) clean.levels = [...patch.levels].sort((x, y) => x - y);
   if (support.fib && patch.trendLine !== undefined) clean.trendLine = patch.trendLine;
   if (d.type === 'rect' && patch.midLine !== undefined) clean.midLine = patch.midLine;
+  if (hasInfoOption(d.type) && patch.info !== undefined) clean.info = patch.info;
+  if (d.type === 'path' && patch.arrowEnd !== undefined) clean.arrowEnd = patch.arrowEnd;
+  if (d.type === 'avwap' && patch.bands) clean.bands = [...new Set(patch.bands)].sort((x, y) => x - y);
   if (support.label && patch.label !== undefined) clean.label = patch.label;
   if (support.label && patch.labelPos) clean.labelPos = patch.labelPos;
   if (support.label && patch.labelSize) clean.labelSize = patch.labelSize;

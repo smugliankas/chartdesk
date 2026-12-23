@@ -10,9 +10,10 @@ import { APP_FONT, labelTextColor, readable, withAlpha } from '../chart/appearan
 import type { ChartController } from '../chart/ChartController';
 import type { VolumeProfile } from '../indicators/volumeProfile';
 import type { Candle, Timeframe } from '../types';
+import { anchoredVwap, type VwapLine } from './anchoredVwap';
 import { extendSegment, handlesOnScreen, segmentCrossesRect } from './geometry';
 import { positionPath } from './positionPath';
-import { barsBetween, profileSettings, rangeProfile } from './rangeProfile';
+import { barsBetween, profileSettings, profileTimes, rangeProfile } from './rangeProfile';
 import {
   DEFAULT_FONT_SIZE,
   DEFAULT_LABEL_POS,
@@ -25,6 +26,9 @@ import {
   fibPrice,
   fibShowsTrendLine,
   formatDuration,
+  HIGHLIGHTER_ALPHA,
+  HIGHLIGHTER_WIDTH,
+  isProfile,
   formatVolume,
   measureText,
   shownOn,
@@ -34,9 +38,14 @@ import {
   textLineHeight,
   type Drawing,
   type LineStyle,
+  type AnchoredVwap,
+  type ArrowMark,
+  type Callout,
+  type Note,
   type Point,
   type Position,
-  type VolumeProfileDrawing,
+  type PriceLabel,
+  type ProfileDrawing,
 } from './model';
 import { t } from '../i18n';
 
@@ -81,7 +90,41 @@ interface ProfileEntry {
   key: string;
   candles: readonly Candle[];
   profile: VolumeProfile | null;
+  /** The bars it covers. */
+  bars: { from: number; to: number } | null;
 }
+
+/** An anchored VWAP worked out for a drawing, and what it was worked out from. */
+interface VwapEntry {
+  key: string;
+  candles: readonly Candle[];
+  line: VwapLine | null;
+}
+
+/** A box on screen (pane pixels). */
+export interface ScreenBox {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** Where a callout or price label sits on screen: its box, its text, and the point its tail reaches. */
+export interface BubbleGeometry {
+  box: ScreenBox;
+  tip: { x: number; y: number };
+  text: string;
+  fontSize: number;
+}
+
+/** Arrow marks' size on screen: from the tip to the tail, the head's width and height, the shaft's width, the gap from the candle. */
+const MARK = { length: 22, head: 15, headHeight: 9, shaft: 6, gap: 4 };
+/** A note's pin: its round head's radius and how far above the point it sits. */
+const PIN = { radius: 8, rise: 14 };
+/** A note's text box: right of the pin, its top this far above the point. */
+export const NOTE_TEXT_OFFSET = { x: PIN.radius + 6, y: -(PIN.rise + PIN.radius) };
+/** Text boxes of callouts and price labels: the room around the text. */
+const BUBBLE_PAD = 6;
 
 const overlaps = (a1: number, a2: number, b1: number, b2: number) => Math.max(a1, a2) >= b1 && Math.min(a1, a2) <= b2;
 
@@ -141,6 +184,126 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
           visible: () => y !== null,
         };
       });
+    // Each anchored VWAP's latest value, as TradingView labels it.
+    const { drawings, hidden, timeframe, replayHidden } = this.source;
+    if (hidden) return;
+    for (const d of drawings) {
+      if (d.type !== 'avwap' || d.hidden || !shownOn(d, timeframe) || replayHidden?.has(d.id)) continue;
+      const vwap = this.vwapOf(d);
+      const last = vwap ? vwap.vwap[vwap.vwap.length - 1] : NaN;
+      if (!Number.isFinite(last) || last < lo || last > hi) continue;
+      const y = this.cc.priceToY(last);
+      const text = this.cc.formatPrice(last);
+      this.axisViews.push({
+        coordinate: () => y ?? -100,
+        text: () => text,
+        textColor: () => labelTextColor(d.color),
+        backColor: () => d.color,
+        visible: () => y !== null,
+      });
+    }
+  }
+
+  /** Anchored VWAPs by drawing id, worked out again only when their bars or anchor change. */
+  private vwaps = new Map<string, VwapEntry>();
+
+  /** An anchored VWAP's values from its anchor bar to the latest (null: no bar or no volume there). */
+  vwapOf(d: AnchoredVwap): VwapLine | null {
+    const candles = this.cc.candlesView();
+    const n = candles.length;
+    const c = candles[n - 1];
+    const key = `${d.p.time}:${n}:${c?.time}:${c?.high}:${c?.low}:${c?.close}:${c?.volume}`;
+    const hit = this.vwaps.get(d.id);
+    if (hit && hit.key === key && hit.candles === candles) return hit.line;
+    const line = anchoredVwap(candles, d.p.time);
+    this.vwaps.set(d.id, { key, candles, line });
+    return line;
+  }
+
+  /**
+   * An anchored VWAP's line on screen (`k` 0), or one of its bands (`k` standard deviations above,
+   * −k below), for the bars on screen and one either side.
+   */
+  vwapScreen(d: AnchoredVwap, k = 0): { x: number; y: number }[] {
+    const line = this.vwapOf(d);
+    const range = this.cc.chart.timeScale().getVisibleLogicalRange();
+    if (!line) return [];
+    const last = line.from + line.vwap.length - 1;
+    const a = Math.max(line.from, range ? Math.floor(range.from) - 1 : line.from);
+    const b = Math.min(last, range ? Math.ceil(range.to) + 1 : last);
+    const out: { x: number; y: number }[] = [];
+    for (let i = a; i <= b; i++) {
+      const v = line.vwap[i - line.from] + k * line.dev[i - line.from];
+      if (!Number.isFinite(v)) continue;
+      const x = this.cc.logicalToX(i);
+      const y = this.cc.priceToY(v);
+      if (x !== null && y !== null) out.push({ x, y });
+    }
+    return out;
+  }
+
+  /** An arrow mark's outline on screen: from its tip to its tail, and its text below or above that. */
+  markBox(d: ArrowMark): ScreenBox | null {
+    const p = this.xy(d.p);
+    if (!p) return null;
+    const up = d.type === 'arrowup';
+    const tip = p.y + (up ? MARK.gap : -MARK.gap);
+    const tail = tip + (up ? MARK.length : -MARK.length);
+    let top = Math.min(tip, tail);
+    let bottom = Math.max(tip, tail);
+    let half = MARK.head / 2;
+    if (d.label) {
+      const size = d.labelSize ?? DEFAULT_LABEL_SIZE;
+      const m = measureText(d.label, size);
+      half = Math.max(half, m.width / 2);
+      if (up) bottom += m.height;
+      else top -= m.height;
+    }
+    return { left: p.x - half, right: p.x + half, top, bottom };
+  }
+
+  /** A note's pin on screen (its round head and point). */
+  pinBox(d: Note): ScreenBox | null {
+    const p = this.xy(d.p);
+    if (!p) return null;
+    return { left: p.x - PIN.radius, right: p.x + PIN.radius, top: p.y - PIN.rise - PIN.radius, bottom: p.y };
+  }
+
+  /** A note's text box on screen, right of its pin. */
+  noteTextBox(d: Note): ScreenBox | null {
+    const p = this.xy(d.p);
+    if (!p) return null;
+    const m = measureText(d.text || ' ', d.fontSize ?? DEFAULT_FONT_SIZE);
+    const left = p.x + NOTE_TEXT_OFFSET.x;
+    const top = p.y + NOTE_TEXT_OFFSET.y;
+    return { left, top, right: left + m.width + 4, bottom: top + m.height + 4 };
+  }
+
+  /**
+   * A callout's or price label's box and tail on screen. A callout's box has its top left corner
+   * at p2 and its tail reaching p1; a price label's box stands above and right of its point.
+   */
+  bubble(d: Callout | PriceLabel): BubbleGeometry | null {
+    const fontSize = d.fontSize ?? DEFAULT_FONT_SIZE;
+    if (d.type === 'callout') {
+      const tip = this.xy(d.p1);
+      const at = this.xy(d.p2);
+      if (!tip || !at) return null;
+      const text = d.text || t('drawings.textPlaceholder');
+      const m = measureText(text, fontSize);
+      const w = m.width - TEXT_PADDING * 2 + BUBBLE_PAD * 2;
+      const h = m.height - TEXT_PADDING * 2 + BUBBLE_PAD * 2;
+      return { box: { left: at.x, top: at.y, right: at.x + w, bottom: at.y + h }, tip, text, fontSize };
+    }
+    const tip = this.xy(d.p);
+    if (!tip) return null;
+    const text = this.cc.formatPrice(d.p.price);
+    const m = measureText(text, fontSize);
+    const w = m.width - TEXT_PADDING * 2 + BUBBLE_PAD * 2;
+    const h = m.height - TEXT_PADDING * 2 + BUBBLE_PAD * 2;
+    const left = tip.x + 10;
+    const bottom = tip.y - 10;
+    return { box: { left, top: bottom - h, right: left + w, bottom }, tip, text, fontSize };
   }
 
   /** Fixed range volume profiles by drawing id, worked out again only when their bars or settings change. */
@@ -151,9 +314,14 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
    * until the drawing's range or settings change, the bars are replaced, or (when the range
    * reaches the last bar) the last bar moves.
    */
-  profileOf(d: VolumeProfileDrawing): VolumeProfile | null {
+  profileOf(d: ProfileDrawing): VolumeProfile | null {
+    return this.profileEntry(d).profile;
+  }
+
+  private profileEntry(d: ProfileDrawing): ProfileEntry {
     const candles = this.cc.candlesView();
-    const bars = barsBetween(candles, d.p1.time, d.p2.time);
+    const times = profileTimes(d);
+    const bars = barsBetween(candles, times.from, times.to);
     const { rows, valueArea } = profileSettings(d);
     const n = candles.length;
     let key = `${bars?.from}:${bars?.to}:${rows}:${valueArea}:${n}`;
@@ -161,22 +329,26 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
       const c = candles[n - 1];
       key += `:${c.time}:${c.high}:${c.low}:${c.close}:${c.volume}`;
     }
+    key += `:${times.from}:${times.to}`;
     const hit = this.profiles.get(d.id);
-    if (hit && hit.key === key && hit.candles === candles) return hit.profile;
-    const profile = rangeProfile(candles, d);
-    this.profiles.set(d.id, { key, candles, profile });
-    return profile;
+    if (hit && hit.key === key && hit.candles === candles) return hit;
+    const entry = { key, candles, profile: rangeProfile(candles, d), bars };
+    this.profiles.set(d.id, entry);
+    return entry;
   }
 
   /**
    * Where a fixed range volume profile sits on screen: from its first bar's left edge to its
    * last bar's right edge, from its highest row to its lowest. Null when it has no profile.
    */
-  profileBox(d: VolumeProfileDrawing): { left: number; right: number; top: number; bottom: number; profile: VolumeProfile } | null {
-    const profile = this.profileOf(d);
-    if (!profile) return null;
-    const a = this.cc.timeToX(Math.min(d.p1.time, d.p2.time));
-    const b = this.cc.timeToX(Math.max(d.p1.time, d.p2.time));
+  profileBox(d: ProfileDrawing): { left: number; right: number; top: number; bottom: number; profile: VolumeProfile } | null {
+    const { profile, bars } = this.profileEntry(d);
+    if (!profile || !bars) return null;
+    const times = profileTimes(d);
+    // An anchored profile reaches the latest bar; a fixed range its own end, bars or not.
+    const end = d.type === 'avprofile' ? this.cc.candlesView()[bars.to].time : times.to;
+    const a = this.cc.timeToX(times.from);
+    const b = this.cc.timeToX(end);
     const top = this.cc.priceToY(profile.rows[profile.rows.length - 1].high);
     const bottom = this.cc.priceToY(profile.rows[0].low);
     if (a === null || b === null || top === null || bottom === null) return null;
@@ -268,7 +440,28 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
       case 'long':
       case 'short':
         return overlaps(L(d.entry.time), L(d.endTime), w.from, w.to) && overlaps(Math.min(d.tp, d.sl), Math.max(d.tp, d.sl), w.low, w.high);
-      case 'brush': {
+      case 'avwap':
+        // It reaches from its anchor to the latest bar.
+        return L(d.p.time) <= w.to;
+      case 'avprofile': {
+        if (L(d.p.time) > w.to + 1) return false;
+        const p = this.profileOf(d);
+        return !p || overlaps(p.rows[0].low, p.rows[p.rows.length - 1].high, w.low, w.high);
+      }
+      case 'arrowup':
+      case 'arrowdown':
+      case 'note':
+      case 'pricelabel':
+        // Small marks a few pixels off their point; text reaches further right.
+        return L(d.p.time) >= w.from - 2 && L(d.p.time) <= w.to + 2 && priceIn(d.p.price);
+      case 'callout': {
+        const t1 = Math.min(d.p1.time, d.p2.time);
+        const t2 = Math.max(d.p1.time, d.p2.time);
+        return L(t1) <= w.to && L(t2) >= w.from - (w.to - w.from) && overlaps(d.p1.price, d.p2.price, w.low - (w.high - w.low), w.high);
+      }
+      case 'brush':
+      case 'highlighter':
+      case 'path': {
         let t1 = Infinity, t2 = -Infinity, p1 = Infinity, p2 = -Infinity;
         for (const p of d.points) {
           t1 = Math.min(t1, p.time);
@@ -312,8 +505,10 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
       const { drawings, preview, selectedIds, editingId, measure, hidden, timeframe, selectBox, replayHidden } = this.source;
       const size = { w: mediaSize.width, h: mediaSize.height };
       const w = this.viewWindow();
-      // Profiles of deleted drawings go.
-      for (const id of this.profiles.keys()) if (id !== preview?.id && !drawings.some((d) => d.id === id)) this.profiles.delete(id);
+      // Profiles and VWAPs of deleted drawings go.
+      for (const cache of [this.profiles, this.vwaps]) {
+        for (const id of cache.keys()) if (id !== preview?.id && !drawings.some((d) => d.id === id)) cache.delete(id);
+      }
       if (!hidden) {
         for (const d of drawings) {
           if (d.id === editingId || d.hidden || !shownOn(d, timeframe) || replayHidden?.has(d.id)) continue;
@@ -331,13 +526,13 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
   /** The rows of the fixed range volume profiles on screen (under the candles). */
   private drawBelow(target: RenderTarget): void {
     const { drawings, preview, selectedIds, editingId, hidden, timeframe, replayHidden } = this.source;
-    const list = hidden ? [] : drawings.filter((d) => d.type === 'vprofile' && d.id !== editingId && !d.hidden && shownOn(d, timeframe) && !replayHidden?.has(d.id));
-    if (preview?.type === 'vprofile') list.push(preview);
+    const list = hidden ? [] : drawings.filter((d) => isProfile(d) && d.id !== editingId && !d.hidden && shownOn(d, timeframe) && !replayHidden?.has(d.id));
+    if (preview && isProfile(preview)) list.push(preview);
     if (list.length === 0) return;
     const w = this.viewWindow();
     target.useMediaCoordinateSpace(({ context: ctx }) => {
       for (const d of list) {
-        if (d.type !== 'vprofile') continue;
+        if (!isProfile(d)) continue;
         const selected = d === preview || selectedIds.includes(d.id);
         if (!selected && w && !this.inView(d, w)) continue;
         this.drawProfileRows(ctx, d, selected);
@@ -403,6 +598,7 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
         const k = len > head ? (len - head * 0.6) / len : 0;
         line(ctx, a.x, a.y, a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k);
         arrowHead(ctx, a.x, a.y, b.x, b.y, head);
+        if (d.info) this.drawInfo(ctx, d.p1, d.p2, a, b, color);
         break;
       }
 
@@ -435,7 +631,8 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
       }
 
       case 'pricerange':
-      case 'daterange': {
+      case 'daterange':
+      case 'dprange': {
         const a = this.xy(d.p1);
         const b = this.xy(d.p2);
         if (!a || !b) break;
@@ -444,23 +641,69 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
       }
 
       case 'vprofile':
+      case 'avprofile':
         this.drawProfile(ctx, d, color, selected);
         break;
+
+      case 'path': {
+        const pts = d.points.map((p) => this.xy(p)).filter((p): p is { x: number; y: number } => p !== null);
+        if (pts.length < 2) break;
+        ctx.lineJoin = 'round';
+        const arrow = d.arrowEnd !== false;
+        const head = 8 + width * 2;
+        const a = pts[pts.length - 2];
+        const b = pts[pts.length - 1];
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        // The last leg stops under the arrowhead, so a thick line doesn't poke through its tip.
+        const k = arrow && len > head ? (len - head * 0.6) / len : 1;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length - 1; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.lineTo(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k);
+        ctx.stroke();
+        if (arrow && len > 0) arrowHead(ctx, a.x, a.y, b.x, b.y, head);
+        break;
+      }
+
+      case 'highlighter': {
+        const pts = d.points.map((p) => this.xy(p)).filter((p): p is { x: number; y: number } => p !== null);
+        if (pts.length < 2) break;
+        ctx.lineWidth = d.width ?? HIGHLIGHTER_WIDTH;
+        ctx.setLineDash([]);
+        // Its own color even where a line of it would not read (yellow on white): it is a wash, not a line.
+        ctx.strokeStyle = d.color;
+        ctx.globalAlpha = HIGHLIGHTER_ALPHA;
+        smoothStroke(ctx, pts);
+        ctx.globalAlpha = 1;
+        break;
+      }
+
+      case 'avwap':
+        this.drawVwap(ctx, d, width, selected);
+        break;
+
+      case 'arrowup':
+      case 'arrowdown':
+        this.drawMark(ctx, d);
+        break;
+
+      case 'note':
+        this.drawNote(ctx, d, color, selected || d.id === this.source.hoveredId);
+        break;
+
+      case 'callout':
+      case 'pricelabel': {
+        const g = this.bubble(d);
+        if (!g) break;
+        // A callout being typed into shows no text of its own (the editor is over it).
+        drawBubble(ctx, g, color, d.type === 'callout' && !d.text ? '' : g.text);
+        break;
+      }
 
       case 'brush': {
         const pts = d.points.map((p) => this.xy(p)).filter((p): p is { x: number; y: number } => p !== null);
         if (pts.length < 2) break;
-        ctx.lineJoin = 'round';
-        ctx.lineCap = 'round';
-        // A smooth curve through the points: each one bends the line toward it, and the curve
-        // passes through the midpoints between them (no corners).
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y);
-        for (let i = 1; i < pts.length - 1; i++) {
-          ctx.quadraticCurveTo(pts[i].x, pts[i].y, (pts[i].x + pts[i + 1].x) / 2, (pts[i].y + pts[i + 1].y) / 2);
-        }
-        ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
-        ctx.stroke();
+        smoothStroke(ctx, pts);
         break;
       }
 
@@ -475,6 +718,7 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
           const [x1, y1, x2, y2] = extendSegment(a.x, a.y, b.x, b.y, reach, d.type === 'extended');
           line(ctx, x1, y1, x2, y2);
         }
+        if (d.info) this.drawInfo(ctx, d.p1, d.p2, a, b, color);
         break;
       }
 
@@ -697,17 +941,18 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
    * area's top and bottom (VAH, VAL) dotted. With no bars in it, its two ends are drawn while
    * selected, so it can still be found and moved.
    */
-  private drawProfile(ctx: CanvasRenderingContext2D, d: VolumeProfileDrawing, color: string, selected: boolean): void {
+  private drawProfile(ctx: CanvasRenderingContext2D, d: ProfileDrawing, color: string, selected: boolean): void {
     const box = this.profileBox(d);
     if (!box) {
       if (!selected) return;
       ctx.save();
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 4]);
-      for (const t of [d.p1.time, d.p2.time]) {
+      const [p1, p2] = d.type === 'avprofile' ? [d.p, d.p] : [d.p1, d.p2];
+      for (const t of new Set([p1.time, p2.time])) {
         const x = this.cc.timeToX(t);
-        const y1 = this.cc.priceToY(d.p1.price);
-        const y2 = this.cc.priceToY(d.p2.price);
+        const y1 = this.cc.priceToY(p1.price);
+        const y2 = this.cc.priceToY(p2.price);
         if (x !== null && y1 !== null && y2 !== null) line(ctx, x, Math.min(y1, y2) - 20, x, Math.max(y1, y2) + 20);
       }
       ctx.restore();
@@ -740,7 +985,7 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
    * range's first bar to the right, up volume and down volume side by side, the longest (the
    * point of control) `widthPct` of the range wide. Selected, the range is shaded lightly.
    */
-  private drawProfileRows(ctx: CanvasRenderingContext2D, d: VolumeProfileDrawing, selected: boolean): void {
+  private drawProfileRows(ctx: CanvasRenderingContext2D, d: ProfileDrawing, selected: boolean): void {
     const box = this.profileBox(d);
     if (!box) return;
     const { profile } = box;
@@ -772,7 +1017,7 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
   /** Price range: the distance between two prices. Date range: the bars and time between two dates. */
   private drawRange(
     ctx: CanvasRenderingContext2D,
-    kind: 'pricerange' | 'daterange',
+    kind: 'pricerange' | 'daterange' | 'dprange',
     p1: Point,
     p2: Point,
     a: { x: number; y: number },
@@ -798,37 +1043,178 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
       const cx = (left + right) / 2;
       line(ctx, cx, a.y, cx, b.y);
       if (Math.abs(b.y - a.y) > 10) arrowHead(ctx, cx, a.y, cx, b.y, 7);
-      const diff = p2.price - p1.price;
-      const pct = p1.price !== 0 ? (diff / p1.price) * 100 : 0;
-      const sign = diff >= 0 ? '+' : '−';
-      text = `${sign}${this.cc.formatPrice(Math.abs(diff))} (${sign}${Math.abs(pct).toFixed(2)}%)`;
+      text = this.priceText(p1, p2);
       // Label beyond the end point, like TradingView: above when the range goes up.
       where = b.y <= a.y ? 'above' : 'below';
       labelY = where === 'above' ? top : bottom;
-    } else {
+    } else if (kind === 'daterange') {
       line(ctx, a.x, top, a.x, bottom);
       line(ctx, b.x, top, b.x, bottom);
       const cy = (top + bottom) / 2;
       line(ctx, a.x, cy, b.x, cy);
       if (Math.abs(b.x - a.x) > 10) arrowHead(ctx, a.x, cy, b.x, cy, 7);
-      const i1 = this.cc.timeToLogical(p1.time);
-      const i2 = this.cc.timeToLogical(p2.time);
-      const bars = Math.round(i2 - i1);
-      let volume = 0;
-      let hasVolume = false;
-      for (let i = Math.round(Math.min(i1, i2)); i <= Math.round(Math.max(i1, i2)); i++) {
-        const c = this.cc.candleAt(i);
-        if (c?.volume !== undefined) {
-          volume += c.volume;
-          hasVolume = true;
-        }
-      }
-      text = t('drawings.bars', { n: bars, duration: `${bars < 0 ? '−' : ''}${formatDuration(p2.time - p1.time)}` });
-      if (hasVolume) text += `\n${t('drawings.volume', { volume: formatVolume(volume) })}`;
+      text = this.barsText(p1, p2);
       where = 'below';
       labelY = bottom;
+    } else {
+      // Both at once, as TradingView's: an arrow up or down the middle and one across it.
+      const cx = (left + right) / 2;
+      const cy = (top + bottom) / 2;
+      line(ctx, cx, a.y, cx, b.y);
+      line(ctx, a.x, cy, b.x, cy);
+      if (Math.abs(b.y - a.y) > 10) arrowHead(ctx, cx, a.y, cx, b.y, 7);
+      if (Math.abs(b.x - a.x) > 10) arrowHead(ctx, a.x, cy, b.x, cy, 7);
+      text = `${this.priceText(p1, p2)}\n${this.barsText(p1, p2)}`;
+      where = b.y <= a.y ? 'above' : 'below';
+      labelY = where === 'above' ? top : bottom;
     }
     label(ctx, text, (left + right) / 2, labelY, where, color);
+  }
+
+  /** "+12.50 (+1.23%)": the price change from p1 to p2. */
+  private priceText(p1: Point, p2: Point): string {
+    const diff = p2.price - p1.price;
+    const pct = p1.price !== 0 ? (diff / p1.price) * 100 : 0;
+    const sign = diff >= 0 ? '+' : '−';
+    return `${sign}${this.cc.formatPrice(Math.abs(diff))} (${sign}${Math.abs(pct).toFixed(2)}%)`;
+  }
+
+  /** "24 bars, 1d", and the volume of those bars on a second line when the source has volume. */
+  private barsText(p1: Point, p2: Point): string {
+    const i1 = this.cc.timeToLogical(p1.time);
+    const i2 = this.cc.timeToLogical(p2.time);
+    const bars = Math.round(i2 - i1);
+    let volume = 0;
+    let hasVolume = false;
+    for (let i = Math.round(Math.min(i1, i2)); i <= Math.round(Math.max(i1, i2)); i++) {
+      const c = this.cc.candleAt(i);
+      if (c?.volume !== undefined) {
+        volume += c.volume;
+        hasVolume = true;
+      }
+    }
+    let text = t('drawings.bars', { n: bars, duration: `${bars < 0 ? '−' : ''}${formatDuration(p2.time - p1.time)}` });
+    if (hasVolume) text += `\n${t('drawings.volume', { volume: formatVolume(volume) })}`;
+    return text;
+  }
+
+  /**
+   * A line's figures (TradingView's info line), in a label beyond its end: the price change and
+   * %, the bars and time, and the angle on screen (it changes with the zoom, as TradingView's).
+   */
+  private drawInfo(ctx: CanvasRenderingContext2D, p1: Point, p2: Point, a: { x: number; y: number }, b: { x: number; y: number }, color: string): void {
+    const i1 = this.cc.timeToLogical(p1.time);
+    const i2 = this.cc.timeToLogical(p2.time);
+    const bars = Math.round(i2 - i1);
+    const angle = (Math.atan2(a.y - b.y, b.x - a.x) * 180) / Math.PI;
+    const text =
+      `${this.priceText(p1, p2)}\n` +
+      `${t('drawings.bars', { n: bars, duration: `${bars < 0 ? '−' : ''}${formatDuration(p2.time - p1.time)}` })}\n` +
+      t('drawings.angle', { angle: angle.toFixed(1) });
+    ctx.save();
+    ctx.setLineDash([]);
+    label(ctx, text, b.x, b.y, b.y <= a.y ? 'above' : 'below', color);
+    ctx.restore();
+  }
+
+  /** An anchored VWAP: its line from the anchor bar on, and its bands with a light fill between the widest. */
+  private drawVwap(ctx: CanvasRenderingContext2D, d: AnchoredVwap, width: number, selected: boolean): void {
+    if (!this.vwapOf(d)) {
+      // No bars from the anchor, or no volume (a CSV without it): say so while it is selected.
+      const p = this.xy(d.p);
+      if (selected && p) label(ctx, t('drawings.noVolume'), p.x, p.y + 6, 'below', String(ctx.strokeStyle));
+      return;
+    }
+    const bands = [...new Set(d.bands ?? [])].filter((k) => k > 0).sort((x, y) => x - y);
+    if (bands.length) {
+      const widest = bands[bands.length - 1];
+      const up = this.vwapScreen(d, widest);
+      const down = this.vwapScreen(d, -widest);
+      if (up.length > 1 && down.length > 1) {
+        ctx.globalAlpha = 0.06;
+        ctx.beginPath();
+        ctx.moveTo(up[0].x, up[0].y);
+        for (const p of up) ctx.lineTo(p.x, p.y);
+        for (let i = down.length - 1; i >= 0; i--) ctx.lineTo(down[i].x, down[i].y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      ctx.save();
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = 0.65;
+      for (const k of bands) for (const sign of [1, -1]) polyline(ctx, this.vwapScreen(d, sign * k));
+      ctx.restore();
+    }
+    ctx.lineWidth = width;
+    ctx.lineJoin = 'round';
+    polyline(ctx, this.vwapScreen(d));
+  }
+
+  /** An arrow mark: a filled arrow off its candle, pointing at it, and its text at the tail. */
+  private drawMark(ctx: CanvasRenderingContext2D, d: ArrowMark): void {
+    const p = this.xy(d.p);
+    if (!p) return;
+    const dir = d.type === 'arrowup' ? 1 : -1;
+    const tip = p.y + dir * MARK.gap;
+    const neck = tip + dir * MARK.headHeight;
+    const tail = tip + dir * MARK.length;
+    const h = MARK.head / 2;
+    const s = MARK.shaft / 2;
+    ctx.beginPath();
+    ctx.moveTo(p.x, tip);
+    ctx.lineTo(p.x + h, neck);
+    ctx.lineTo(p.x + s, neck);
+    ctx.lineTo(p.x + s, tail);
+    ctx.lineTo(p.x - s, tail);
+    ctx.lineTo(p.x - s, neck);
+    ctx.lineTo(p.x - h, neck);
+    ctx.closePath();
+    ctx.fill();
+    if (d.label) {
+      ctx.font = textFont(d.labelSize ?? DEFAULT_LABEL_SIZE);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = dir > 0 ? 'top' : 'bottom';
+      ctx.fillText(d.label, p.x, tail + dir * 3);
+    }
+  }
+
+  /** A note: a pin at its point, and its text in a box beside it while pointed at or selected. */
+  private drawNote(ctx: CanvasRenderingContext2D, d: Note, color: string, open: boolean): void {
+    const p = this.xy(d.p);
+    if (!p) return;
+    const cy = p.y - PIN.rise;
+    ctx.beginPath();
+    ctx.arc(p.x, cy, PIN.radius, Math.PI * 0.8, Math.PI * 2.2);
+    ctx.lineTo(p.x, p.y);
+    ctx.closePath();
+    ctx.fill();
+    // A few lines of "text" on the pin, in the pin's text color.
+    ctx.strokeStyle = labelTextColor(d.color);
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([]);
+    line(ctx, p.x - 3.5, cy - 2, p.x + 3.5, cy - 2);
+    line(ctx, p.x - 3.5, cy + 1.5, p.x + 1.5, cy + 1.5);
+    ctx.strokeStyle = color;
+    if (!open || !d.text || d.id === this.source.editingId) return;
+    const box = this.noteTextBox(d);
+    if (!box) return;
+    const theme = this.cc.themeColors;
+    ctx.fillStyle = theme.background;
+    ctx.globalAlpha = 0.96;
+    ctx.beginPath();
+    ctx.roundRect(box.left, box.top, box.right - box.left, box.bottom - box.top, 4);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    const fontSize = d.fontSize ?? DEFAULT_FONT_SIZE;
+    ctx.font = textFont(fontSize);
+    ctx.fillStyle = theme.text;
+    ctx.textBaseline = 'top';
+    const lh = textLineHeight(fontSize);
+    const offset = (lh - fontSize) / 2;
+    d.text.split('\n').forEach((l, i) => ctx.fillText(l, box.left + 2 + TEXT_PADDING, box.top + 2 + TEXT_PADDING + i * lh + offset));
   }
 
   private drawPosition(ctx: CanvasRenderingContext2D, d: Position, showInfo: boolean): void {
@@ -937,6 +1323,67 @@ function resetState(ctx: CanvasRenderingContext2D): void {
   ctx.lineJoin = 'miter';
   ctx.textAlign = 'start';
   ctx.textBaseline = 'alphabetic';
+}
+
+/** Straight lines through the points. */
+function polyline(ctx: CanvasRenderingContext2D, pts: readonly { x: number; y: number }[]): void {
+  if (pts.length < 2) return;
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+  ctx.stroke();
+}
+
+/**
+ * A freehand stroke as a smooth curve through the points: each one bends the line toward it, and
+ * the curve passes through the midpoints between them (no corners).
+ */
+function smoothStroke(ctx: CanvasRenderingContext2D, pts: readonly { x: number; y: number }[]): void {
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length - 1; i++) {
+    ctx.quadraticCurveTo(pts[i].x, pts[i].y, (pts[i].x + pts[i + 1].x) / 2, (pts[i].y + pts[i + 1].y) / 2);
+  }
+  ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+  ctx.stroke();
+}
+
+/**
+ * A filled text box in the drawing's color with a tail to its point (callouts, price labels):
+ * the tail is a wedge from the box's middle, drawn first so the box covers its base.
+ */
+function drawBubble(ctx: CanvasRenderingContext2D, g: BubbleGeometry, color: string, text: string): void {
+  const { box, tip } = g;
+  const cx = (box.left + box.right) / 2;
+  const cy = (box.top + box.bottom) / 2;
+  const inside = tip.x >= box.left && tip.x <= box.right && tip.y >= box.top && tip.y <= box.bottom;
+  ctx.fillStyle = color;
+  ctx.setLineDash([]);
+  if (!inside) {
+    const len = Math.hypot(tip.x - cx, tip.y - cy) || 1;
+    const half = Math.min(11, (box.bottom - box.top) / 2 - 1, (box.right - box.left) / 2);
+    const nx = (-(tip.y - cy) / len) * half;
+    const ny = ((tip.x - cx) / len) * half;
+    ctx.beginPath();
+    ctx.moveTo(cx + nx, cy + ny);
+    ctx.lineTo(tip.x, tip.y);
+    ctx.lineTo(cx - nx, cy - ny);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.roundRect(box.left, box.top, box.right - box.left, box.bottom - box.top, 4);
+  ctx.fill();
+  if (!text) return;
+  ctx.font = textFont(g.fontSize);
+  ctx.fillStyle = labelTextColor(color);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  const lh = textLineHeight(g.fontSize);
+  const offset = (lh - g.fontSize) / 2;
+  text.split('\n').forEach((l, i) => ctx.fillText(l, box.left + BUBBLE_PAD, box.top + BUBBLE_PAD + i * lh + offset));
 }
 
 function line(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number): void {

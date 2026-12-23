@@ -48,10 +48,13 @@ gaps, liquidity), and it follows TradingView's habits, so it feels familiar from
 
 - **No limit on the number of drawings** (tested with tens of thousands). They are kept per
   symbol and stay in place when you switch timeframes.
-- Trend line, ray, extended line, arrow, horizontal line and ray, vertical and cross line,
-  Fibonacci retracement and trend-based extension, parallel channel, rectangle, brush,
-  long/short position, price and date range, **fixed range volume profile** (the volume of
-  the bars between two points you pick, with its POC and value area), text notes.
+- Trend line (with an info option: price change, bars, time and angle), ray, extended line,
+  arrow, path (an expected route, click by click), horizontal line and ray, vertical and cross
+  line, Fibonacci retracement and trend-based extension, parallel channel, rectangle, brush,
+  highlighter, long/short position, price, date, and date and price range, **fixed range and
+  anchored volume profile** (the volume of the bars between two points you pick, or from a bar
+  to the latest, with its POC and value area), **anchored VWAP** with standard deviation bands,
+  text, notes, callouts, price labels, and arrow marks on a candle (for a sweep or a BOS).
 - Templates (a dashed "FVG" box, a dotted "Liquidity" line), text on lines and boxes, and a
   magnet that snaps to a bar's open, high, low or close.
 - Show a drawing only on the timeframes you choose (for example 4H and above).
@@ -139,6 +142,8 @@ Press `?` in the app for the list.
 | --- | --- |
 | `Alt/⌥` + `T` `H` `J` `V` `C` | Trend line, horizontal line, horizontal ray, vertical line, cross line |
 | `Alt/⌥` + `R` `F` `L` `S` `N` `M` `B` | Rectangle, Fibonacci, long, short, text, measure, brush |
+| `Alt/⌥` + `P` `W` `U` `D` | Path, anchored VWAP, arrow mark up, arrow mark down |
+| `Enter`, or a click on the last point | End a path |
 | `/` | Indicators: search and add one |
 | `Alt/⌥` + `A` | Alert at the cursor price |
 | Hold `⌘` (Mac) / `Ctrl` | Magnet while drawing: drawing points snap to open/high/low/close |

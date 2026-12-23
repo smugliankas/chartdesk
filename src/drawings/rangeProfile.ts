@@ -1,9 +1,9 @@
 import type { Candle } from '../types';
 import { volumeProfile, type VolumeProfile } from '../indicators/volumeProfile';
-import { PROFILE_DEFAULTS, PROFILE_RANGES, type VolumeProfileDrawing } from './model';
+import { PROFILE_DEFAULTS, PROFILE_RANGES, type ProfileDrawing } from './model';
 
 /** A fixed range volume profile's settings, each within its range (older or hand-edited saves included). */
-export function profileSettings(d: VolumeProfileDrawing): { rows: number; valueArea: number; widthPct: number; upColor: string; downColor: string } {
+export function profileSettings(d: ProfileDrawing): { rows: number; valueArea: number; widthPct: number; upColor: string; downColor: string } {
   const clamp = (v: number | undefined, fallback: number, [lo, hi]: readonly [number, number]) =>
     Number.isFinite(v) ? Math.min(hi, Math.max(lo, v!)) : fallback;
   return {
@@ -39,11 +39,21 @@ export function barsBetween(candles: readonly Candle[], t1: number, t2: number):
 }
 
 /**
- * The profile of the bars from p1's time to p2's (both bars included), as the drawing's settings
- * ask. Null when no bar with volume lies between them.
+ * The times a profile covers: a fixed range's from p1 to p2 (earlier first); an anchored one's
+ * from its anchor to the last bar (Infinity: it grows with new bars).
  */
-export function rangeProfile(candles: readonly Candle[], d: VolumeProfileDrawing): VolumeProfile | null {
-  const bars = barsBetween(candles, d.p1.time, d.p2.time);
+export function profileTimes(d: ProfileDrawing): { from: number; to: number } {
+  if (d.type === 'avprofile') return { from: d.p.time, to: Infinity };
+  return { from: Math.min(d.p1.time, d.p2.time), to: Math.max(d.p1.time, d.p2.time) };
+}
+
+/**
+ * The profile of the bars the drawing covers (see profileTimes, both ends included), as its
+ * settings ask. Null when no bar with volume lies there.
+ */
+export function rangeProfile(candles: readonly Candle[], d: ProfileDrawing): VolumeProfile | null {
+  const { from, to } = profileTimes(d);
+  const bars = barsBetween(candles, from, to);
   if (!bars) return null;
   const { rows, valueArea } = profileSettings(d);
   return volumeProfile(candles, bars.from, bars.to, rows, valueArea);
