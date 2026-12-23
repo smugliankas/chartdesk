@@ -19,6 +19,11 @@
   had happened by then. On the same symbol at a longer timeframe the bar still forming is built
   from the replay's bars, as it would have looked. The other panels can be made active during a
   replay (to draw on the 4h while replaying the 15m); drawings made in one show in the others.
+- The lines between the charts of a split layout can be dragged (kept with the tab; a
+  double-click makes the charts equal again). Alt/⌥ + Enter, or "Maximize chart" in the layout
+  menu, gives the active chart the whole space for a moment, and puts the layout back.
+- A chart image of a split layout shows every chart, as they are placed, each with its own title
+  line. A narrow chart's title line leaves out what doesn't fit instead of drawing over it.
 - Charts appear at once. A chart you opened before (on a symbol pick, a tab switch, another
   timeframe or at start) is drawn right away from its latest bars kept on this computer, and
   the newest bars from its source are put over it a moment later. With cTrader the chart is

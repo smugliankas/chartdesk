@@ -104,3 +104,35 @@ test('indicators', async ({ page }) => {
   await page.waitForTimeout(800);
   await page.screenshot({ path: `${OUT}/indicators.png` });
 });
+
+test('split layout', async ({ page }) => {
+  const chart = (symbol: string, timeframe: string) => ({ provider: 'hyperliquid', symbol, timeframe });
+  await seed(page, {
+    settings: settings('XAUUSD', '15m'),
+    tabs: {
+      tabs: [
+        {
+          id: 'a',
+          ...chart('XAUUSD', '15m'),
+          // Top-down on gold (4h and 15m, the drawings in both), silver next to it for SMT.
+          layout: { kind: '4', active: 1, links: { crosshair: true }, sizes: { col: 0.42, row: 0.5 }, panels: [chart('XAUUSD', '4h'), chart('XAUUSD', '15m'), chart('XAGUSD', '15m'), chart('NAS100', '1h')] },
+        },
+      ],
+      active: 'a',
+    },
+    watchlist,
+    panel: { open: false, view: 'watchlist', width: 280 },
+    'drawings:hyperliquid:XAUUSD': goldDrawings(),
+  });
+  await openApp(page, 'XAUUSD');
+  await addIndicator(page, 'ICT Killzones');
+  await addIndicator(page, 'Previous Day');
+  await dayLevelsOnly(page, 'chartdesk:indicators:2');
+  await expect(page.locator('#chartWrap .chart-panel:not(.hidden) .legend').nth(3)).toContainText('NAS100');
+  // The mouse on the 15m chart: every other chart shows the same moment.
+  const box = (await page.locator('.chart-panel.active .chart').boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.62, box.y + box.height * 0.45);
+  await page.mouse.move(box.x + box.width * 0.64, box.y + box.height * 0.42);
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${OUT}/split-layout.png` });
+});

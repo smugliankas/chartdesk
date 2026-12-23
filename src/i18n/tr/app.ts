@@ -64,4 +64,7 @@ export default {
   syncTime: 'Zaman',
   syncSymbol: 'Sembol',
   syncInterval: 'Zaman dilimi',
+  splitter: 'Grafikleri boyutlandırmak için sürükleyin, eşitlemek için çift tıklayın',
+  maximizeChart: 'Grafiği büyüt',
+  restoreLayout: 'Düzene dön',
 } satisfies Dict<typeof en>;

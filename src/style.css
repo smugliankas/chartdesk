@@ -938,16 +938,61 @@ body .window-close:hover:not(:disabled) {
   background: var(--border);
 }
 
-#chartWrap[data-layout='2v'] {
-  grid-template: 1fr / 1fr 1fr;
+/* The grid itself is set by main.ts (gridTemplate in src/layout/layouts.ts): splitters move it. */
+
+/*
+ * The splitters (src/layout/splitters.ts): a band 7 px wide over the hairline between panels,
+ * blue while hovered or dragged.
+ */
+#chartWrap .splitter {
+  position: absolute;
+  z-index: 20;
+  touch-action: none;
 }
 
-#chartWrap[data-layout='2h'] {
-  grid-template: 1fr 1fr / 1fr;
+#chartWrap .splitter.col {
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  margin-left: -3px;
+  cursor: col-resize;
 }
 
-#chartWrap[data-layout='4'] {
-  grid-template: 1fr 1fr / 1fr 1fr;
+#chartWrap .splitter.row {
+  left: 0;
+  right: 0;
+  height: 7px;
+  margin-top: -3px;
+  cursor: row-resize;
+}
+
+#chartWrap .splitter::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: var(--primary);
+  transition: opacity 0.12s;
+}
+
+#chartWrap .splitter.col::after {
+  left: 2px;
+  right: 2px;
+}
+
+#chartWrap .splitter.row::after {
+  top: 2px;
+  bottom: 2px;
+}
+
+#chartWrap .splitter:hover::after,
+#chartWrap .splitter.dragging::after {
+  opacity: 0.6;
+}
+
+#chartWrap .splitter.hidden,
+#chartWrap .chart-panel.behind {
+  display: none;
 }
 
 /* One chart with everything that belongs to it (src/layout/ChartPanel.ts). */

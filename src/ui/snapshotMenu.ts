@@ -4,19 +4,26 @@ import { saveFile } from '../desktop';
 import type { DrawingManager } from '../drawings/DrawingManager';
 import { IS_MAC, modifierHeld } from '../platform';
 import { menuJustClosedBy, showContextMenu } from './contextMenu';
-import { canvasToBlob, copyImage, renderSnapshot, snapshotFileName } from './snapshot';
+import { canvasToBlob, copyImage, renderLayoutSnapshot, renderSnapshot, snapshotFileName } from './snapshot';
 import { ICONS } from './tools';
 import { t } from '../i18n';
 
 export const SNAPSHOT_DOWNLOAD_KEYS = IS_MAC ? '⌥⌘S' : 'Ctrl+Alt+S';
 export const SNAPSHOT_COPY_KEYS = IS_MAC ? '⇧⌘S' : 'Ctrl+Shift+S';
 
-interface SnapshotOptions {
-  button: HTMLButtonElement;
+/** One chart: its controller, drawings and what it shows (symbol, timeframe label, data source). */
+export interface SnapshotChart {
   cc: ChartController;
   drawings: DrawingManager;
-  /** What the chart shows: symbol, timeframe label and data source, for the title and file name. */
   describe: () => { symbol: string; timeframe: string; source: string };
+}
+
+interface SnapshotOptions extends SnapshotChart {
+  button: HTMLButtonElement;
+  /** In a split layout, every chart on screen: the image shows them all, as they are placed. */
+  layout: () => SnapshotChart[];
+  /** The color between the panels of a split layout. */
+  gap: () => string;
   /** Says how it went on the status line. */
   report: (text: string) => void;
   /** Says what went wrong on the status line. */
@@ -24,8 +31,16 @@ interface SnapshotOptions {
 }
 
 /** The camera button and its shortcuts: the chart as an image, downloaded or copied. */
-export function setupSnapshot({ button, cc, drawings, describe, report, fail }: SnapshotOptions): void {
+export function setupSnapshot({ button, cc, drawings, describe, layout, gap, report, fail }: SnapshotOptions): void {
   const make = (): HTMLCanvasElement => {
+    const charts = layout();
+    if (charts.length < 2) return shoot({ cc, drawings, describe });
+    return renderLayoutSnapshot(
+      charts.map((c) => ({ image: shoot(c), rect: c.cc.chart.chartElement().getBoundingClientRect() })),
+      gap(),
+    );
+  };
+  const shoot = ({ cc, drawings, describe }: SnapshotChart): HTMLCanvasElement => {
     const a = cc.appearance;
     const text = effectiveTextColor(a);
     const { symbol, timeframe, source } = describe();

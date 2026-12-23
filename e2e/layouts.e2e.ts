@@ -1,5 +1,7 @@
 import { expect, plotArea, test } from './market';
 import type { Page } from '@playwright/test';
+// @ts-expect-error: Node's own module; the app's type check leaves out Node's types
+import { readFileSync } from 'node:fs';
 
 // Split layouts: two or four charts in one window, each with its own chart and indicators.
 
@@ -240,4 +242,64 @@ test('with the time link, scrolling one panel brings the others to the same time
   // Back to the latest bar: the other panel too.
   await left.locator('.to-latest').click();
   await expect(right.locator('.to-latest')).toBeHidden();
+});
+
+test('splitters resize the panels and are kept; one chart can be maximized; the image shows the whole layout', async ({ app }) => {
+  await pickLayout(app, 'Four charts');
+  const panels = shown(app);
+  const wrap = (await app.locator('#chartWrap').boundingBox())!;
+  const width = async (i: number) => (await panels.nth(i).boundingBox())!.width;
+  const height = async (i: number) => (await panels.nth(i).boundingBox())!.height;
+
+  // Drag the line between the columns to 70%, the one between the rows to 30%.
+  const col = app.locator('#chartWrap .splitter.col');
+  const row = app.locator('#chartWrap .splitter.row');
+  const drag = async (el: typeof col, x: number, y: number) => {
+    const b = (await el.boundingBox())!;
+    // Off the middle, where the two lines cross.
+    await app.mouse.move(b.x + b.width * (b.width > b.height ? 0.25 : 0.5), b.y + b.height * (b.width > b.height ? 0.5 : 0.25));
+    await app.mouse.down();
+    await app.mouse.move(x, y, { steps: 5 });
+    await app.mouse.up();
+  };
+  await drag(col, wrap.x + wrap.width * 0.7, wrap.y + wrap.height * 0.6);
+  await drag(row, wrap.x + wrap.width * 0.2, wrap.y + wrap.height * 0.3);
+  expect((await width(0)) / wrap.width).toBeCloseTo(0.7, 1);
+  expect((await width(1)) / wrap.width).toBeCloseTo(0.3, 1);
+  expect((await height(0)) / wrap.height).toBeCloseTo(0.3, 1);
+  // Not past the edge: every chart keeps some room.
+  await drag(col, wrap.x + wrap.width - 2, wrap.y + wrap.height * 0.6);
+  expect((await width(1)) / wrap.width).toBeCloseTo(0.15, 1);
+  await drag(col, wrap.x + wrap.width * 0.7, wrap.y + wrap.height * 0.6);
+
+  // Kept with the tab.
+  await app.reload();
+  expect((await width(0)) / wrap.width).toBeCloseTo(0.7, 1);
+  expect((await height(0)) / wrap.height).toBeCloseTo(0.3, 1);
+
+  // The image: every chart where it is, each with its own title line (34 px) above it.
+  const download = app.waitForEvent('download');
+  await app.keyboard.press('ControlOrMeta+Alt+s');
+  const bytes = readFileSync(await (await download).path());
+  const png = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength); // width and height at 16 and 20
+  const dpr = await app.evaluate(() => window.devicePixelRatio);
+  expect(png.getUint32(16) / dpr).toBeCloseTo(wrap.width, -1);
+  expect(png.getUint32(20) / dpr).toBeCloseTo(wrap.height + 2 * 34, -1);
+
+  // A double-click puts a line back in the middle.
+  const cb = (await col.boundingBox())!;
+  await app.mouse.dblclick(cb.x + cb.width / 2, cb.y + cb.height * 0.25);
+  expect((await width(0)) / wrap.width).toBeCloseTo(0.5, 1);
+
+  // Maximize the active chart (the second): it takes the whole space, the others wait behind.
+  await panels.nth(1).locator('.chart').click({ position: { x: 100, y: 100 } });
+  await app.keyboard.press('Alt+Enter');
+  await expect(app.locator('#chartWrap .chart-panel:not(.hidden):not(.behind)')).toHaveCount(1);
+  expect((await panels.nth(1).boundingBox())!.width).toBeCloseTo(wrap.width, -1);
+  await expect(col).toBeHidden();
+  // And back, from the layout menu.
+  await app.locator('#layoutButton').click();
+  await app.locator('.context-menu').getByText('Restore layout', { exact: true }).click();
+  await expect(app.locator('#chartWrap .chart-panel:not(.hidden):not(.behind)')).toHaveCount(4);
+  await expect(col).toBeVisible();
 });

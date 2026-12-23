@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addTab, loadTabs, saveTabs, tabLayout, updateActive, updateActiveLayout } from '../src/app/tabs';
-import { readLayout, shownPanels, withActive, withChart, withKind, withLink, type PanelChart } from '../src/layout/layouts';
+import { gridTemplate, readLayout, shownPanels, withActive, withChart, withKind, withLink, withSizes, type PanelChart } from '../src/layout/layouts';
 
 const btc: PanelChart = { provider: 'binance', symbol: 'BTCUSDT', timeframe: '1h' };
 const eth: PanelChart = { provider: 'binance', symbol: 'ETHUSDT', timeframe: '4h' };
@@ -22,7 +22,7 @@ function memoryStorage(): Storage {
 
 describe('layouts', () => {
   it('reads a tab from before layouts as one chart, its own', () => {
-    expect(readLayout(undefined, btc)).toEqual({ kind: '1', links: { crosshair: true, time: false, symbol: false, interval: false }, active: 0, panels: [btc] });
+    expect(readLayout(undefined, btc)).toEqual({ kind: '1', links: { crosshair: true, time: false, symbol: false, interval: false }, sizes: { col: 0.5, row: 0.5 }, active: 0, panels: [btc] });
   });
 
   it("takes the tab's chart for the active panel and fills missing panels with it", () => {
@@ -63,6 +63,22 @@ describe('layouts', () => {
     expect(readLayout({ kind: '2v', links: { crosshair: 'yes', interval: true } }, btc).links).toEqual({ crosshair: true, time: false, symbol: false, interval: true });
   });
 
+  it('keeps where the splitters are, within bounds, through other layouts and a save', () => {
+    const l = withSizes(withKind(readLayout(undefined, btc), '4'), { col: 0.62 });
+    expect(l.sizes).toEqual({ col: 0.62, row: 0.5 });
+    expect(withKind(l, '2v').sizes).toEqual(l.sizes);
+    expect(readLayout(JSON.parse(JSON.stringify(l)), btc).sizes).toEqual(l.sizes);
+    expect(withSizes(l, { row: 0.01 }).sizes.row).toBe(0.15);
+    expect(readLayout({ kind: '2h', sizes: { col: 'x', row: 2 } }, btc).sizes).toEqual({ col: 0.5, row: 0.85 });
+  });
+
+  it('makes the grid from the splitters', () => {
+    expect(gridTemplate('1', { col: 0.3, row: 0.7 })).toBe('minmax(0, 1fr) / minmax(0, 1fr)');
+    expect(gridTemplate('2v', { col: 0.3, row: 0.7 })).toBe('minmax(0, 1fr) / minmax(0, 0.3fr) minmax(0, 0.7fr)');
+    expect(gridTemplate('2h', { col: 0.3, row: 0.7 })).toBe('minmax(0, 0.7fr) minmax(0, 0.3fr) / minmax(0, 1fr)');
+    expect(gridTemplate('4', { col: 0.5, row: 0.5 })).toBe('minmax(0, 0.5fr) minmax(0, 0.5fr) / minmax(0, 0.5fr) minmax(0, 0.5fr)');
+  });
+
   it('only makes a shown panel active', () => {
     const two = withKind(readLayout(undefined, btc), '2v');
     expect(withActive(two, 1).active).toBe(1);
@@ -81,7 +97,7 @@ describe('tabs with layouts', () => {
     saveTabs(tabs, storage);
 
     const again = loadTabs(btc, storage);
-    expect(tabLayout(again.tabs[0])).toEqual({ kind: '2v', links: { crosshair: true, time: false, symbol: false, interval: false }, active: 1, panels: [btc, gold] });
+    expect(tabLayout(again.tabs[0])).toEqual({ kind: '2v', links: { crosshair: true, time: false, symbol: false, interval: false }, sizes: { col: 0.5, row: 0.5 }, active: 1, panels: [btc, gold] });
 
     const copied = addTab(again, again.tabs[0]);
     expect(copied.tabs).toHaveLength(2);

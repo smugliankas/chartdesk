@@ -46,6 +46,7 @@ export function renderSnapshot(chart: IChartApi, info: SnapshotInfo): HTMLCanvas
   ctx.fillText(info.title, x, y);
   x += ctx.measureText(info.title).width + 14;
 
+  const right = cssWidth - 12;
   const c = info.candle;
   if (c) {
     const color = c.close >= c.open ? info.up : info.down;
@@ -56,29 +57,70 @@ export function renderSnapshot(chart: IChartApi, info: SnapshotInfo): HTMLCanvas
       ['L', c.low],
       ['C', c.close],
     ] as const) {
+      const text = info.formatPrice(value);
+      // A narrow chart (a split layout's): what doesn't fit is left out, never drawn over.
+      if (x + ctx.measureText(`${label} ${text}`).width > right) break;
       ctx.fillStyle = info.text;
       ctx.fillText(label, x, y);
       x += ctx.measureText(label).width + 4;
-      const text = info.formatPrice(value);
       ctx.fillStyle = color;
       ctx.fillText(text, x, y);
       x += ctx.measureText(text).width + 10;
     }
   }
 
-  // Right side: the app name and when the image was made.
+  // Right side: the app name and when the image was made, where there is room for them.
   const when = formatDateTime(Date.now() / 1000);
   ctx.font = `12px ${FONT}`;
+  const whenWidth = ctx.measureText(when).width;
+  ctx.font = `600 12px ${FONT}`;
+  const markWidth = ctx.measureText('ChartDesk').width;
   ctx.textAlign = 'right';
   ctx.globalAlpha = 0.65;
   ctx.fillStyle = info.text;
-  const right = cssWidth - 12;
-  ctx.fillText(when, right, y);
-  const whenWidth = ctx.measureText(when).width;
-  ctx.font = `600 12px ${FONT}`;
-  ctx.fillText('ChartDesk', right - whenWidth - 10, y);
+  if (right - whenWidth - 10 - markWidth >= x + 6) {
+    ctx.font = `12px ${FONT}`;
+    ctx.fillText(when, right, y);
+    ctx.font = `600 12px ${FONT}`;
+    ctx.fillText('ChartDesk', right - whenWidth - 10, y);
+  } else if (right - markWidth >= x + 6) {
+    ctx.fillText('ChartDesk', right, y);
+  }
   ctx.restore();
 
+  return out;
+}
+
+/** One panel's image (from renderSnapshot) and where its chart is on screen. */
+export interface LayoutShot {
+  image: HTMLCanvasElement;
+  rect: { left: number; top: number; width: number; height: number };
+}
+
+/**
+ * A split layout as one image: each panel's image (its header over its chart) where the panel
+ * is, the rows moved down by the headers above them, on `gap` (the hairlines between panels).
+ */
+export function renderLayoutSnapshot(shots: LayoutShot[], gap: string): HTMLCanvasElement {
+  const left = Math.min(...shots.map((s) => s.rect.left));
+  const top = Math.min(...shots.map((s) => s.rect.top));
+  const right = Math.max(...shots.map((s) => s.rect.left + s.rect.width));
+  const bottom = Math.max(...shots.map((s) => s.rect.top + s.rect.height));
+  const rows = [...new Set(shots.map((s) => Math.round(s.rect.top)))].sort((a, b) => a - b);
+  const scale = shots[0].image.width / shots[0].rect.width;
+
+  const out = document.createElement('canvas');
+  out.width = Math.round((right - left) * scale);
+  out.height = Math.round((bottom - top + HEADER * rows.length) * scale);
+  const ctx = out.getContext('2d')!;
+  ctx.fillStyle = gap;
+  ctx.fillRect(0, 0, out.width, out.height);
+  for (const s of shots) {
+    const row = rows.indexOf(Math.round(s.rect.top));
+    const x = (s.rect.left - left) * scale;
+    const y = (s.rect.top - top + HEADER * row) * scale;
+    ctx.drawImage(s.image, Math.round(x), Math.round(y));
+  }
   return out;
 }
 

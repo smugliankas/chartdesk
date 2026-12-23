@@ -20,19 +20,26 @@ export async function seed(page: Page, state: Record<string, unknown>): Promise<
   }, entries);
 }
 
-/** Changes the saved indicators (settings the dialog would take many clicks for), then reloads. */
-export async function editIndicators(page: Page, edit: (list: Record<string, unknown>[]) => void): Promise<void> {
-  const list = JSON.parse((await page.evaluate(() => localStorage.getItem('chartdesk:indicators'))) ?? '[]') as Record<string, unknown>[];
+/**
+ * Changes the saved indicators (settings the dialog would take many clicks for), then reloads.
+ * `key`: another chart panel's (chartdesk:indicators:2 for the second of a split layout).
+ */
+export async function editIndicators(page: Page, edit: (list: Record<string, unknown>[]) => void, key = 'chartdesk:indicators'): Promise<void> {
+  const list = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), key)) ?? '[]') as Record<string, unknown>[];
   edit(list);
-  await page.evaluate((v) => localStorage.setItem('chartdesk:indicators', v), JSON.stringify(list));
+  await page.evaluate(([k, v]) => localStorage.setItem(k, v), [key, JSON.stringify(list)]);
   await page.reload();
 }
 
 /** Only the previous day's high and low: the week's would crowd the picture. */
-export async function dayLevelsOnly(page: Page): Promise<void> {
-  await editIndicators(page, (list) => {
-    for (const c of list) if (c.kind === 'levels') for (const l of c.levels as { period: string; on: boolean }[]) l.on = l.period === 'day';
-  });
+export async function dayLevelsOnly(page: Page, key?: string): Promise<void> {
+  await editIndicators(
+    page,
+    (list) => {
+      for (const c of list) if (c.kind === 'levels') for (const l of c.levels as { period: string; on: boolean }[]) l.on = l.period === 'day';
+    },
+    key,
+  );
 }
 
 export async function addIndicator(page: Page, name: string): Promise<void> {

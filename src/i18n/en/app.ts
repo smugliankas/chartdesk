@@ -67,4 +67,7 @@ export default {
   syncTime: 'Time',
   syncSymbol: 'Symbol',
   syncInterval: 'Timeframe',
+  splitter: 'Drag to resize the charts, double-click to make them equal',
+  maximizeChart: 'Maximize chart',
+  restoreLayout: 'Restore layout',
 };

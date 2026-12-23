@@ -34,9 +34,29 @@ export interface LayoutLinks {
 
 export const DEFAULT_LINKS: LayoutLinks = { crosshair: true, time: false, symbol: false, interval: false };
 
+/**
+ * Where the splitters are: the left column's share of the width (two side by side, four) and
+ * the top row's share of the height (two stacked, four).
+ */
+export interface LayoutSizes {
+  col: number;
+  row: number;
+}
+
+export const DEFAULT_SIZES: LayoutSizes = { col: 0.5, row: 0.5 };
+
+/** No panel narrower or lower than this share of the window. */
+export const MIN_SHARE = 0.15;
+
+/** A share kept between MIN_SHARE and 1 − MIN_SHARE. */
+export function clampShare(share: number): number {
+  return Math.min(1 - MIN_SHARE, Math.max(MIN_SHARE, share));
+}
+
 export interface TabLayout {
   kind: LayoutKind;
   links: LayoutLinks;
+  sizes: LayoutSizes;
   /** The panel the top bar shows, 0 to 3. */
   active: number;
   /**
@@ -84,7 +104,13 @@ export function readLayout(saved: unknown, chart: PanelChart): TabLayout {
     const v = savedLinks[k];
     if (typeof v === 'boolean') links[k] = v;
   }
-  const layout = { kind, links, active, panels };
+  const savedSizes = x.sizes && typeof x.sizes === 'object' ? (x.sizes as Record<string, unknown>) : {};
+  const sizes = { ...DEFAULT_SIZES };
+  for (const k of Object.keys(sizes) as (keyof LayoutSizes)[]) {
+    const v = savedSizes[k];
+    if (typeof v === 'number' && Number.isFinite(v)) sizes[k] = clampShare(v);
+  }
+  const layout = { kind, links, sizes, active, panels };
   if (!shownPanels(layout).includes(active)) layout.active = 0;
   layout.panels[layout.active] = chartOf(chart);
   return layout;
@@ -96,7 +122,7 @@ export function readLayout(saved: unknown, chart: PanelChart): TabLayout {
  */
 export function withKind(layout: TabLayout, kind: LayoutKind): TabLayout {
   const panels = layout.panels.map(chartOf);
-  const next: TabLayout = { kind, links: { ...layout.links }, active: layout.active, panels };
+  const next: TabLayout = { kind, links: { ...layout.links }, sizes: { ...layout.sizes }, active: layout.active, panels };
   if (!shownPanels(next).includes(next.active)) next.active = 0;
   while (panels.length < panelCount(kind)) panels.push(chartOf(layout.panels[layout.active]));
   return next;
@@ -119,6 +145,23 @@ export function withLink(layout: TabLayout, link: keyof LayoutLinks, on: boolean
   return { ...layout, links: { ...layout.links, [link]: on } };
 }
 
+/** The grid of a layout (CSS grid-template), with its splitters where they are. */
+export function gridTemplate(kind: LayoutKind, sizes: LayoutSizes): string {
+  const split = (share: number) => `minmax(0, ${round(share)}fr) minmax(0, ${round(1 - share)}fr)`;
+  const whole = 'minmax(0, 1fr)';
+  const rows = kind === '2h' || kind === '4' ? split(sizes.row) : whole;
+  const cols = kind === '2v' || kind === '4' ? split(sizes.col) : whole;
+  return `${rows} / ${cols}`;
+}
+
+const round = (n: number) => Math.round(n * 10_000) / 10_000;
+
+/** The layout with a splitter moved (or put back in the middle). */
+export function withSizes(layout: TabLayout, sizes: Partial<LayoutSizes>): TabLayout {
+  const next = { ...layout.sizes, ...sizes };
+  return { ...layout, sizes: { col: clampShare(next.col), row: clampShare(next.row) } };
+}
+
 /** Whether the links are the usual ones (a tab saves none then). */
 export function defaultLinks(links: LayoutLinks): boolean {
   return (Object.keys(DEFAULT_LINKS) as (keyof LayoutLinks)[]).every((k) => links[k] === DEFAULT_LINKS[k]);
@@ -126,5 +169,11 @@ export function defaultLinks(links: LayoutLinks): boolean {
 
 /** Whether two layouts show the same: same kind, links, panels and charts. */
 export function sameLayout(a: TabLayout, b: TabLayout): boolean {
-  return a.kind === b.kind && a.active === b.active && JSON.stringify(a.links) === JSON.stringify(b.links) && JSON.stringify(a.panels) === JSON.stringify(b.panels);
+  return (
+    a.kind === b.kind &&
+    a.active === b.active &&
+    JSON.stringify(a.links) === JSON.stringify(b.links) &&
+    JSON.stringify(a.sizes) === JSON.stringify(b.sizes) &&
+    JSON.stringify(a.panels) === JSON.stringify(b.panels)
+  );
 }

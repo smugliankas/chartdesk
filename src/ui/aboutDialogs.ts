@@ -2,6 +2,7 @@ import { $, isTyping } from '../app/dom';
 import { REPLAY_STEP_KEYS } from '../replay';
 import { AUTO_SCALE_KEYS, FULLSCREEN_KEYS } from './fullscreen';
 import { SNAPSHOT_COPY_KEYS, SNAPSHOT_DOWNLOAD_KEYS } from './snapshotMenu';
+import { MAXIMIZE_KEYS } from '../layout/splitters';
 import { IS_DESKTOP } from '../desktop';
 import { tabShortcuts } from './tabKeys';
 import { ALT, HOLD, ICONS, MOD, TOOLS } from './tools';
@@ -35,6 +36,7 @@ function shortcutGroups(): [string, [string, string][]][] {
         [`${ALT}A`, t('about.alertAtCursor')],
         [AUTO_SCALE_KEYS, t('about.autoScale')],
         [FULLSCREEN_KEYS, t('about.fullScreen')],
+        [MAXIMIZE_KEYS, t('about.maximize')],
         [SNAPSHOT_DOWNLOAD_KEYS, t('about.downloadImage')],
         [SNAPSHOT_COPY_KEYS, t('about.copyImage')],
         ['Esc', t('about.escape')],

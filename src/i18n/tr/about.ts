@@ -35,6 +35,7 @@ export default {
   fullScreen: 'Tam ekran',
   downloadImage: 'Grafik görüntüsünü indir',
   copyImage: 'Grafik görüntüsünü kopyala',
+  maximize: 'Bölünmüş düzende grafiği büyüt ve geri al',
   escape: 'İmleç / iptal; tam ekranda, iptal edilecek bir şey yoksa çıkar',
   thisList: 'Bu liste',
   nextBar: 'Sonraki mum',

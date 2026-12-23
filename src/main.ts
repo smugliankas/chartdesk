@@ -22,7 +22,8 @@ import type { DrawingManager } from './drawings/DrawingManager';
 import { initDrawingStorage } from './drawings/storage';
 import { ChartPanel, type PanelHost } from './layout/ChartPanel';
 import { followActive } from './layout/follow';
-import { LAYOUT_KINDS, MAX_PANELS, sameLayout, shownPanels, withActive, withChart, withKind, withLink, type LayoutKind, type LayoutLinks, type TabLayout } from './layout/layouts';
+import { MAXIMIZE_KEYS, setupSplitters } from './layout/splitters';
+import { gridTemplate, LAYOUT_KINDS, MAX_PANELS, withSizes, sameLayout, shownPanels, withActive, withChart, withKind, withLink, type LayoutKind, type LayoutLinks, type TabLayout } from './layout/layouts';
 import { IS_MAC } from './platform';
 import { csv, getProvider, PROVIDERS, type DataProvider, type SymbolInfo } from './providers';
 import { candleCache } from './providers/candleCache';
@@ -537,11 +538,18 @@ window.addEventListener('keydown', (e) => {
 
 // --- chart image ---------------------------------------------------------------------
 
+function describePanel(p: ChartPanel): { symbol: string; timeframe: string; source: string } {
+  return { symbol: p.symbol, timeframe: TF_LABELS[p.timeframe], source: shortSourceName(p.provider.id) };
+}
+
 setupSnapshot({
   button: $<HTMLButtonElement>('snapshot'),
   cc,
   drawings,
-  describe: () => ({ symbol: active.symbol, timeframe: TF_LABELS[active.timeframe], source: shortSourceName(active.provider.id) }),
+  describe: () => describePanel(active),
+  // A split layout is one image of every chart, as TradingView's is (one maximized chart: that one).
+  layout: () => (maximized ? [] : shownPanelList().map((p) => ({ cc: p.cc, drawings: p.drawings, describe: () => describePanel(p) }))),
+  gap: () => getComputedStyle(chartWrap).backgroundColor,
   report: (text) => status.set(text),
   fail: (err) => status.error(err),
 });
@@ -627,6 +635,14 @@ layoutButton.addEventListener('click', () => {
     [
       ...LAYOUT_KINDS.map((kind) => ({ label: LAYOUT_NAMES[kind], icon: LAYOUT_ICONS[kind], checked: kind === layout.kind, action: () => setLayoutKind(kind) })),
       null,
+      {
+        label: t(maximized ? 'app.restoreLayout' : 'app.maximizeChart'),
+        icon: maximized ? ICONS.exitFullscreen : ICONS.fullscreen,
+        shortcut: MAXIMIZE_KEYS,
+        disabled: layout.kind === '1',
+        action: toggleMaximize,
+      },
+      null,
       { heading: t('app.syncHeading') },
       ...LINKS.map(([link, label]) => ({
         label: t(label),
@@ -699,16 +715,48 @@ function panelChartChanged(p: ChartPanel): void {
 /** Puts the panels of a layout in place, the others away (without loading anything). */
 function arrangePanels(): void {
   const shown = shownPanels(layout);
+  if (shown.length < 2) maximized = false;
   chartWrap.dataset.layout = layout.kind;
-  chartWrap.classList.toggle('split', shown.length > 1);
+  chartWrap.classList.toggle('split', shown.length > 1 && !maximized);
+  chartWrap.classList.toggle('maximized', maximized);
+  chartWrap.style.gridTemplate = gridTemplate(maximized ? '1' : layout.kind, layout.sizes);
   for (const p of panels) {
     const on = shown.includes(p.index);
     p.el.classList.toggle('hidden', !on);
     if (!on) p.park();
   }
   setActivePanel(panels[layout.active]);
+  // Maximized: only the active panel shows; the others keep their charts and live prices.
+  for (const p of panels) p.el.classList.toggle('behind', maximized && p !== active);
   layoutButton.innerHTML = LAYOUT_ICONS[layout.kind];
+  splitters.sync();
 }
+
+/** One chart of a split layout over the whole space, or the layout back (not saved: a quick look). */
+let maximized = false;
+
+function toggleMaximize(): void {
+  if (shownPanels(layout).length < 2 && !maximized) return;
+  maximized = !maximized;
+  arrangePanels();
+}
+
+const splitters = setupSplitters({
+  wrap: chartWrap,
+  layout: () => layout,
+  away: () => maximized,
+  preview: (sizes) => (chartWrap.style.gridTemplate = gridTemplate(layout.kind, sizes)),
+  commit: (sizes) => {
+    saveLayout(withSizes(layout, sizes));
+    arrangePanels();
+  },
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || !e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || isTyping(e.target)) return;
+  e.preventDefault();
+  toggleMaximize();
+});
 
 /** Shows a layout: its panels in place, each with its chart (loaded when it changed). */
 function showLayout(next: TabLayout): void {
@@ -717,6 +765,7 @@ function showLayout(next: TabLayout): void {
   if (exiting && replay.isSelecting) replay.cancelSelecting();
   const leaveReplay = exiting && replay.active;
   layout = next;
+  maximized = false;
   arrangePanels();
   for (const i of shownPanels(layout)) panels[i].show(layout.panels[i], { load: !(leaveReplay && i === 0) });
   if (leaveReplay) replay.exit(); // leaving the replay loads the first panel's chart

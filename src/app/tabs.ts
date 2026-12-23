@@ -78,7 +78,7 @@ function withLayout(tab: ChartTab, layout: TabLayout | undefined): ChartTab {
   if (!layout) return rest;
   const chart = chartOf(layout.panels[layout.active]);
   const single = layout.kind === '1' && layout.active === 0 && layout.panels.length === 1 && defaultLinks(layout.links);
-  return single ? { ...rest, ...chart } : { ...rest, ...chart, layout: { kind: layout.kind, links: { ...layout.links }, active: layout.active, panels: layout.panels.map(chartOf) } };
+  return single ? { ...rest, ...chart } : { ...rest, ...chart, layout: { kind: layout.kind, links: { ...layout.links }, sizes: { ...layout.sizes }, active: layout.active, panels: layout.panels.map(chartOf) } };
 }
 
 /** The active tab with another layout (another kind, panel charts or active panel). */

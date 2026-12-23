@@ -33,6 +33,7 @@ export default {
   fullScreen: 'Full screen',
   downloadImage: 'Download chart image',
   copyImage: 'Copy chart image',
+  maximize: 'Maximize the chart in a split layout, and back',
   escape: 'Cursor / cancel; in full screen, exits when there is nothing to cancel',
   thisList: 'This list',
   nextBar: 'Next bar',

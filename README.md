@@ -36,6 +36,10 @@ gaps, liquidity), and it follows TradingView's habits, so it feels familiar from
 - Charts you opened before appear at once, from a small store of their latest bars on your
   computer (at most 40 MB, see Settings → Backup); the newest bars follow a moment later.
 - Chart tabs, and a watchlist with live prices and 24h change, in sections of your own.
+- **Two or four charts side by side** in one tab: one symbol from 4h down to 1m, or gold next to
+  silver for SMT. Each chart has its own indicators; drawings follow the symbol into every chart
+  of it. The crosshair, the time, the symbol and the timeframe can be linked; the lines between
+  the charts drag; one chart can be maximized for a moment (`Alt/⌥` + `Enter`).
 - Every symbol with a small icon: a forex pair's two flags, a coin's logo, and badges of our own
   for gold, silver, indices, oil, gas and stocks.
 - In the desktop app, tabs from the keyboard: `⌘1`…`⌘9`, `Ctrl+Tab`, `⌘T`, `⌘W` (`Ctrl` on Windows).
@@ -67,6 +71,7 @@ gaps, liquidity), and it follows TradingView's habits, so it feels familiar from
 ### Bar replay and trading
 
 - Pick a bar and play the chart forward from it, at your speed or bar by bar.
+- In a split layout every chart follows the replay's clock: the 4h bar forms as the 15m plays.
 - **Trade while the past plays**: at the market or at a price, with a stop loss and a target you
   can drag on the chart, sized by the dollars you risk. A long or short position drawing becomes
   an order from its right-click menu.
@@ -87,7 +92,7 @@ gaps, liquidity), and it follows TradingView's habits, so it feels familiar from
 - Drawings, alerts, watchlist and settings are kept on your computer only. Back them all up to
   one file and restore it on another computer (sign-ins and the Telegram bot token are never
   in it).
-- Chart images: download as PNG or copy to paste anywhere.
+- Chart images: download as PNG or copy to paste anywhere (a split layout as one image).
 - Dark and light themes; candle, background, grid and text colors; text size; a countdown to the
   bar's close.
 - In English or Turkish (Settings → Appearance → Language); the first start follows your
@@ -111,6 +116,11 @@ Trading in bar replay: an order from the ticket, then the bars play until the ta
 Every trade in R and dollars:
 
 ![Bar replay on NAS100 with four closed trades, one open with its stop and target on the chart, and the Trades view](docs/showcase/replay-trading.png)
+
+Four charts in one tab: gold on 4h and 15m (the same drawings in both), silver and NAS100 next
+to them, the crosshair on the same moment in every chart:
+
+![A split layout of four charts: gold on 4 hours and on 15 minutes with killzones and a fair value gap, silver on 15 minutes and NAS100 hourly, the crosshair at the same time in each](docs/showcase/split-layout.png)
 
 Supertrend and Volume Profile on the chart, RSI and MACD in their own panes:
 
@@ -144,6 +154,7 @@ Press `?` in the app for the list.
 | `⇧⌘S` / `Ctrl` + `Shift` + `S` | Copy chart image |
 | `Esc` | Cursor / cancel (in full screen: exits when there is nothing to cancel) |
 | `⇧F` / `Shift` + `F` | Full screen |
+| `Alt/⌥` + `Enter` | Maximize the chart in a split layout, and back |
 | `⇧A` / `Shift` + `A` | Auto-fit the price scale on / off |
 | `Space` | Replay: play / pause |
 | `⇧→` / `Shift` + `→` | Replay: next bar |
