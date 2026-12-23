@@ -21,16 +21,18 @@ export interface PanelChart {
 
 /**
  * What the panels share (TradingView's "Sync in layout"): the crosshair (on the same time in
- * every panel), the symbol (top-down: one symbol on several timeframes) and the timeframe (SMT:
- * several symbols on one timeframe).
+ * every panel), the time (scrolling one panel scrolls the others to the same time), the symbol
+ * (top-down: one symbol on several timeframes) and the timeframe (SMT: several symbols on one
+ * timeframe).
  */
 export interface LayoutLinks {
   crosshair: boolean;
+  time: boolean;
   symbol: boolean;
   interval: boolean;
 }
 
-export const DEFAULT_LINKS: LayoutLinks = { crosshair: true, symbol: false, interval: false };
+export const DEFAULT_LINKS: LayoutLinks = { crosshair: true, time: false, symbol: false, interval: false };
 
 export interface TabLayout {
   kind: LayoutKind;

@@ -22,7 +22,7 @@ function memoryStorage(): Storage {
 
 describe('layouts', () => {
   it('reads a tab from before layouts as one chart, its own', () => {
-    expect(readLayout(undefined, btc)).toEqual({ kind: '1', links: { crosshair: true, symbol: false, interval: false }, active: 0, panels: [btc] });
+    expect(readLayout(undefined, btc)).toEqual({ kind: '1', links: { crosshair: true, time: false, symbol: false, interval: false }, active: 0, panels: [btc] });
   });
 
   it("takes the tab's chart for the active panel and fills missing panels with it", () => {
@@ -58,9 +58,9 @@ describe('layouts', () => {
 
   it('keeps its links, the crosshair on by default, through other layouts and a save', () => {
     const l = withLink(withKind(readLayout(undefined, btc), '4'), 'symbol', true);
-    expect(withKind(l, '2h').links).toEqual({ crosshair: true, symbol: true, interval: false });
+    expect(withKind(l, '2h').links).toEqual({ crosshair: true, time: false, symbol: true, interval: false });
     expect(readLayout(JSON.parse(JSON.stringify(l)), btc).links).toEqual(l.links);
-    expect(readLayout({ kind: '2v', links: { crosshair: 'yes', interval: true } }, btc).links).toEqual({ crosshair: true, symbol: false, interval: true });
+    expect(readLayout({ kind: '2v', links: { crosshair: 'yes', interval: true } }, btc).links).toEqual({ crosshair: true, time: false, symbol: false, interval: true });
   });
 
   it('only makes a shown panel active', () => {
@@ -81,7 +81,7 @@ describe('tabs with layouts', () => {
     saveTabs(tabs, storage);
 
     const again = loadTabs(btc, storage);
-    expect(tabLayout(again.tabs[0])).toEqual({ kind: '2v', links: { crosshair: true, symbol: false, interval: false }, active: 1, panels: [btc, gold] });
+    expect(tabLayout(again.tabs[0])).toEqual({ kind: '2v', links: { crosshair: true, time: false, symbol: false, interval: false }, active: 1, panels: [btc, gold] });
 
     const copied = addTab(again, again.tabs[0]);
     expect(copied.tabs).toHaveLength(2);

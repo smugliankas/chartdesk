@@ -13,7 +13,12 @@
   crosshair (on by default) shows the same time in every panel, with that bar's prices in each
   legend, so highs and lows can be compared side by side; on the same symbol the price line
   too. Symbol (one symbol on every panel, for top-down analysis) and Timeframe (every panel on
-  one timeframe, for SMT) are off until turned on.
+  one timeframe, for SMT) are off until turned on. Time (off until turned on): scrolling or
+  zooming one panel brings the others to the same time, each keeping its own zoom.
+- Bar replay in a split layout: the other panels follow the replay's clock, showing only what
+  had happened by then. On the same symbol at a longer timeframe the bar still forming is built
+  from the replay's bars, as it would have looked. The other panels can be made active during a
+  replay (to draw on the 4h while replaying the 15m); drawings made in one show in the others.
 - Charts appear at once. A chart you opened before (on a symbol pick, a tab switch, another
   timeframe or at start) is drawn right away from its latest bars kept on this computer, and
   the newest bars from its source are put over it a moment later. With cTrader the chart is

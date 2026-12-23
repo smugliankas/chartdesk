@@ -100,17 +100,37 @@ let tabs: TabsState = loadTabs({
 /** The active tab's layout: which panels show, their charts and the active one. */
 let layout: TabLayout = tabLayout(activeTab(tabs));
 
+/** The panel the mouse last pressed or scrolled in: with the time link, the others follow its view. */
+let driver: ChartPanel | null = null;
+
 const panelHost: PanelHost = {
   alerts,
   status,
   isActive: (p) => p === active,
   // Bar replay runs on the first panel (the one at the left or top).
   replayOn: (p) => (p === first ? replay : null),
+  // The other panels follow its clock (synced replay).
+  replayClock: (p) => {
+    if (p === first || !replay.active) return null;
+    // The same symbol on a longer timeframe: its forming bar is built from the replay's bars.
+    const finer = p.provider.id === first.provider.id && p.symbol === first.symbol && TF_SECONDS[first.timeframe] < TF_SECONDS[p.timeframe];
+    return { clock: replay.time, finer: finer ? first.cc.candlesView() : null };
+  },
   chartChanged: (p) => panelChartChanged(p),
   chartShown: (p) => {
     // Another symbol ends a replay trading session; another timeframe redraws its marks.
     if (p === first) trading.chartChanged();
     if (p === active) watchlist.sync();
+    // Time sync: a new chart opens where the others are.
+    const lead = driver && driver !== p && shownPanelList().includes(driver) ? driver : active !== p ? active : null;
+    const at = layout.links.time && lead ? lead.viewAnchor() : null;
+    if (at) p.followView(at);
+  },
+  // Time sync: scrolling or zooming the panel under the mouse brings the others to the same time.
+  rangeMoved: (p) => {
+    if (!layout.links.time || p !== driver) return;
+    const at = p.viewAnchor();
+    if (at) for (const q of shownPanelList()) if (q !== p) q.followView(at);
   },
   indicatorAlert: (p, config) => {
     // A replay's bars are the past: an alert on them would never see a live price.
@@ -173,7 +193,11 @@ for (const p of panels) {
   p.drawings.setMagnet(settings.magnet);
   p.drawings.setHidden(settings.drawingsHidden);
   // A press anywhere in a panel makes it the active one (before the press does anything else).
-  p.el.addEventListener('pointerdown', () => activatePanel(p), true);
+  p.el.addEventListener('pointerdown', () => {
+    driver = p;
+    activatePanel(p);
+  }, true);
+  p.el.addEventListener('wheel', () => (driver = p), { capture: true, passive: true });
 }
 
 /** The active panel's drawings, chart and indicators, for the parts of the app made for one chart. */
@@ -207,7 +231,7 @@ replayButton.innerHTML = ICONS.replay;
 replayButton.title = t('app.replayButton');
 replayButton.addEventListener('click', () => {
   if (replay.isSelecting) return replay.cancelSelecting();
-  // The replay runs on the first panel: it becomes the active one, until the replay ends.
+  // The replay runs on the first panel (the others follow its clock): its bar is there.
   activatePanel(first);
   replay.startSelecting();
 });
@@ -215,6 +239,7 @@ replayButton.addEventListener('click', () => {
 function syncReplay(): void {
   replayButton.classList.toggle('active', replay.active || replay.isSelecting);
   first.replayChanged(replay.active);
+  for (const p of shownPanelList()) if (p !== first) p.followReplay(panelHost.replayClock(p));
   if (replay.active) status.ready();
   syncOrderTicket();
 }
@@ -616,8 +641,9 @@ layoutButton.addEventListener('click', () => {
   );
 });
 
-const LINKS: [keyof LayoutLinks, 'app.syncCrosshair' | 'app.syncSymbol' | 'app.syncInterval'][] = [
+const LINKS: [keyof LayoutLinks, 'app.syncCrosshair' | 'app.syncTime' | 'app.syncSymbol' | 'app.syncInterval'][] = [
   ['crosshair', 'app.syncCrosshair'],
+  ['time', 'app.syncTime'],
   ['symbol', 'app.syncSymbol'],
   ['interval', 'app.syncInterval'],
 ];
@@ -627,6 +653,8 @@ function setLink(link: keyof LayoutLinks, on: boolean): void {
   saveLayout(withLink(layout, link, on));
   if (on && link === 'symbol') followLinks({ provider: active.provider, symbol: active.symbol });
   if (on && link === 'interval') followLinks({ timeframe: active.timeframe });
+  const at = on && link === 'time' ? active.viewAnchor() : null;
+  if (at) for (const p of shownPanelList()) if (p !== active) p.followView(at);
 }
 
 /** The other shown panels take a change made on the active one (by the symbol or timeframe link). */
@@ -723,9 +751,9 @@ function syncActiveUi(): void {
   requestAnimationFrame(keepFloatingBarsClear);
 }
 
-/** A press in another panel makes it active (not during a replay: that stays on its panel). */
+/** A press in another panel makes it active (not while a replay's start bar is being picked). */
 function activatePanel(p: ChartPanel): void {
-  if (p === active || replay.active || replay.isSelecting || !shownPanels(layout).includes(p.index)) return;
+  if (p === active || replay.isSelecting || !shownPanels(layout).includes(p.index)) return;
   setActivePanel(p);
   saveLayout(withActive(layout, p.index));
   syncActiveUi();

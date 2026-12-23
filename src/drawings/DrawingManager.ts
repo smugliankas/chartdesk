@@ -176,10 +176,8 @@ export class DrawingManager implements DrawingSource {
 
   /** The symbol's drawings as saved, after another panel changed them; the selection keeps what is still there. */
   private reloadDrawings(): void {
-    const known = new Set(this.drawings.map((d) => d.id));
     this.drawings = loadDrawings(this.storageKey);
-    // In a replay, drawings made elsewhere could give away what comes next, like those already there.
-    if (this.replayHidden) this.replayHidden = new Set([...this.replayHidden, ...this.drawings.filter((d) => !known.has(d.id)).map((d) => d.id)]);
+    // In a replay every panel follows the same clock, so a drawing made in another panel meanwhile shows here too.
     const ids = new Set(this.drawings.map((d) => d.id));
     this.sel = this.sel.filter((id) => ids.has(id));
     this.changed();

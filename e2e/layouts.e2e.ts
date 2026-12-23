@@ -103,22 +103,44 @@ test('each panel has its own indicators; drawings on one symbol show in every pa
   await expect(panels.nth(1).locator('.indicator-title')).toHaveCount(0);
 });
 
-test('bar replay runs on the first panel and keeps it active until it ends', async ({ app }) => {
+test('bar replay runs on the first panel and every other panel follows its clock', async ({ app }) => {
   await pickLayout(app, 'Two charts stacked');
   const panels = shown(app);
-  await panels.nth(1).locator('.chart').click({ position: { x: 150, y: 100 } });
-  await expect(panels.nth(1)).toHaveClass(/active/);
+  const top = panels.nth(0);
+  const bottom = panels.nth(1);
+  // Top 15m (the replay's), bottom 1h of the same symbol.
+  await top.locator('.chart').click({ position: { x: 150, y: 100 } });
+  await app.locator('#timeframes button', { hasText: /^15m$/ }).click();
+  await expect(top.locator('.legend')).toContainText('BTCUSDT · 15m');
+  await bottom.locator('.chart').click({ position: { x: 150, y: 100 } });
+  await expect(bottom).toHaveClass(/active/);
+  await app.mouse.move(10, 10); // off the charts: the legends show their last bars
+  const close = async (panel: typeof top) => (await panel.locator('.legend').textContent())!.match(/C ([\d.]+)/)![1];
+  const liveClose = await close(bottom);
+
   await app.locator('#replay').click();
-  await expect(panels.nth(0)).toHaveClass(/active/);
+  await expect(top).toHaveClass(/active/);
   const area = await plotArea(app);
   await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * 0.5);
   await expect(app.locator('#replayBar')).toBeVisible();
-  // A click in the other panel leaves the replay's panel active.
-  await panels.nth(1).locator('.chart').click({ position: { x: 150, y: 100 } });
-  await expect(panels.nth(0)).toHaveClass(/active/);
+  await app.mouse.move(10, 10);
+  // The 1h panel stops at the replay's time: its forming bar closes where the 15m bar does.
+  await expect.poll(() => close(bottom)).toBe(await close(top));
+  expect(await close(bottom)).not.toBe(liveClose);
+  for (let i = 0; i < 5; i++) await app.keyboard.press('Shift+ArrowRight');
+  await expect.poll(() => close(bottom)).toBe(await close(top));
+
+  // The other panel can be made active in a replay (to draw on it, say); the replay stays on the first.
+  await bottom.locator('.chart').click({ position: { x: 150, y: 100 } });
+  await expect(bottom).toHaveClass(/active/);
+  await app.mouse.move(10, 10);
+  await app.keyboard.press('Shift+ArrowRight');
+  await expect.poll(() => close(bottom)).toBe(await close(top));
+
+  // Out of the replay, the 1h panel is live again.
   await app.locator('#replayBar .rp-exit').click();
-  await panels.nth(1).locator('.chart').click({ position: { x: 150, y: 100 } });
-  await expect(panels.nth(1)).toHaveClass(/active/);
+  await app.mouse.move(10, 10);
+  await expect.poll(() => close(bottom)).toBe(liveClose);
 });
 
 test('the crosshair shows the same time in every panel; symbol and timeframe can be linked', async ({ app }) => {
@@ -180,4 +202,42 @@ test('the crosshair shows the same time in every panel; symbol and timeframe can
   await app.locator('#timeframes button', { hasText: '15m' }).click();
   await expect(left.locator('.legend')).toContainText('BTCUSDT · 15m');
   await expect(right.locator('.legend')).toContainText('BTCUSDT · 15m');
+});
+
+test('with the time link, scrolling one panel brings the others to the same time', async ({ app }) => {
+  await pickLayout(app, 'Two charts side by side');
+  const panels = shown(app);
+  const left = panels.nth(0);
+  const right = panels.nth(1);
+  await right.locator('.chart').click({ position: { x: 150, y: 150 } });
+  await app.locator('#timeframes button', { hasText: /^4H$/ }).click();
+  await expect(right.locator('.legend')).toContainText('BTCUSDT · 4H');
+  const box = (await left.locator('.chart').boundingBox())!;
+  const drag = async () => {
+    await app.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5);
+    await app.mouse.down();
+    for (let i = 1; i <= 10; i++) await app.mouse.move(box.x + box.width * (0.3 + i * 0.04), box.y + box.height * 0.5);
+    await app.mouse.up();
+  };
+
+  // Without it the other panel stays at its latest bar.
+  await drag();
+  await expect(left.locator('.to-latest')).toBeVisible();
+  await expect(right.locator('.to-latest')).toBeHidden();
+  await left.locator('.to-latest').click();
+
+  await app.locator('#layoutButton').click();
+  await app.locator('.context-menu').getByText('Time', { exact: true }).click();
+  await drag();
+  await expect(right.locator('.to-latest')).toBeVisible();
+  // The time at the left panel's right edge is at the right panel's right edge too.
+  const rightBox = (await right.locator('.chart').boundingBox())!;
+  const scale = await right.locator('.chart').evaluate((el) => el.querySelector('table td:last-child')?.getBoundingClientRect().width ?? 0);
+  await app.mouse.move(box.x + box.width - scale - 5, box.y + box.height * 0.5);
+  await expect(right.locator('.crosshair-line.vertical')).toBeVisible();
+  const x = await right.locator('.crosshair-line.vertical').evaluate((el) => el.getBoundingClientRect().left);
+  expect(x - rightBox.x).toBeGreaterThan((rightBox.width - scale) * 0.9);
+  // Back to the latest bar: the other panel too.
+  await left.locator('.to-latest').click();
+  await expect(right.locator('.to-latest')).toBeHidden();
 });

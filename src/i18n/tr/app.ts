@@ -61,6 +61,7 @@ export default {
   layout4: 'Dört grafik',
   syncHeading: 'Düzende eşitle',
   syncCrosshair: 'Crosshair',
+  syncTime: 'Zaman',
   syncSymbol: 'Sembol',
   syncInterval: 'Zaman dilimi',
 } satisfies Dict<typeof en>;

@@ -23,6 +23,19 @@ import type { MenuEntry } from '../ui/contextMenu';
 import { setupCrosshair } from '../ui/crosshair';
 import { setupIndicatorLegend } from '../ui/indicators';
 import type { PanelChart } from './layouts';
+import { barsByClock, coversClock } from './replayFollow';
+
+export interface ViewAnchor {
+  /** The time at the view's right edge. */
+  time: number;
+  /** With the last bar on screen: the share of the view's width after it; null otherwise. */
+  liveShare: number | null;
+}
+
+export interface ReplayClock {
+  clock: number;
+  finer: readonly Candle[] | null;
+}
 
 /** What a chart panel needs from the app around it (main.ts). */
 export interface PanelHost {
@@ -32,6 +45,12 @@ export interface PanelHost {
   isActive(panel: ChartPanel): boolean;
   /** The bar replay, when it runs (or is being started) on this panel; null otherwise. */
   replayOn(panel: ChartPanel): Replay | null;
+  /**
+   * While the replay runs on another panel: its clock (the close time of its last bar) and, for
+   * the same symbol on a shorter timeframe, its bars (to build this chart's forming bar); null
+   * when no replay runs elsewhere.
+   */
+  replayClock(panel: ChartPanel): ReplayClock | null;
   /** The panel's chart (source, symbol or timeframe) changed: it is saved in the tab. */
   chartChanged(panel: ChartPanel): void;
   /** A new chart's bars are on screen (or a replay went on with them). */
@@ -43,6 +62,8 @@ export interface PanelHost {
   drawingEntries(panel: ChartPanel, d: Drawing): MenuEntry[];
   /** Whether another line that can be dragged is at this height (a replay trade's stop or target). */
   overTradeLine(panel: ChartPanel, y: number | null): boolean;
+  /** This chart's view moved (scrolled, zoomed, new bars). */
+  rangeMoved(panel: ChartPanel): void;
   /** The mouse moved on this panel's chart: the time and price under it, or nulls when it left. */
   crosshairMoved(panel: ChartPanel, time: number | null, price: number | null): void;
 }
@@ -189,6 +210,7 @@ export class ChartPanel {
     this.cc.chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
       this.controls.sync();
       if (range && range.from < 30) void this.loadOlder();
+      host.rangeMoved(this);
     });
 
     this.cc.chart.subscribeCrosshairMove((param) => {
@@ -312,6 +334,7 @@ export class ChartPanel {
   park(): void {
     this.saveChartToCache();
     this.cacheTarget = null;
+    this.followFull = null;
     ++this.loadSeq;
     this.loadedKey = '';
     this.stopLive?.();
@@ -327,11 +350,81 @@ export class ChartPanel {
 
   syncCountdown(): void {
     // No countdown in a replay: the bar on screen is not the live one.
-    this.countdown.setTimeframe(this.cc.appearance.countdown && !this.host.replayOn(this)?.active ? this.liveTimeframe : null);
+    this.countdown.setTimeframe(this.cc.appearance.countdown && !this.inReplay() ? this.liveTimeframe : null);
   }
 
   /** The legend's bar again (the last), unless the crosshair is on one. */
   refreshLegend(): void {
+    if (!this.crosshairOnBar) this.showLegend(this.cc.lastCandle);
+  }
+
+  /**
+   * Where this chart's view is, for the other panels to follow (time sync): the time at its right
+   * edge; when the last bar is on screen, instead the share of the view left empty after it (so
+   * every panel keeps its latest bar in view, whatever its timeframe).
+   */
+  viewAnchor(): ViewAnchor | null {
+    const r = this.cc.chart.timeScale().getVisibleLogicalRange();
+    const n = this.cc.barCount;
+    if (!r || n === 0 || r.to <= r.from) return null;
+    const last = n - 1;
+    return { time: this.cc.logicalToTime(r.to), liveShare: r.to >= last ? (r.to - last) / (r.to - r.from) : null };
+  }
+
+  /** Scrolls this chart to another panel's view (time sync), keeping its own zoom. */
+  followView(a: ViewAnchor): void {
+    const ts = this.cc.chart.timeScale();
+    const r = ts.getVisibleLogicalRange();
+    const n = this.cc.barCount;
+    if (!r || n === 0) return;
+    const width = r.to - r.from;
+    const to = a.liveShare !== null ? n - 1 + a.liveShare * width : this.cc.timeToLogical(a.time);
+    if (Math.abs(to - r.to) < 0.01) return;
+    this.cc.motion.stop();
+    ts.setVisibleLogicalRange({ from: to - width, to });
+  }
+
+  /** Whether this chart shows the past: the replay runs here, or on another panel and this one follows it. */
+  private inReplay(): boolean {
+    return !!this.host.replayOn(this)?.active || this.host.replayClock(this) !== null;
+  }
+
+  /** While the replay runs on another panel: all of this chart's bars; only those up to its clock are shown. */
+  private followFull: Candle[] | null = null;
+
+  /**
+   * Synced replay: the replay on another panel moved (or ended: null). This chart shows its bars
+   * up to the replay's clock, with the forming bar where the replay's own bars can build it.
+   */
+  followReplay(state: ReplayClock | null): void {
+    if (!state) {
+      if (this.followFull === null) return;
+      this.followFull = null;
+      this.replayChanged(false);
+      void this.load(); // the live chart again
+      return;
+    }
+    if (this.followFull === null) {
+      // Still loading: load() takes the replay's clock once its bars are in.
+      if (!this.loadedKey) return;
+      const all = this.cc.allCandles();
+      // The replay starts before this chart's first bar: load() fetches older bars up to it.
+      if (!coversClock(all, this.timeframe, state.clock)) {
+        void this.load();
+        return;
+      }
+      this.followFull = all;
+      this.replayChanged(true);
+    }
+    const bars = barsByClock(this.followFull, this.timeframe, state.clock, state.finer);
+    const view = this.cc.candlesView();
+    const n = view.length;
+    // A step: the same bars, the last one changed and maybe a few more: updated in place, the view stays.
+    if (n > 0 && bars.length >= n && bars.length - n <= 64 && bars[0].time === view[0].time && bars[n - 1].time === view[n - 1].time) {
+      for (let i = n - 1; i < bars.length; i++) if (i >= n || !sameBar(bars[i], view[i])) this.cc.update(bars[i]);
+    } else {
+      this.cc.setData(bars, TF_SECONDS[this.timeframe], this.cc.barsInView());
+    }
     if (!this.crosshairOnBar) this.showLegend(this.cc.lastCandle);
   }
 
@@ -357,8 +450,7 @@ export class ChartPanel {
 
   /** Keeps the chart's latest bars, so it appears at once when it is opened again. */
   saveChartToCache(): void {
-    const replay = this.host.replayOn(this);
-    if (!this.cacheTarget || replay?.active || replay?.isSelecting || this.cc.barCount === 0) return;
+    if (!this.cacheTarget || this.inReplay() || this.host.replayOn(this)?.isSelecting || this.cc.barCount === 0) return;
     void candleCache.write(this.cacheTarget.key, this.cc.candlesView().slice(-this.cacheTarget.bars));
   }
 
@@ -433,8 +525,10 @@ export class ChartPanel {
     const done = this.startLoading();
     const key = cacheKey(provider.id, symbol, timeframe);
     const replay = this.host.replayOn(this);
+    const following = this.host.replayClock(this) !== null;
+    if (!following) this.followFull = null;
     // Not in a replay (it needs the bars up to its date) and not for a CSV file (already local).
-    const useCache = !replay?.active && provider !== csv;
+    const useCache = !replay?.active && !following && provider !== csv;
 
     try {
       // The source is asked at once; meanwhile a chart opened before is drawn from the cache.
@@ -460,6 +554,28 @@ export class ChartPanel {
         }
         replay.resume(candles, TF_SECONDS[timeframe]);
         this.chartShown(fresh);
+      } else if (following) {
+        // The replay runs on another panel: the bars up to its clock, older ones fetched until they reach it.
+        const clockNow = () => this.host.replayClock(this)?.clock ?? Infinity;
+        for (let page = 0; page < 40 && !coversClock(candles, timeframe, clockNow()) && provider.getCandlesBefore; page++) {
+          const older = await provider.getCandlesBefore(symbol, timeframe, candles[0].time, { panel });
+          if (seq !== this.loadSeq) return;
+          const add = older.filter((c) => c.time < candles[0].time);
+          if (add.length === 0) break;
+          candles = [...add, ...candles];
+        }
+        const state = this.host.replayClock(this);
+        if (!state) {
+          // The replay ended meanwhile: the live chart.
+          this.followFull = null;
+          this.showCandles(candles, fresh);
+        } else {
+          const starting = this.followFull === null;
+          this.followFull = candles;
+          this.cc.setData(barsByClock(candles, timeframe, state.clock, state.finer), TF_SECONDS[timeframe]);
+          this.chartShown(fresh);
+          if (starting) this.replayChanged(true);
+        }
       } else if (cached?.length && meetsCache(cached, candles)) {
         // The fresh bars go over the cached ones; the view stays where it is.
         this.cc.mergeRecent(candles);
@@ -482,7 +598,7 @@ export class ChartPanel {
         this.syncCountdown();
         this.stopLive = provider.subscribe(symbol, timeframe, (c) => {
           if (seq !== this.loadSeq) return;
-          if (this.host.replayOn(this)?.active) {
+          if (this.inReplay()) {
             // Alerts keep watching the live price; the chart stays in the past.
             this.host.alerts.observe(provider.id, symbol, c.close);
             return;
@@ -507,13 +623,13 @@ export class ChartPanel {
    * network change, or when the live feed skipped bars, so no hole is left in the chart.
    */
   async refreshRecent(): Promise<void> {
-    if (this.refreshing || this.host.replayOn(this)?.active || !this.liveTimeframe || this.cc.barCount === 0) return;
+    if (this.refreshing || this.inReplay() || !this.liveTimeframe || this.cc.barCount === 0) return;
     const seq = this.loadSeq;
     const { provider, symbol, timeframe } = this.chart;
     this.refreshing = true;
     try {
       const recent = await provider.getCandles(symbol, timeframe, { panel: this.index });
-      if (seq !== this.loadSeq || this.host.replayOn(this)?.active) return;
+      if (seq !== this.loadSeq || this.inReplay()) return;
       this.cc.mergeRecent(recent);
       this.showLegend(this.cc.lastCandle);
     } catch {
@@ -538,6 +654,8 @@ export class ChartPanel {
       const added = this.cc.prependData(older);
       const replay = this.host.replayOn(this);
       if (replay?.active) replay.prepend(older);
+      const full = this.followFull;
+      if (full) this.followFull = [...older.filter((c) => !full.length || c.time < full[0].time), ...full];
       if (added === 0) this.historyDone = true;
       this.status.ready();
     } catch (err) {
@@ -562,4 +680,8 @@ export class ChartPanel {
     // Symbol names come from user input or file names, so set them as text, never as HTML.
     el.querySelector('b')!.textContent = `${this.symbol} · ${TF_LABELS[this.timeframe]}`;
   }
+}
+
+function sameBar(a: Candle, b: Candle): boolean {
+  return a.time === b.time && a.open === b.open && a.high === b.high && a.low === b.low && a.close === b.close && a.volume === b.volume;
 }

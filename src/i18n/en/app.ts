@@ -64,6 +64,7 @@ export default {
   layout4: 'Four charts',
   syncHeading: 'Sync in layout',
   syncCrosshair: 'Crosshair',
+  syncTime: 'Time',
   syncSymbol: 'Symbol',
   syncInterval: 'Timeframe',
 };
