@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Softer corners on buttons, menus, cards and dialogs: drawn as superellipses, the continuous
+  corners Apple uses, so a side flows into its corner without a visible bend; pill buttons and
+  circles stay round.
+
 ## v0.15.1
 
 New drawing tools: anchored VWAP, anchored volume profile, path, highlighter, notes and arrow marks.
