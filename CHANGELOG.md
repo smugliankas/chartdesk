@@ -11,6 +11,10 @@
   a Clear button. Bar replay, live prices and alerts work as before.
 - A right-click while drawing (a line after its first point, a brush stroke, the ruler) no
   longer opens the menu and leaves the line stuck halfway: the drawing simply goes on.
+- cTrader: previous day, week and month highs and lows (PDH/PDL with several periods) all
+  show at once. Asking for them one after another used to cancel all but the last, which then
+  showed only minutes later; they no longer get in each other's way or hold up the chart's own
+  bars, and are dropped only when you pick another symbol.
 
 ## v0.14.0
 

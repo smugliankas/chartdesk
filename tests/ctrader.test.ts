@@ -343,6 +343,49 @@ describe('cTrader provider', () => {
     expect(periods).not.toContain(9);
   });
 
+  it("gets the previous day's, week's and month's bars asked for back to back beside the chart, the chart's own requests first", async () => {
+    const { provider, server } = setup({ accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 30 * 86400_000, accountId: 77 });
+    const day = Math.floor(Date.now() / 86_400_000) * 1440; // today, in minutes
+    const bar = (minutes: number) => ({ utcTimestampInMinutes: minutes, low: 109_000, deltaOpen: 10, deltaHigh: 50, deltaClose: 20, volume: 9 });
+    server.barsOf.set('1:1', [bar(day + 500)]);
+    server.barsOf.set('1:10', [bar(day + 240)]);
+    server.barsOf.set('1:12', [bar(day - 1440)]);
+    server.barsOf.set('1:13', [bar(day - 9 * 1440)]);
+    server.barsOf.set('1:14', [bar(day - 60 * 1440)]);
+    await provider.getCandles('EURUSD', '1m');
+    const levels = (['1d', '1w', '1M'] as const).map((tf) => provider.getCandles('EURUSD', tf, { beside: true }));
+    await tick();
+    // Another timeframe of the same symbol meanwhile: the levels are still wanted.
+    const chart = provider.getCandles('EURUSD', '4h');
+    const [d, w, m] = await Promise.all(levels);
+    expect(d[0].time).toBe((day - 1440) * 60);
+    expect(w[0].time).toBe((day - 9 * 1440) * 60);
+    expect(m[0].time).toBe((day - 60 * 1440) * 60);
+    expect((await chart)[0].time).toBe((day + 240) * 60);
+    const periods = server.sent.filter((msg) => msg.payloadType === PT.GET_TRENDBARS_REQ).map((msg) => msg.payload.period);
+    // The new chart's bars went ahead of the week's and month's, which were waiting.
+    expect(periods.indexOf(10)).toBeLessThan(periods.indexOf(13));
+    expect(periods.indexOf(10)).toBeLessThan(periods.indexOf(14));
+  }, 15_000);
+
+  it('drops the bars asked for beside the chart once another symbol is asked for', async () => {
+    const { provider, server } = setup({ accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 30 * 86400_000, accountId: 77 });
+    const hour = Math.floor(Date.now() / 3_600_000) * 60;
+    server.bars.set(1, [{ utcTimestampInMinutes: hour - 60, low: 109_000, deltaOpen: 10, deltaHigh: 50, deltaClose: 20, volume: 9 }]);
+    server.bars.set(41, [{ utcTimestampInMinutes: hour - 60, low: 400_000, deltaOpen: 10, deltaHigh: 50, deltaClose: 20, volume: 9 }]);
+    await provider.getCandles('EURUSD', '1m');
+    const day = provider.getCandles('EURUSD', '1d', { beside: true });
+    const week = provider.getCandles('EURUSD', '1w', { beside: true });
+    await tick();
+    const gold = provider.getCandles('XAUUSD', '1m');
+    await expect(day).rejects.toThrow(/another symbol/i);
+    await expect(week).rejects.toThrow(/another symbol/i);
+    await expect(gold).resolves.toHaveLength(1);
+    const periods = server.sent.filter((msg) => msg.payloadType === PT.GET_TRENDBARS_REQ).map((msg) => msg.payload.period);
+    expect(periods).not.toContain(12);
+    expect(periods).not.toContain(13);
+  });
+
   it('builds the current week from finished days, hours and minutes after the last finished week', async () => {
     const { provider, server } = setup({ accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 30 * 86400_000, accountId: 77 });
     const now = Date.now() / 60_000; // 10:30 UTC, in minutes

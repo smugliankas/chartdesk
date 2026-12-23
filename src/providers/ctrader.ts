@@ -1,5 +1,5 @@
 import type { Candle, Timeframe } from '../types';
-import type { BrokerAccount, DataProvider, Quote, SymbolInfo } from './types';
+import type { BrokerAccount, CandleOptions, DataProvider, Quote, SymbolInfo } from './types';
 import { onWake } from './wake';
 import { t } from '../i18n';
 
@@ -151,6 +151,13 @@ interface Stored {
   login?: number;
 }
 
+/** Whose history requests these are: the chart's own, or bars beside it; and when they are dropped. */
+interface Turn {
+  chart: boolean;
+  keep: () => boolean;
+  dropped: string;
+}
+
 interface LightSymbol {
   symbolId: number;
   symbolName?: string;
@@ -203,7 +210,11 @@ export class CTraderProvider implements DataProvider {
   private msgSeq = 0;
   /** Counts charts asked for; history requests of an older one are dropped before they go. */
   private chartSeq = 0;
-  private historyQueue: Promise<unknown> = Promise.resolve();
+  /** The symbol of the chart asked for last: bars fetched beside it are dropped once it changes. */
+  private chartSymbol: string | null = null;
+  /** History requests waiting for their turn, one at a time (the chart's own go first); see history(). */
+  private historyWaiting: { chart: boolean; run: () => Promise<void> }[] = [];
+  private historyBusy = false;
   private lastHistoryAt = 0;
   /** The bar being made, as built for the chart's history ("symbol:timeframe"). */
   private formingCache = new Map<string, Candle>();
@@ -248,9 +259,8 @@ export class CTraderProvider implements DataProvider {
 
   // --- DataProvider -----------------------------------------------------------------
 
-  async getCandles(symbol: string, tf: Timeframe): Promise<Candle[]> {
-    // A new chart: history requests still waiting for an older one are dropped.
-    const seq = ++this.chartSeq;
+  async getCandles(symbol: string, tf: Timeframe, opts?: CandleOptions): Promise<Candle[]> {
+    const turn = opts?.beside ? this.besideTurn(symbol) : this.newChartTurn(symbol);
     // cTrader's history ends with the last finished bar; the one being made only comes with the
     // live messages. So it is built here at once from the smaller finished bars under it, down to
     // the last full minute: the chart opens with it, and the live prices only move it on from there.
@@ -259,8 +269,8 @@ export class CTraderProvider implements DataProvider {
     // Bars of up to four hours start on the clock: ask for both at once.
     const guess = tf !== '1m' && len <= 14_400 ? Math.floor(now / len) * len : null;
     const [bars, guessed] = await Promise.all([
-      this.bars(symbol, tf, Date.now(), seq),
-      guess === null ? Promise.resolve(null) : this.formingBar(symbol, tf, guess, seq).catch(() => null),
+      this.bars(symbol, tf, Date.now(), turn),
+      guess === null ? Promise.resolve(null) : this.formingBar(symbol, tf, guess, turn).catch(() => null),
     ]);
     const last = bars.at(-1);
     let bar: Candle | null = null;
@@ -268,7 +278,7 @@ export class CTraderProvider implements DataProvider {
       // Where the broker's next bar starts, counted from its last one: days (and weeks, months)
       // often start at the broker's day change (e.g. 21:00 or 22:00 UTC), not at midnight.
       const start = nextBarStart(tf, last.time, now);
-      if (start !== null) bar = guessed && guessed.time === start ? guessed : await this.formingBar(symbol, tf, start, seq).catch(() => null);
+      if (start !== null) bar = guessed && guessed.time === start ? guessed : await this.formingBar(symbol, tf, start, turn).catch(() => null);
     }
     if (bar && (!last || bar.time > last.time)) bars.push(bar);
     else if (bar && last && bar.time === last.time) bars[bars.length - 1] = bar; // fresher than the server's copy
@@ -281,7 +291,7 @@ export class CTraderProvider implements DataProvider {
    * smaller bars: whole days, then whole hours, then whole minutes, each picking up where the
    * one before ended. Only the current minute is missing (the first live price fills it in).
    */
-  private async formingBar(symbol: string, tf: Timeframe, start: number, seq: number): Promise<Candle | null> {
+  private async formingBar(symbol: string, tf: Timeframe, start: number, turn: Turn): Promise<Candle | null> {
     const len = PERIOD_SECONDS[PERIODS[tf]];
     // Up to four hours, the minutes alone (240 at most); a day: hours, then minutes; weeks and
     // months: days, then hours, then minutes.
@@ -289,7 +299,7 @@ export class CTraderProvider implements DataProvider {
     const parts: Candle[] = [];
     let from = start;
     for (const period of levels) {
-      const got = await this.finishedBars(symbol, period, from, seq);
+      const got = await this.finishedBars(symbol, period, from, turn);
       if (got.length === 0) continue;
       parts.push(...got);
       from = got[got.length - 1].time + PERIOD_SECONDS[period];
@@ -306,7 +316,7 @@ export class CTraderProvider implements DataProvider {
   }
 
   /** The finished bars of one period from `start` (seconds) up to now, oldest first. */
-  private async finishedBars(symbol: string, period: number, start: number, seq: number): Promise<Candle[]> {
+  private async finishedBars(symbol: string, period: number, start: number, turn: Turn): Promise<Candle[]> {
     if (start * 1000 >= Date.now()) return [];
     const s = await this.find(symbol);
     const digits = await this.digitsOf(s.symbolId);
@@ -319,7 +329,7 @@ export class CTraderProvider implements DataProvider {
         toTimestamp: Date.now(),
         count: PAGE_SIZE,
       },
-      seq,
+      turn,
     );
     const now = Date.now() / 1000;
     return ((res.trendbar as RawTrendbar[] | undefined) ?? [])
@@ -330,7 +340,25 @@ export class CTraderProvider implements DataProvider {
   }
 
   getCandlesBefore(symbol: string, tf: Timeframe, beforeTime: number): Promise<Candle[]> {
-    return this.bars(symbol, tf, beforeTime * 1000 - 1, this.chartSeq);
+    // Older bars for the chart on screen: dropped, like its other requests, by a newer chart.
+    const seq = this.chartSeq;
+    return this.bars(symbol, tf, beforeTime * 1000 - 1, { chart: true, keep: () => seq === this.chartSeq, dropped: 'A newer chart was asked for.' });
+  }
+
+  /** A new chart: history requests still waiting for an older one are dropped. */
+  private newChartTurn(symbol: string): Turn {
+    const seq = ++this.chartSeq;
+    this.chartSymbol = symbol;
+    return { chart: true, keep: () => seq === this.chartSeq, dropped: 'A newer chart was asked for.' };
+  }
+
+  /**
+   * Bars fetched beside the chart (the previous day's, week's and month's highs and lows): they
+   * neither replace the chart nor are replaced by its next timeframe, wait behind its own
+   * requests, and are dropped once a chart of another symbol is asked for.
+   */
+  private besideTurn(symbol: string): Turn {
+    return { chart: false, keep: () => this.chartSymbol === symbol, dropped: 'Another symbol was asked for.' };
   }
 
   async searchSymbols(query: string): Promise<SymbolInfo[]> {
@@ -454,7 +482,7 @@ export class CTraderProvider implements DataProvider {
 
   // --- history ------------------------------------------------------------------------
 
-  private async bars(symbol: string, tf: Timeframe, to: number, seq: number): Promise<Candle[]> {
+  private async bars(symbol: string, tf: Timeframe, to: number, turn: Turn): Promise<Candle[]> {
     const s = await this.find(symbol);
     const digits = await this.digitsOf(s.symbolId);
     const period = PERIODS[tf];
@@ -470,7 +498,7 @@ export class CTraderProvider implements DataProvider {
           toTimestamp: end,
           count: PAGE_SIZE,
         },
-        seq,
+        turn,
       );
       const bars = ((res.trendbar as RawTrendbar[] | undefined) ?? []).map((tb) => toCandle(tb, digits));
       if (bars.length > 0) return bars.sort((a, b) => a.time - b.time);
@@ -763,27 +791,54 @@ export class CTraderProvider implements DataProvider {
   }
 
   /**
-   * A trendbar request, in line behind the others and spaced out to stay under cTrader's limit.
-   * Dropped (STALE) when a newer chart was asked for before its turn came.
+   * A trendbar request, in line behind the others and spaced out to stay under cTrader's limit;
+   * the chart's own requests go ahead of those beside it. Dropped (STALE) when `turn.keep` no
+   * longer holds as its turn comes: a newer chart, or another symbol, was asked for meanwhile.
    */
-  private history(payload: object, seq: number): Promise<Record<string, unknown>> {
-    const run = async (): Promise<Record<string, unknown>> => {
-      for (let attempt = 0; ; attempt++) {
-        if (seq !== this.chartSeq) throw new CTraderError('STALE', 'A newer chart was asked for.');
-        const wait = this.lastHistoryAt + HISTORY_GAP_MS - Date.now();
-        if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-        this.lastHistoryAt = Date.now();
+  private history(payload: object, turn: Turn): Promise<Record<string, unknown>> {
+    return new Promise((resolve, reject) => {
+      const run = async (): Promise<void> => {
         try {
-          return await this.request(PT.GET_TRENDBARS_REQ, payload);
+          resolve(await this.historyNow(payload, turn));
         } catch (e) {
-          if (attempt >= HISTORY_RETRIES || !isRateLimit(e)) throw e;
-          this.lastHistoryAt = Date.now() + HISTORY_RETRY_MS - HISTORY_GAP_MS;
+          reject(e);
         }
+      };
+      this.historyWaiting.push({ chart: turn.chart, run });
+      void this.nextHistory();
+    });
+  }
+
+  /** Runs the waiting history requests one by one, the chart's own first. */
+  private async nextHistory(): Promise<void> {
+    if (this.historyBusy) return;
+    this.historyBusy = true;
+    try {
+      for (;;) {
+        const i = this.historyWaiting.findIndex((w) => w.chart);
+        const next = i >= 0 ? this.historyWaiting.splice(i, 1)[0] : this.historyWaiting.shift();
+        if (!next) break;
+        await next.run();
       }
-    };
-    const result = this.historyQueue.then(run, run);
-    this.historyQueue = result.catch(() => {});
-    return result;
+    } finally {
+      this.historyBusy = false;
+    }
+  }
+
+  private async historyNow(payload: object, turn: Turn): Promise<Record<string, unknown>> {
+    for (let attempt = 0; ; attempt++) {
+      if (!turn.keep()) throw new CTraderError('STALE', turn.dropped);
+      const wait = this.lastHistoryAt + HISTORY_GAP_MS - Date.now();
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      if (!turn.keep()) throw new CTraderError('STALE', turn.dropped);
+      this.lastHistoryAt = Date.now();
+      try {
+        return await this.request(PT.GET_TRENDBARS_REQ, payload);
+      } catch (e) {
+        if (attempt >= HISTORY_RETRIES || !isRateLimit(e)) throw e;
+        this.lastHistoryAt = Date.now() + HISTORY_RETRY_MS - HISTORY_GAP_MS;
+      }
+    }
   }
 
   /** Like send, after connecting and signing in when needed. */

@@ -34,6 +34,16 @@ export interface BrokerAccount {
   onChange(fn: () => void): void;
 }
 
+/** How a getCandles call stands to the chart on screen. */
+export interface CandleOptions {
+  /**
+   * Bars asked for beside the chart (the previous day's, week's and month's highs and lows),
+   * not a new chart. A source that drops a replaced chart's waiting requests (cTrader) keeps
+   * these when only the timeframe changes and puts the chart's own requests ahead of them.
+   */
+  beside?: boolean;
+}
+
 /**
  * A source of candle data.
  *
@@ -55,7 +65,7 @@ export interface DataProvider {
   readonly defaultSymbol?: string;
 
   /** The most recent candles, oldest first. */
-  getCandles(symbol: string, tf: Timeframe): Promise<Candle[]>;
+  getCandles(symbol: string, tf: Timeframe, opts?: CandleOptions): Promise<Candle[]>;
 
   /**
    * Optional: older candles that end before `beforeTime` (UNIX seconds), oldest first.
