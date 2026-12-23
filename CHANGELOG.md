@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.16.0
+
+A new symbol search with top gainers and losers, and a calmer frosted-glass look.
 
 - A new symbol search, in one frosted panel over the chart (click the symbol box, type on the
   chart, or open a new tab). Chips for crypto, forex, indices, commodities and stocks; on the
@@ -18,8 +20,7 @@
   search, the drawing style bar, the replay bar and tooltips are frosted glass too.
   Selected buttons (timeframes, tools, toggles) are inverted, a light chip with dark text (dark
   text on light in the light theme), with no blue glow. Blue is kept for main actions.
-- The price scale buttons at the bottom right are one control, `% | log | auto`, with a new
-  percentage scale (`%`, from the first bar on screen; `%` and `log` exclude each other).
+- The buttons at the bottom right of the chart, `vol | log | auto`, are one control.
 - Softer corners on buttons, menus, cards and dialogs: drawn as superellipses, the continuous
   corners Apple uses, so a side flows into its corner without a visible bend; pill buttons and
   circles stay round.
