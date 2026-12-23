@@ -70,7 +70,7 @@ export class IndicatorAlertWatcher {
     const feed: Feed = { providerId: a.providerId, symbol: a.symbol, timeframe: spec.timeframe, candles: [], periods: new Map(), fetching: new Set(), closed: false };
     this.feeds.set(feedKey(a), feed);
     const load = () => {
-      provider.getCandles(a.symbol, spec.timeframe).then(
+      provider.getCandles(a.symbol, spec.timeframe, { for: 'alert' }).then(
         (candles) => {
           if (feed.closed) return;
           feed.candles = candles.slice(-MAX_BARS);
@@ -150,7 +150,7 @@ export class IndicatorAlertWatcher {
           feed.periods.set(period, { bars: [...bars].sort((x, y) => x.time - y.time), at: Date.now(), failed });
         };
         getProvider(feed.providerId)
-          .getCandles(feed.symbol, PERIOD_TIMEFRAME[period])
+          .getCandles(feed.symbol, PERIOD_TIMEFRAME[period], { for: 'alert' })
           .then(done, () => done([], true));
       }
       if (kept) out.set(period, kept.bars);

@@ -15,6 +15,9 @@
   show at once. Asking for them one after another used to cancel all but the last, which then
   showed only minutes later; they no longer get in each other's way or hold up the chart's own
   bars, and are dropped only when you pick another symbol.
+- cTrader: an alert on an indicator no longer gets in the way of the chart. Its bars, fetched
+  in the background, used to cancel the bars of a chart you had just picked, and picking a
+  chart could cancel the alert's; the alert then began watching only a minute later.
 
 ## v0.14.0
 

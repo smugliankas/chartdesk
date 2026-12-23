@@ -151,12 +151,15 @@ interface Stored {
   login?: number;
 }
 
-/** Whose history requests these are: the chart's own, or bars beside it; and when they are dropped. */
+/** Whose history requests these are (the chart's own, or the levels' or an alert's), and when they are dropped. */
 interface Turn {
   chart: boolean;
   keep: () => boolean;
   dropped: string;
 }
+
+/** An indicator alert's own bars: never dropped (the alert watches whatever the chart shows), behind the chart's. */
+const ALERT_TURN: Turn = { chart: false, keep: () => true, dropped: '' };
 
 interface LightSymbol {
   symbolId: number;
@@ -210,7 +213,7 @@ export class CTraderProvider implements DataProvider {
   private msgSeq = 0;
   /** Counts charts asked for; history requests of an older one are dropped before they go. */
   private chartSeq = 0;
-  /** The symbol of the chart asked for last: bars fetched beside it are dropped once it changes. */
+  /** The symbol of the chart asked for last: the levels' bars are dropped once it changes. */
   private chartSymbol: string | null = null;
   /** History requests waiting for their turn, one at a time (the chart's own go first); see history(). */
   private historyWaiting: { chart: boolean; run: () => Promise<void> }[] = [];
@@ -260,7 +263,7 @@ export class CTraderProvider implements DataProvider {
   // --- DataProvider -----------------------------------------------------------------
 
   async getCandles(symbol: string, tf: Timeframe, opts?: CandleOptions): Promise<Candle[]> {
-    const turn = opts?.beside ? this.besideTurn(symbol) : this.newChartTurn(symbol);
+    const turn = opts?.for === 'levels' ? this.levelsTurn(symbol) : opts?.for === 'alert' ? ALERT_TURN : this.newChartTurn(symbol);
     // cTrader's history ends with the last finished bar; the one being made only comes with the
     // live messages. So it is built here at once from the smaller finished bars under it, down to
     // the last full minute: the chart opens with it, and the live prices only move it on from there.
@@ -353,11 +356,11 @@ export class CTraderProvider implements DataProvider {
   }
 
   /**
-   * Bars fetched beside the chart (the previous day's, week's and month's highs and lows): they
-   * neither replace the chart nor are replaced by its next timeframe, wait behind its own
-   * requests, and are dropped once a chart of another symbol is asked for.
+   * Bars for the chart's previous day's, week's and month's highs and lows: they neither replace
+   * the chart nor are replaced by its next timeframe, wait behind its own requests, and are
+   * dropped once a chart of another symbol is asked for.
    */
-  private besideTurn(symbol: string): Turn {
+  private levelsTurn(symbol: string): Turn {
     return { chart: false, keep: () => this.chartSymbol === symbol, dropped: 'Another symbol was asked for.' };
   }
 
@@ -792,7 +795,7 @@ export class CTraderProvider implements DataProvider {
 
   /**
    * A trendbar request, in line behind the others and spaced out to stay under cTrader's limit;
-   * the chart's own requests go ahead of those beside it. Dropped (STALE) when `turn.keep` no
+   * the chart's own requests go ahead of the others. Dropped (STALE) when `turn.keep` no
    * longer holds as its turn comes: a newer chart, or another symbol, was asked for meanwhile.
    */
   private history(payload: object, turn: Turn): Promise<Record<string, unknown>> {

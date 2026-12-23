@@ -577,15 +577,15 @@ function chartShown(loaded: Promise<unknown>): void {
   // A new symbol or timeframe: frame its prices once, even with auto-scale off.
   cc.fitPrice();
   // Previous day/week/month highs and lows come from this source's own bars of those periods,
-  // asked once the chart's own bars are in, and `beside` the chart: cTrader drops a chart's
-  // history requests still waiting when another chart is asked for, so these must not count as one.
+  // asked once the chart's own bars are in, and marked as levels: cTrader drops a chart's history
+  // requests still waiting when another chart is asked for, so these must not count as one.
   const source = provider;
   const sym = symbol;
   const after = loaded.then(
     () => {},
     () => {},
   );
-  indicators.setPeriodSource({ key: `${source.id}:${sym}`, fetch: (tf) => after.then(() => source.getCandles(sym, tf, { beside: true })) });
+  indicators.setPeriodSource({ key: `${source.id}:${sym}`, fetch: (tf) => after.then(() => source.getCandles(sym, tf, { for: 'levels' })) });
   // Another symbol ends a replay trading session; another timeframe redraws its marks.
   trading.chartChanged();
   drawings.setStorageKey(`${provider.id}:${symbol}`);

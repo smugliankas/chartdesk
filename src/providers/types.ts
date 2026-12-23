@@ -34,14 +34,16 @@ export interface BrokerAccount {
   onChange(fn: () => void): void;
 }
 
-/** How a getCandles call stands to the chart on screen. */
+/** What a getCandles call is for. */
 export interface CandleOptions {
   /**
-   * Bars asked for beside the chart (the previous day's, week's and month's highs and lows),
-   * not a new chart. A source that drops a replaced chart's waiting requests (cTrader) keeps
-   * these when only the timeframe changes and puts the chart's own requests ahead of them.
+   * Left out: a new chart on screen. 'levels': the chart's previous day's, week's and month's
+   * highs and lows. 'alert': an indicator alert's own bars, whatever the chart shows. A source
+   * that drops a replaced chart's waiting requests (cTrader) treats them differently: levels
+   * are dropped only when the chart moves to another symbol, an alert's never; the chart's own
+   * requests go ahead of both, and neither replaces the chart.
    */
-  beside?: boolean;
+  for?: 'levels' | 'alert';
 }
 
 /**
