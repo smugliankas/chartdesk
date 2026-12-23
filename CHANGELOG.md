@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v0.15.1
+
+New drawing tools: anchored VWAP, anchored volume profile, path, highlighter, notes and arrow marks.
+
 - New drawing tools, TradingView's most used ones (group 1 of the plan):
   - Anchored VWAP (`Alt/⌥+W`, in the measuring group): the volume-weighted average price from a
     picked bar to the latest, growing with every new bar, its latest value on the price scale;
