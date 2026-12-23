@@ -38,12 +38,14 @@ export interface BrokerAccount {
 export interface CandleOptions {
   /**
    * Left out: a new chart on screen. 'levels': the chart's previous day's, week's and month's
-   * highs and lows. 'alert': an indicator alert's own bars, whatever the chart shows. A source
-   * that drops a replaced chart's waiting requests (cTrader) treats them differently: levels
-   * are dropped only when the chart moves to another symbol, an alert's never; the chart's own
-   * requests go ahead of both, and neither replaces the chart.
+   * highs and lows. 'alert': an indicator alert's own bars, whatever the chart shows.
+   * 'refresh': the latest bars of the chart already on screen, again (after a wake from sleep or
+   * a gap in the live feed). A source that drops a replaced chart's waiting requests (cTrader)
+   * treats them differently: levels are dropped only when the chart moves to another symbol, an
+   * alert's never; the chart's own requests (a refresh too) go ahead of both, and none of them
+   * replaces the chart.
    */
-  for?: 'levels' | 'alert';
+  for?: 'levels' | 'alert' | 'refresh';
   /**
    * Which chart panel asks (0 to 3, left out: the first). A new chart in one panel drops only
    * that panel's waiting requests, never another panel's.

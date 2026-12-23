@@ -174,9 +174,16 @@ export class DrawingManager implements DrawingSource {
 
   private keysOn = true;
 
-  /** The symbol's drawings as saved, after another panel changed them; the selection keeps what is still there. */
+  /**
+   * The symbol's drawings as saved, after another panel changed them; the selection keeps what is
+   * still there. This panel's undo history goes: its steps are whole lists from before that
+   * change, and undoing one would take away what the other panel drew.
+   */
   private reloadDrawings(): void {
     this.drawings = loadDrawings(this.storageKey);
+    this.undoStack = [];
+    this.redoStack = [];
+    this.styleBefore = null;
     // In a replay every panel follows the same clock, so a drawing made in another panel meanwhile shows here too.
     const ids = new Set(this.drawings.map((d) => d.id));
     this.sel = this.sel.filter((id) => ids.has(id));

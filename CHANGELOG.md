@@ -8,7 +8,8 @@
   15m shows the same lines in both. A click in a panel makes it the active one (a thin blue
   frame): the top bar, the Indicators button, the drawing tools and the keyboard work on it.
   Every tab keeps its own layout, and it comes back after a restart. Bar replay runs in the
-  first panel for now.
+  first panel for now. Undo is the active panel's own: it never takes back a drawing made in
+  another panel.
 - Panels linked like TradingView's "Sync in layout" (in the layout menu, saved per tab): the
   crosshair (on by default) shows the same time in every panel, with that bar's prices in each
   legend, so highs and lows can be compared side by side; on the same symbol the price line
@@ -21,7 +22,8 @@
   replay (to draw on the 4h while replaying the 15m); drawings made in one show in the others.
 - The lines between the charts of a split layout can be dragged (kept with the tab; a
   double-click makes the charts equal again). Alt/⌥ + Enter, or "Maximize chart" in the layout
-  menu, gives the active chart the whole space for a moment, and puts the layout back.
+  menu, gives the active chart the whole space for a moment, and puts the layout back (so does
+  starting a bar replay, which runs on the first chart).
 - A chart image of a split layout shows every chart, as they are placed, each with its own title
   line. A narrow chart's title line leaves out what doesn't fit instead of drawing over it.
 - Charts appear at once. A chart you opened before (on a symbol pick, a tab switch, another
@@ -37,6 +39,9 @@
   show at once. Asking for them one after another used to cancel all but the last, which then
   showed only minutes later; they no longer get in each other's way or hold up the chart's own
   bars, and are dropped only when you pick another symbol.
+- cTrader: when the latest bars are fetched again (after the computer wakes, or when the live
+  prices skipped a bar), older bars still loading after a scroll back are no longer cancelled
+  with "A newer chart was asked for".
 - cTrader: an alert on an indicator no longer gets in the way of the chart. Its bars, fetched
   in the background, used to cancel the bars of a chart you had just picked, and picking a
   chart could cancel the alert's; the alert then began watching only a minute later.

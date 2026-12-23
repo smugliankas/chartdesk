@@ -303,3 +303,135 @@ test('splitters resize the panels and are kept; one chart can be maximized; the 
   await expect(app.locator('#chartWrap .chart-panel:not(.hidden):not(.behind)')).toHaveCount(4);
   await expect(col).toBeVisible();
 });
+
+test('undo in one panel never takes away a drawing made in another panel on the same symbol', async ({ app }) => {
+  await pickLayout(app, 'Two charts side by side');
+  const panels = shown(app);
+  if (!(await app.locator('#drawingsList').isVisible())) await app.locator('#drawingsToggle').click();
+  const rows = app.locator('#drawingsList .dl-name');
+  const drawLine = async (i: number, at: number) => {
+    await panels.nth(i).locator('.chart').click({ position: { x: 150, y: 150 } });
+    const area = await plotArea(app);
+    await app.keyboard.press('Alt+H');
+    await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * at);
+  };
+  // A line in the right panel, then one in the left.
+  await drawLine(1, 0.3);
+  await expect(rows).toHaveCount(1);
+  await drawLine(0, 0.6);
+  await expect(rows).toHaveCount(2);
+  // Undo in the right panel: its own history is from before the left one's line, which must stay.
+  await panels.nth(1).locator('.chart').click({ position: { x: 150, y: 150 } });
+  await app.keyboard.press('Escape');
+  await app.keyboard.press('ControlOrMeta+z');
+  await expect(rows).toHaveCount(2);
+  // Undo in the left panel takes back its own line.
+  await panels.nth(0).locator('.chart').click({ position: { x: 150, y: 150 } });
+  await app.keyboard.press('Escape');
+  await app.keyboard.press('ControlOrMeta+z');
+  await expect(rows).toHaveCount(1);
+});
+
+test('a panel taken away during a bar replay shows its drawings again once the replay is over', async ({ app }) => {
+  await pickLayout(app, 'Two charts side by side');
+  const panels = shown(app);
+  await panels.nth(0).locator('.chart').click({ position: { x: 150, y: 150 } });
+  const area = await plotArea(app);
+  await app.keyboard.press('Alt+H');
+  await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * 0.4);
+  if (!(await app.locator('#drawingsList').isVisible())) await app.locator('#drawingsToggle').click();
+  const rows = app.locator('#drawingsList .dl-name');
+  await expect(rows).toHaveCount(1);
+
+  await app.locator('#replay').click();
+  await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * 0.5);
+  await expect(app.locator('#replayBar')).toBeVisible();
+  await expect(rows).toHaveCount(0); // the line was there before the replay: hidden
+  // One chart while the replay runs, the replay ends, then two charts again.
+  await pickLayout(app, 'One chart');
+  await app.locator('#replayBar .rp-exit').click();
+  await expect(rows).toHaveCount(1);
+  await pickLayout(app, 'Two charts side by side');
+  await expect(panels).toHaveCount(2);
+  await panels.nth(1).locator('.chart').click({ position: { x: 150, y: 150 } });
+  await expect(panels.nth(1)).toHaveClass(/active/);
+  await expect(rows).toHaveCount(1);
+});
+
+test('bar replay from a maximized chart puts the layout back, so the replay chart shows', async ({ app }) => {
+  await pickLayout(app, 'Two charts side by side');
+  const panels = shown(app);
+  await panels.nth(1).locator('.chart').click({ position: { x: 150, y: 150 } });
+  await app.keyboard.press('Alt+Enter');
+  const visible = app.locator('#chartWrap .chart-panel:not(.hidden):not(.behind)');
+  await expect(visible).toHaveCount(1);
+  await app.locator('#replay').click();
+  await expect(panels.nth(0)).toHaveClass(/active/);
+  await expect(visible).toHaveCount(2);
+  await expect(panels.nth(0)).toBeVisible();
+});
+
+test('in a replay, the keys and the bell of another panel are that panel\'s: Shift+→ moves its drawing, its indicator gets no alert', async ({ app }) => {
+  await pickLayout(app, 'Two charts stacked');
+  const panels = shown(app);
+  const top = panels.nth(0);
+  const bottom = panels.nth(1);
+  // Moving averages on the bottom panel.
+  await bottom.locator('.chart').click({ position: { x: 150, y: 100 } });
+  await app.keyboard.press('/');
+  await app.keyboard.type('moving averages');
+  await app.keyboard.press('Enter');
+  await app.keyboard.press('Escape');
+  await expect(bottom.locator('.indicator-row')).toHaveCount(1);
+
+  await app.locator('#replay').click();
+  const topArea = await plotArea(app);
+  await app.mouse.click(topArea.x + topArea.width * 0.5, topArea.y + topArea.height * 0.5);
+  await expect(app.locator('#replayBar')).toBeVisible();
+
+  // A line on the bottom panel, selected: Shift+→ moves it, and the replay stays where it is.
+  await bottom.locator('.chart').click({ position: { x: 150, y: 100 } });
+  const area = await plotArea(app);
+  await app.keyboard.press('Alt+H');
+  await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * 0.5);
+  await app.mouse.move(10, 10);
+  const legend = await top.locator('.legend').textContent();
+  await app.keyboard.press('Shift+ArrowRight');
+  await app.waitForTimeout(300);
+  await expect(top.locator('.legend')).toHaveText(legend!);
+
+  // The bell on the bottom panel's moving averages: its bars are the past too.
+  await bottom.locator('.indicator-row').hover();
+  await bottom.locator('.indicator-row .ind-alert').click();
+  await expect(app.locator('#status')).toContainText('Alerts are not set during a bar replay.');
+  await expect(app.locator('dialog[open]')).toHaveCount(0);
+});
+
+test('a panel following a replay keeps its bars while its new timeframe loads', async ({ app, market }) => {
+  await pickLayout(app, 'Two charts stacked');
+  const panels = shown(app);
+  const top = panels.nth(0);
+  const bottom = panels.nth(1);
+  await top.locator('.chart').click({ position: { x: 150, y: 100 } });
+  await app.locator('#timeframes button', { hasText: /^15m$/ }).click();
+  await expect(top.locator('.legend')).toContainText('BTCUSDT · 15m');
+  await app.locator('#replay').click();
+  const area = await plotArea(app);
+  await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * 0.5);
+  await expect(app.locator('#replayBar')).toBeVisible();
+  await app.mouse.move(10, 10);
+  const close = async (panel: typeof top) => (await panel.locator('.legend').textContent())!.match(/C ([\d.]+)/)![1];
+  await expect.poll(() => close(bottom)).toBe(await close(top));
+  const before = await close(bottom);
+
+  // The bottom panel to 4h while its source is slow; a replay step meanwhile leaves its bars alone.
+  market.klineDelayMs = 2000;
+  await bottom.locator('.chart').click({ position: { x: 150, y: 100 } });
+  await app.locator('#timeframes button', { hasText: /^4H$/ }).click();
+  await app.mouse.move(10, 10);
+  await app.keyboard.press('Shift+ArrowRight');
+  await app.waitForTimeout(300);
+  expect(await close(bottom)).toBe(before);
+  // Loaded: the 4h panel at the replay's clock.
+  await expect.poll(() => close(bottom), { timeout: 8000 }).toBe(await close(top));
+});

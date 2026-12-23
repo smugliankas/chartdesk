@@ -411,6 +411,23 @@ describe('cTrader provider', () => {
     await expect(moved).resolves.toHaveLength(1);
   }, 15_000);
 
+  it("a refresh of a chart's latest bars keeps its older bars still waiting", async () => {
+    const { provider, server } = setup({ accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 30 * 86400_000, accountId: 77 });
+    const hour = Math.floor(Date.now() / 3_600_000) * 60;
+    server.bars.set(1, [{ utcTimestampInMinutes: hour - 60, low: 109_000, deltaOpen: 10, deltaHigh: 50, deltaClose: 20, volume: 9 }]);
+    await provider.getCandles('EURUSD', '1m', { panel: 1 });
+    // Scrolled back (older bars on their way), then the live feed skipped a bar: a refresh.
+    const older = provider.getCandlesBefore('EURUSD', '1m', hour * 60, { panel: 1 });
+    const refresh = provider.getCandles('EURUSD', '1m', { panel: 1, for: 'refresh' });
+    await expect(older).resolves.toBeDefined();
+    await expect(refresh).resolves.toHaveLength(1);
+    // A new chart in that panel still drops a refresh that has not gone yet.
+    const stale = provider.getCandles('EURUSD', '1m', { panel: 1, for: 'refresh' });
+    const next = provider.getCandles('EURUSD', '5m', { panel: 1 });
+    await expect(stale).rejects.toThrow(/newer chart/);
+    await expect(next).resolves.toBeDefined();
+  }, 10_000);
+
   it("keeps an alert's bars through a change of chart, and they don't drop the chart's", async () => {
     const { provider, server } = setup({ accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 30 * 86400_000, accountId: 77 });
     const hour = Math.floor(Date.now() / 3_600_000) * 60;

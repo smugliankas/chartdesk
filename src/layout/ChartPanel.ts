@@ -340,6 +340,7 @@ export class ChartPanel {
     this.stopLive?.();
     this.stopLive = null;
     this.liveTimeframe = null;
+    this.syncCountdown(); // its clock stops too
   }
 
   /** Active or not: the active panel has a blue frame, the keyboard and the top bar. */
@@ -398,7 +399,8 @@ export class ChartPanel {
    */
   followReplay(state: ReplayClock | null): void {
     if (!state) {
-      if (this.followFull === null) return;
+      // Not following (also not when its next chart is still loading: the drawings say).
+      if (this.followFull === null && !this.drawings.replayHidden) return;
       this.followFull = null;
       this.replayChanged(false);
       void this.load(); // the live chart again
@@ -526,7 +528,11 @@ export class ChartPanel {
     const key = cacheKey(provider.id, symbol, timeframe);
     const replay = this.host.replayOn(this);
     const following = this.host.replayClock(this) !== null;
-    if (!following) this.followFull = null;
+    // The bars of the chart before (another timeframe, say) are not this one's: replay steps wait
+    // for the new bars (followReplay does nothing while loadedKey is empty).
+    this.followFull = null;
+    // No replay any more (it ended while this panel was away or loading): its drawings show again.
+    if (!following && !replay?.active && this.drawings.replayHidden) this.replayChanged(false);
     // Not in a replay (it needs the bars up to its date) and not for a CSV file (already local).
     const useCache = !replay?.active && !following && provider !== csv;
 
@@ -570,11 +576,10 @@ export class ChartPanel {
           this.followFull = null;
           this.showCandles(candles, fresh);
         } else {
-          const starting = this.followFull === null;
           this.followFull = candles;
           this.cc.setData(barsByClock(candles, timeframe, state.clock, state.finer), TF_SECONDS[timeframe]);
           this.chartShown(fresh);
-          if (starting) this.replayChanged(true);
+          this.replayChanged(true); // nothing new when it was following already
         }
       } else if (cached?.length && meetsCache(cached, candles)) {
         // The fresh bars go over the cached ones; the view stays where it is.
@@ -628,7 +633,7 @@ export class ChartPanel {
     const { provider, symbol, timeframe } = this.chart;
     this.refreshing = true;
     try {
-      const recent = await provider.getCandles(symbol, timeframe, { panel: this.index });
+      const recent = await provider.getCandles(symbol, timeframe, { panel: this.index, for: 'refresh' });
       if (seq !== this.loadSeq || this.inReplay()) return;
       this.cc.mergeRecent(recent);
       this.showLegend(this.cc.lastCandle);

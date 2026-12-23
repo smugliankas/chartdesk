@@ -134,8 +134,9 @@ const panelHost: PanelHost = {
     if (at) for (const q of shownPanelList()) if (q !== p) q.followView(at);
   },
   indicatorAlert: (p, config) => {
-    // A replay's bars are the past: an alert on them would never see a live price.
-    if (p === first && replay.active) return status.set(t('app.alertsInReplay'), true);
+    // A replay's bars are the past (the first panel's, and the others' following its clock):
+    // an alert on them would never see a live price.
+    if (replay.active) return status.set(t('app.alertsInReplay'), true);
     if (!p.chartAlerts.canAlert() || p.cc.barCount === 0) return;
     openIndicatorAlertDialog({
       config,
@@ -248,7 +249,8 @@ function syncReplay(): void {
 // Shift + → shows the next bar (when no drawing is selected; then the arrows move the drawing).
 window.addEventListener('keydown', (e) => {
   if (isTyping(e.target)) return;
-  if (!replay.active || first.drawings.selectedIds.length || !e.shiftKey || e.key !== 'ArrowRight' || e.metaKey || e.ctrlKey || e.altKey) return;
+  // The arrows are the active panel's: with a drawing selected there they move it (see DrawingManager).
+  if (!replay.active || active.drawings.selectedIds.length || !e.shiftKey || e.key !== 'ArrowRight' || e.metaKey || e.ctrlKey || e.altKey) return;
   e.preventDefault();
   replay.pause();
   replay.step();
@@ -805,6 +807,8 @@ function activatePanel(p: ChartPanel): void {
   if (p === active || replay.isSelecting || !shownPanels(layout).includes(p.index)) return;
   setActivePanel(p);
   saveLayout(withActive(layout, p.index));
+  // Another chart than the maximized one (the replay's, say): the layout comes back, so it shows.
+  if (maximized) toggleMaximize();
   syncActiveUi();
 }
 

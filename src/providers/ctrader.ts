@@ -267,7 +267,14 @@ export class CTraderProvider implements DataProvider {
 
   async getCandles(symbol: string, tf: Timeframe, opts?: CandleOptions): Promise<Candle[]> {
     const panel = opts?.panel ?? 0;
-    const turn = opts?.for === 'levels' ? this.levelsTurn(panel, symbol) : opts?.for === 'alert' ? ALERT_TURN : this.newChartTurn(panel, symbol);
+    const turn =
+      opts?.for === 'levels'
+        ? this.levelsTurn(panel, symbol)
+        : opts?.for === 'alert'
+          ? ALERT_TURN
+          : opts?.for === 'refresh'
+            ? this.chartTurn(panel)
+            : this.newChartTurn(panel, symbol);
     // cTrader's history ends with the last finished bar; the one being made only comes with the
     // live messages. So it is built here at once from the smaller finished bars under it, down to
     // the last full minute: the chart opens with it, and the live prices only move it on from there.
@@ -348,9 +355,13 @@ export class CTraderProvider implements DataProvider {
 
   getCandlesBefore(symbol: string, tf: Timeframe, beforeTime: number, opts?: Pick<CandleOptions, 'panel'>): Promise<Candle[]> {
     // Older bars for the panel's chart: dropped, like its other requests, by a newer chart there.
-    const panel = opts?.panel ?? 0;
+    return this.bars(symbol, tf, beforeTime * 1000 - 1, this.chartTurn(opts?.panel ?? 0));
+  }
+
+  /** More for the chart a panel shows now (older bars, a refresh): dropped by a newer chart there, dropping nothing. */
+  private chartTurn(panel: number): Turn {
     const seq = this.chartSeq.get(panel) ?? 0;
-    return this.bars(symbol, tf, beforeTime * 1000 - 1, { chart: true, keep: () => seq === (this.chartSeq.get(panel) ?? 0), dropped: 'A newer chart was asked for.' });
+    return { chart: true, keep: () => seq === (this.chartSeq.get(panel) ?? 0), dropped: 'A newer chart was asked for.' };
   }
 
   /** A new chart in a panel: history requests still waiting for that panel's older one are dropped. */
