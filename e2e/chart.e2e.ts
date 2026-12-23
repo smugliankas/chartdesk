@@ -74,16 +74,16 @@ test('auto-fit is off at first; Shift+A turns it on and that is remembered', asy
   await expect(auto).not.toHaveClass(/active/);
 });
 
-test('the price scale control: % and log exclude each other, auto-fit stays as it was', async ({ app }) => {
-  const controls = app.locator('.chart-panel.active .scale-modes');
-  const [percent, log, auto] = [controls.locator('.percent-scale'), controls.locator('.log-scale'), controls.locator('.auto-scale')];
-  await expect(controls.locator('button')).toHaveText(['%', 'log', 'auto']);
+test('the chart control is one group of three: vol, log and auto; log leaves auto-fit as it was', async ({ app }) => {
+  const controls = app.locator('.chart-panel.active .chart-controls');
+  await expect(controls.locator('button:not(.to-latest)')).toHaveText(['vol', 'log', 'auto']);
+  const group = controls.locator('.scale-modes');
+  await expect(group.locator('button')).toHaveCount(3);
+  const [volume, log, auto] = [group.locator('.volume'), group.locator('.log-scale'), group.locator('.auto-scale')];
+  await expect(volume).toHaveClass(/active/);
   await expect(auto).not.toHaveClass(/active/);
-  await percent.click();
-  await expect(percent).toHaveClass(/active/);
   await log.click();
   await expect(log).toHaveClass(/active/);
-  await expect(percent).not.toHaveClass(/active/);
   // The mode change fits the scale once (the candles stay on screen) and leaves auto-fit off.
   await app.waitForTimeout(200);
   await expect(auto).not.toHaveClass(/active/);

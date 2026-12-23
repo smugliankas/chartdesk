@@ -381,15 +381,6 @@ export class ChartController {
     );
   }
 
-  /** The price scale in percent from the first bar on screen (TradingView's "%"); log and % exclude each other. */
-  isPercentScale(): boolean {
-    return this.candles.priceScale().options().mode === PriceScaleMode.Percentage;
-  }
-
-  setPercentScale(on: boolean, done?: () => void): void {
-    this.setScaleMode(on ? PriceScaleMode.Percentage : PriceScaleMode.Normal, done);
-  }
-
   isAutoScale(): boolean {
     return this.candles.priceScale().options().autoScale;
   }

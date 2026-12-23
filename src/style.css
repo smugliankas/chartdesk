@@ -1113,7 +1113,7 @@ body .window-close:hover:not(:disabled) {
   background: var(--selected-bg);
 }
 
-/* % / log / auto: one segmented control on glass, the parts that are on inverted. */
+/* vol / log / auto: one segmented control on glass, the parts that are on inverted. */
 #chartWrap .chart-controls .scale-modes {
   display: flex;
   gap: 2px;

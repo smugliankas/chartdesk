@@ -132,9 +132,8 @@ export class ChartPanel {
       <button class="price-alert hidden"></button>
       <div class="chart-controls">
         <button class="icon to-latest hidden"></button>
-        <button class="volume">vol</button>
         <div class="scale-modes" role="group">
-          <button class="percent-scale">%</button>
+          <button class="volume">vol</button>
           <button class="log-scale">log</button>
           <button class="auto-scale">auto</button>
         </div>
@@ -148,7 +147,6 @@ export class ChartPanel {
     part('.to-latest').title = t('page.toLatest');
     part('.volume').title = t('page.volume');
     part('.log-scale').title = t('page.logScale');
-    part('.percent-scale').title = t('page.percentScale');
     part('.scale-modes').setAttribute('aria-label', t('page.priceScale'));
 
     const status = host.status;
