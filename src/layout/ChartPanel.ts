@@ -133,8 +133,11 @@ export class ChartPanel {
       <div class="chart-controls">
         <button class="icon to-latest hidden"></button>
         <button class="volume">vol</button>
-        <button class="log-scale">log</button>
-        <button class="auto-scale">auto</button>
+        <div class="scale-modes" role="group">
+          <button class="percent-scale">%</button>
+          <button class="log-scale">log</button>
+          <button class="auto-scale">auto</button>
+        </div>
       </div>
       <div class="loading-bar"></div>`;
     const part = <T extends HTMLElement>(selector: string) => this.el.querySelector<T>(selector)!;
@@ -145,6 +148,8 @@ export class ChartPanel {
     part('.to-latest').title = t('page.toLatest');
     part('.volume').title = t('page.volume');
     part('.log-scale').title = t('page.logScale');
+    part('.percent-scale').title = t('page.percentScale');
+    part('.scale-modes').setAttribute('aria-label', t('page.priceScale'));
 
     const status = host.status;
     const mine = () => host.isActive(this);
@@ -343,7 +348,13 @@ export class ChartPanel {
     this.syncCountdown(); // its clock stops too
   }
 
-  /** Active or not: the active panel has a blue frame, the keyboard and the top bar. */
+  /** How much of the panel's top the glass top bar covers (layout/glassTop.ts). */
+  setTopInset(px: number): void {
+    this.el.style.setProperty('--inset-top', `${px}px`);
+    this.cc.setTopInset(px);
+  }
+
+  /** Active or not: the active panel has a light frame, the keyboard and the top bar. */
   setActive(on: boolean): void {
     this.el.classList.toggle('active', on);
     this.drawings.setKeysActive(on);

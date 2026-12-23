@@ -12,13 +12,15 @@ export interface ChartControls {
 }
 
 /**
- * The buttons at the bottom right of the chart: back to the latest bar, volume, log scale and
- * auto-fit, in the chart panel `wrap`. `toggleVolume` turns the volume bars on or off (they are part of the appearance).
+ * The buttons at the bottom right of the chart: back to the latest bar, volume, and one
+ * segmented control for the price scale (% and log, which exclude each other, and auto-fit),
+ * in the chart panel `wrap`. `toggleVolume` turns the volume bars on or off (they are part of the appearance).
  */
 export function setupChartControls(cc: ChartController, wrap: HTMLElement, toggleVolume: () => void): ChartControls {
   const controls = wrap.querySelector<HTMLDivElement>('.chart-controls')!;
   const toLatest = controls.querySelector<HTMLButtonElement>('.to-latest')!;
   const log = controls.querySelector<HTMLButtonElement>('.log-scale')!;
+  const percent = controls.querySelector<HTMLButtonElement>('.percent-scale')!;
   const volume = controls.querySelector<HTMLButtonElement>('.volume')!;
   const auto = controls.querySelector<HTMLButtonElement>('.auto-scale')!;
 
@@ -28,6 +30,7 @@ export function setupChartControls(cc: ChartController, wrap: HTMLElement, toggl
     controls.style.bottom = `${cc.timeScaleHeight() + cc.panesHeight() - cc.paneSize().height + 8}px`;
     toLatest.classList.toggle('hidden', cc.barCount === 0 || cc.isLastBarVisible());
     log.classList.toggle('active', cc.isLogScale());
+    percent.classList.toggle('active', cc.isPercentScale());
     auto.classList.toggle('active', cc.isAutoScale());
     volume.classList.toggle('active', cc.appearance.showVolume);
   };
@@ -42,8 +45,11 @@ export function setupChartControls(cc: ChartController, wrap: HTMLElement, toggl
   toLatest.innerHTML = ICONS.toLatest;
   toLatest.addEventListener('click', () => cc.scrollToRealtime());
   log.addEventListener('click', () => {
-    cc.setLogScale(!cc.isLogScale());
-    sync();
+    // sync once the mode is in (with auto-fit off, after a frame or two: see setScaleMode).
+    cc.setLogScale(!cc.isLogScale(), sync);
+  });
+  percent.addEventListener('click', () => {
+    cc.setPercentScale(!cc.isPercentScale(), sync);
   });
   volume.addEventListener('click', () => {
     toggleVolume();

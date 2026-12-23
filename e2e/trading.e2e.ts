@@ -116,17 +116,19 @@ test('the stop and target lines of a trade can be dragged on the chart', async (
       return found; // the middle of each line's band, top to bottom
     });
   const [tpY, slY] = await lineYs();
+  // lineYs counts from the chart's own top (the chart runs under the glass top bar).
+  const chartTop = (await app.locator('.chart-panel.active .chart').boundingBox())!.y;
   expect(slY).toBeGreaterThan(tpY);
 
   // Drag the stop up, closer to the entry: the trade takes the new stop.
   const x = area.x + area.width / 3;
-  await app.mouse.move(x, area.y + slY + 40);
+  await app.mouse.move(x, chartTop + slY + 40);
   await expect(app.locator('.chart-panel.active .price-alert')).toBeVisible();
   // On the line, the alert bell keeps away (a press there drags the line, not the bell's menu).
-  await app.mouse.move(x, area.y + slY, { steps: 4 });
+  await app.mouse.move(x, chartTop + slY, { steps: 4 });
   await expect(app.locator('.chart-panel.active .price-alert')).toBeHidden();
   await app.mouse.down();
-  await app.mouse.move(x, area.y + slY - 30, { steps: 5 });
+  await app.mouse.move(x, chartTop + slY - 30, { steps: 5 });
   await app.mouse.up();
   const newSl = Number(await slInput.inputValue());
   expect(newSl).toBeGreaterThan(price - 500);
@@ -134,9 +136,9 @@ test('the stop and target lines of a trade can be dragged on the chart', async (
 
   // Dragged past the current price: refused with the reason, and the stop stays.
   const [, slNow] = await lineYs();
-  await app.mouse.move(x, area.y + slNow);
+  await app.mouse.move(x, chartTop + slNow);
   await app.mouse.down();
-  await app.mouse.move(x, area.y + tpY, { steps: 8 });
+  await app.mouse.move(x, chartTop + tpY, { steps: 8 });
   await app.mouse.up();
   await expect(app.locator('.trade-note')).toHaveText('The stop loss must be below the current price.');
   await expect(app.locator('.trade-note')).toBeVisible();

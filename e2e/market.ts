@@ -177,6 +177,8 @@ export { expect };
 export async function plotArea(page: Page): Promise<{ x: number; y: number; width: number; height: number }> {
   const box = await page.locator('.chart-panel.active .chart').boundingBox();
   if (!box) throw new Error('no chart');
+  // The chart runs under the glass top bar: the part to click starts below it.
+  const top = Math.max(box.y, (await page.locator('#top').boundingBox())?.height ?? 0);
   // Leave out the price scale (right) and the time scale (bottom).
-  return { x: box.x, y: box.y, width: box.width - 90, height: box.height - 40 };
+  return { x: box.x, y: top, width: box.width - 90, height: box.y + box.height - top - 40 };
 }

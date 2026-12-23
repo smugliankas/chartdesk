@@ -15,5 +15,7 @@ export default {
   toLatest: 'Scroll to the latest bar',
   volume: 'Show / hide volume',
   logScale: 'Logarithmic scale',
+  percentScale: 'Percentage scale',
+  priceScale: 'Price scale',
   autoScale: 'Auto-fit the price scale (⇧A)',
 };

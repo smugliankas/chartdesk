@@ -17,5 +17,7 @@ export default {
   toLatest: 'Son muma git',
   volume: 'Hacmi göster / gizle',
   logScale: 'Logaritmik ölçek',
+  percentScale: 'Yüzde ölçeği',
+  priceScale: 'Fiyat ölçeği',
   autoScale: 'Fiyat ölçeğini otomatik sığdır (⇧A)',
 } satisfies Dict<typeof en>;

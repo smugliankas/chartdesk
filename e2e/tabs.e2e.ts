@@ -243,7 +243,7 @@ test('desktop app on Windows: our own minimize, maximize and close at the right 
   const close = (await strip.locator('.window-close').boundingBox())!;
   const row = (await strip.boundingBox())!;
   expect(Math.round(close.x + close.width)).toBe(Math.round(row.x + row.width));
-  expect(Math.round(close.height)).toBe(Math.round(row.height) - 1); // over the 1 px line under the row
+  expect(Math.round(close.height)).toBe(Math.round(row.height));
 
   const calls = () => page.evaluate(() => (window as unknown as { __calls: string[] }).__calls);
   await strip.locator('.window-minimize').click();

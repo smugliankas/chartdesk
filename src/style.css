@@ -19,14 +19,26 @@
   /* Gains and losses in the app's own lists, independent of the chart's candle colors. */
   --gain: #22ab94;
   --loss: #f7525f;
-  --active-bg: linear-gradient(180deg, rgba(43, 127, 255, 0.42), rgba(43, 127, 255, 0.16));
-  --active-border: rgba(80, 150, 255, 0.85);
-  --active-text: #ffffff;
-  --active-glow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 12px rgba(43, 127, 255, 0.22);
+  /* Selected toggles (timeframes, tools, tabs, Auto/Log/%): inverted, a light chip with dark
+     text, like YouTube's chips. No glow, no gradient: blue is for primary actions and the chart. */
+  --selected-bg: #f1f1f1;
+  --selected-text: #0f0f0f;
+  /* Glass: the top (tab strip and top bar) over the charts, and menus, dialogs, bars, tooltips.
+     A see-through fill over a blur of what is behind (backdrop-filter). */
+  --glass: rgba(14, 14, 14, 0.68);
+  --glass-menu: rgba(30, 30, 30, 0.78);
+  --glass-blur: blur(16px) saturate(1.6);
+  --glass-line: rgba(255, 255, 255, 0.09);
+  --glass-control: rgba(255, 255, 255, 0.07);
+  --glass-control-hover: rgba(255, 255, 255, 0.12);
+  /* The active chart tab: a quiet raised fill, so the title bar stays calm. */
+  --tab-active-bg: rgba(255, 255, 255, 0.1);
   /* The thin outer line every pill button has (like the theme toggle), so none looks loose. */
   --button-line: rgba(255, 255, 255, 0.12);
-  --primary-line: rgba(80, 150, 255, 0.85);
-  --focus-ring: 0 0 0 3px rgba(43, 127, 255, 0.25);
+  --primary-line: transparent;
+  /* Keyboard focus and a text box being typed in: a plain line, no colored halo. */
+  --focus-line: rgba(255, 255, 255, 0.5);
+  --focus-ring: 0 0 0 2px rgba(255, 255, 255, 0.3);
   --switch-off: rgba(255, 255, 255, 0.16); /* input: a switch's track when off */
   --check-line: rgba(255, 255, 255, 0.32); /* a check box's frame */
   --shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
@@ -80,15 +92,20 @@ body.light {
   --accent: #155dfc;
   --primary: #155dfc;
   --danger: #e7000b;
-  --active-bg: linear-gradient(180deg, rgba(21, 93, 252, 0.2), rgba(21, 93, 252, 0.07));
-  --active-border: rgba(21, 93, 252, 0.7);
-  --active-text: #1447e6;
+  --selected-bg: #0f0f0f;
+  --selected-text: #ffffff;
+  --glass: rgba(255, 255, 255, 0.68);
+  --glass-menu: rgba(255, 255, 255, 0.78);
+  --glass-line: rgba(0, 0, 0, 0.08);
+  --glass-control: rgba(0, 0, 0, 0.05);
+  --glass-control-hover: rgba(0, 0, 0, 0.09);
+  --tab-active-bg: rgba(0, 0, 0, 0.07);
   --gain: #089981;
   --loss: #f23645;
-  --active-glow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 2px 8px rgba(21, 93, 252, 0.1);
   --button-line: rgba(0, 0, 0, 0.14);
-  --primary-line: #1447e6;
-  --focus-ring: 0 0 0 3px rgba(21, 93, 252, 0.18);
+  --primary-line: transparent;
+  --focus-line: rgba(0, 0, 0, 0.45);
+  --focus-ring: 0 0 0 2px rgba(0, 0, 0, 0.22);
   --switch-off: rgba(0, 0, 0, 0.16);
   --check-line: rgba(0, 0, 0, 0.3);
   --shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
@@ -252,14 +269,12 @@ button:disabled {
   cursor: default;
 }
 
-/* Selected state: a soft blue gradient instead of a solid fill. */
+/* Selected state: inverted (a light chip with dark text in the dark theme, the reverse in light). */
 button.active,
 button.active:hover:not(:disabled) {
-  /* The gradient sits on a solid base so it looks the same over any background. */
-  background: var(--active-bg), var(--bg);
-  border-color: var(--active-border);
-  color: var(--active-text);
-  box-shadow: var(--active-glow);
+  background: var(--selected-bg);
+  border-color: transparent;
+  color: var(--selected-text);
 }
 
 button.icon {
@@ -291,13 +306,41 @@ button.icon svg {
 }
 
 /* Icon buttons that are on (the right panel's views, replay…) look like every other selected
-   toggle: the soft blue gradient (button.icon above would make them see-through). */
+   toggle (button.icon above would make them see-through). */
 button.icon.active,
 button.icon.active:hover:not(:disabled) {
-  background: var(--active-bg), var(--bg);
+  background: var(--selected-bg);
 }
 
 /* --- top bar --------------------------------------------------------------- */
+
+/*
+ * The tab strip and the top bar float over the charts as glass (layout/glassTop.ts): the charts
+ * run up underneath, so candles show through, blurred, as they scroll (like YouTube's header
+ * over a video). #body is pulled up under it by its height (--top-h).
+ */
+#top {
+  position: relative;
+  z-index: 10;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--glass-line);
+  /* Controls in the bar are see-through too, not solid blocks on the glass. */
+  --surface: var(--glass-control);
+  --hover: var(--glass-control-hover);
+}
+
+/* The glass is a layer of its own: with the blur on #top itself, the menus that open from the
+   bar (the symbol list) could only blur what is inside #top, not the chart under them. */
+#top::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  pointer-events: none;
+}
 
 .toolbar {
   display: flex;
@@ -306,10 +349,6 @@ button.icon.active:hover:not(:disabled) {
   align-items: center;
   gap: 8px 14px;
   padding: 8px 12px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
-  position: relative;
-  z-index: 10;
 }
 
 .group {
@@ -625,16 +664,14 @@ button.icon.active:hover:not(:disabled) {
 
 /* --- chart tabs ------------------------------------------------------------------- */
 
-/* A row above the top bar, like TradingView's: the active tab has the top bar's color and a
-   short blue bar, the others are quiet. */
+/* A row above the top bar, like TradingView's, on the same glass (#top): the active tab is a
+   quiet raised fill, the others are bare. */
 #tabStrip {
   display: flex;
   align-items: flex-end;
   gap: 2px;
   height: 43px;
   padding: 0 8px;
-  background: var(--bg);
-  border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
 
@@ -678,24 +715,12 @@ button.icon.active:hover:not(:disabled) {
 }
 
 .tab.active {
-  background: var(--panel);
-  color: var(--text);
-}
-
-.tab.active::before {
-  content: '';
-  position: absolute;
-  left: 7px;
-  top: 50%;
-  width: 3px;
-  height: 17px;
-  margin-top: -8.5px;
-  border-radius: 2px;
-  background: var(--accent);
+  background: var(--tab-active-bg);
+  color: var(--tab-active-text, var(--text));
 }
 
 .tab:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-line);
   outline-offset: -2px;
 }
 
@@ -713,11 +738,6 @@ button.icon.active:hover:not(:disabled) {
 .tab-tf {
   flex-shrink: 0;
   color: var(--muted);
-}
-
-/* Light theme: a gray row, so the white active tab stands out from it. */
-body.light #tabStrip {
-  background: var(--hover);
 }
 
 body.light .tab:hover:not(.active) {
@@ -891,6 +911,11 @@ body .window-close:hover:not(:disabled) {
   flex: 1;
   min-height: 0;
   display: flex;
+  /* Up under the glass top; a negative margin in a flex column adds the space back. */
+  margin-top: calc(-1 * var(--top-h, 88px));
+  /* Its own layer under #top: nothing in it (splitters, floating bars) comes over the top. */
+  position: relative;
+  z-index: 0;
 }
 
 #sidebar {
@@ -899,7 +924,7 @@ body .window-close:hover:not(:disabled) {
   align-items: center;
   gap: 2px;
   width: 58px;
-  padding: 6px 0;
+  padding: calc(var(--top-h, 88px) + 6px) 0 6px;
   background: var(--panel);
   border-right: 1px solid var(--border);
   overflow-y: auto;
@@ -922,11 +947,8 @@ body .window-close:hover:not(:disabled) {
 
 #sidebar .tool.active,
 #sidebar .tool.active:hover:not(:disabled) {
-  background: var(--active-bg), var(--panel);
-  color: var(--active-text);
-  box-shadow:
-    inset 0 0 0 1px var(--active-border),
-    var(--active-glow);
+  background: var(--selected-bg);
+  color: var(--selected-text);
 }
 
 #sidebar .tool.danger:hover:not(:disabled) {
@@ -958,7 +980,7 @@ body .window-close:hover:not(:disabled) {
 
 /*
  * The splitters (src/layout/splitters.ts): a band 7 px wide over the hairline between panels,
- * blue while hovered or dragged.
+ * lit while hovered or dragged.
  */
 #chartWrap .splitter {
   position: absolute;
@@ -987,7 +1009,7 @@ body .window-close:hover:not(:disabled) {
   position: absolute;
   inset: 0;
   opacity: 0;
-  background: var(--primary);
+  background: var(--focus-line);
   transition: opacity 0.12s;
 }
 
@@ -1024,13 +1046,13 @@ body .window-close:hover:not(:disabled) {
   display: none;
 }
 
-/* The active panel of a split layout: a thin blue frame over its edges (over the chart's canvas). */
+/* The active panel of a split layout: a thin light frame over its edges (over the chart's canvas). */
 #chartWrap.split .chart-panel.active::after {
   content: '';
   position: absolute;
-  inset: 0;
+  inset: var(--inset-top, 0px) 0 0;
   z-index: 7;
-  border: 1px solid var(--primary);
+  border: 1px solid var(--focus-line);
   pointer-events: none;
 }
 
@@ -1044,7 +1066,8 @@ body .window-close:hover:not(:disabled) {
 
 #chartWrap .legend {
   position: absolute;
-  top: 8px;
+  /* Below the glass top where it covers the panel (layout/glassTop.ts). */
+  top: calc(var(--inset-top, 0px) + 8px);
   left: 12px;
   z-index: 3;
   pointer-events: none;
@@ -1075,8 +1098,9 @@ body .window-close:hover:not(:disabled) {
   height: 24px;
   padding: 0 8px;
   font-size: var(--text-sm);
-  background: var(--panel);
-  opacity: 0.92;
+  background: var(--glass-menu);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
 }
 
 #chartWrap .chart-controls button.icon {
@@ -1086,14 +1110,44 @@ body .window-close:hover:not(:disabled) {
 
 #chartWrap .chart-controls button.active,
 #chartWrap .chart-controls button.active:hover:not(:disabled) {
-  background: var(--active-bg), var(--panel);
-  opacity: 1;
+  background: var(--selected-bg);
+}
+
+/* % / log / auto: one segmented control on glass, the parts that are on inverted. */
+#chartWrap .chart-controls .scale-modes {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--r-pill);
+  background: var(--glass-menu);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 0 0 1px var(--glass-line);
+}
+
+#chartWrap .chart-controls .scale-modes button:not(.icon) {
+  min-width: 28px;
+  height: 21px;
+  padding: 1px 8px 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+#chartWrap .chart-controls .scale-modes button:hover:not(:disabled):not(.active) {
+  border-color: transparent;
+  background: var(--hover);
+}
+
+#chartWrap .chart-controls .scale-modes button.active,
+#chartWrap .chart-controls .scale-modes button.active:hover:not(:disabled) {
+  background: var(--selected-bg);
 }
 
 /* Floating style bar for the selected drawing. */
 #styleBar {
   position: absolute;
-  top: 8px;
+  top: calc(var(--top-h, 0px) + 8px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 6;
@@ -1136,9 +1190,10 @@ body .window-close:hover:not(:disabled) {
   background: var(--hover);
 }
 
-.sb-button.active {
-  background: var(--hover);
-  color: var(--accent);
+.sb-button.active,
+.sb-button.active:hover:not(:disabled) {
+  background: var(--selected-bg);
+  color: var(--selected-text);
 }
 
 .sb-button.danger:hover {
@@ -1320,9 +1375,8 @@ kbd {
 
 .segmented button.active,
 .segmented button.active:hover:not(:disabled) {
-  background: var(--active-bg), var(--panel);
-  color: var(--active-text);
-  box-shadow: inset 0 0 0 1px var(--active-border);
+  background: var(--selected-bg);
+  color: var(--selected-text);
 }
 
 dialog .hint {
@@ -1890,8 +1944,7 @@ input[type='password']:focus,
 input[type='number']:focus,
 select:focus {
   outline: none;
-  border-color: var(--accent);
-  box-shadow: var(--focus-ring);
+  border-color: var(--focus-line);
 }
 
 @keyframes pop-in {
@@ -2159,10 +2212,8 @@ body.light #tooltip {
 
 #timeframes button.active,
 #timeframes button.active:hover:not(:disabled) {
-  background: var(--active-bg), var(--bg);
-  border-color: var(--active-border);
-  color: var(--active-text);
-  box-shadow: var(--active-glow);
+  background: var(--selected-bg);
+  color: var(--selected-text);
 }
 
 /* On/off toggles on the chart: "off" is clearly dimmed, "on" clearly lit. */
@@ -2179,10 +2230,8 @@ body.light #tooltip {
 
 #chartWrap .chart-controls button.active,
 #chartWrap .chart-controls button.active:hover:not(:disabled) {
-  color: var(--active-text);
-  border-color: var(--active-border);
-  box-shadow: var(--active-glow);
-  font-weight: 600;
+  color: var(--selected-text);
+  border-color: transparent;
 }
 
 /* Fibonacci levels menu in the style bar. */
@@ -2534,7 +2583,7 @@ body.light #tooltip {
 }
 
 .context-item.checked .context-icon {
-  color: var(--accent);
+  color: var(--text);
 }
 
 .context-shortcut {
@@ -2563,6 +2612,7 @@ body.light #tooltip {
   width: 260px;
   min-width: 200px;
   flex-shrink: 0;
+  padding-top: var(--top-h, 88px);
   background: var(--panel);
   border-left: 1px solid var(--border);
   min-height: 0;
@@ -2690,7 +2740,7 @@ body.light .wl-row:hover {
   position: relative;
 }
 
-/* A short blue bar in the row's own space on the left. */
+/* A short bar in the text color, in the row's own space on the left. */
 .wl-row {
   padding-left: 16px;
 }
@@ -2704,7 +2754,7 @@ body.light .wl-row:hover {
   height: 16px;
   margin-top: -8px;
   border-radius: 2px;
-  background: var(--accent);
+  background: var(--text);
 }
 
 /* --- drawings list ------------------------------------------------------------------ */
@@ -2730,7 +2780,7 @@ body.light .wl-row:hover {
   padding: 6px;
 }
 
-/* Inset rows with round corners, like the watchlist's; the selected one has its blue bar. */
+/* Inset rows with round corners, like the watchlist's; the selected one has its short bar. */
 .dl-row {
   position: relative;
   display: flex;
@@ -2765,7 +2815,7 @@ body.light .dl-row:hover {
   height: 16px;
   margin-top: -8px;
   border-radius: 2px;
-  background: var(--accent);
+  background: var(--text);
 }
 
 .dl-row.is-hidden .dl-icon,
@@ -3106,10 +3156,7 @@ body.light .wl-section:hover {
 }
 
 .tool-group:not(.single):has(.tool.active) {
-  background: var(--active-bg), var(--panel);
-  box-shadow:
-    inset 0 0 0 1px var(--active-border),
-    var(--active-glow);
+  background: var(--selected-bg);
 }
 
 /* The button and the strip draw nothing themselves; the group does. */
@@ -3124,7 +3171,7 @@ body.light .wl-section:hover {
 }
 
 #sidebar .tool-group:not(.single) > .tool.active {
-  color: var(--active-text);
+  color: var(--selected-text);
 }
 
 /* Pressing the button presses the whole box. */
@@ -3186,7 +3233,7 @@ body.light .wl-section:hover {
 
 .tool-group:has(.tool.active) .tool-more {
   opacity: 1;
-  color: var(--active-text);
+  color: var(--selected-text);
 }
 
 /* The strip itself under the pointer: only its arrow reacts, the box stays one piece. */
@@ -3289,13 +3336,13 @@ body.light .wl-section:hover {
 
 #replayHint {
   position: absolute;
-  top: 40px;
+  top: calc(var(--inset-top, 0px) + 40px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 6;
   padding: 6px 12px;
   background: var(--panel);
-  border: 1px solid var(--active-border);
+  border: 1px solid var(--glass-line);
   border-radius: var(--r-lg);
   corner-shape: var(--corner);
   font-size: var(--text-sm);
@@ -3383,11 +3430,10 @@ body.light .wl-section:hover {
   background: var(--hover);
 }
 
-/* Keyboard focus: the same soft ring as the text boxes, not the browser's own. */
+/* Keyboard focus: a plain ring, not the browser's own. */
 .select-button:focus-visible {
   outline: none;
-  border-color: var(--accent);
-  box-shadow: var(--focus-ring);
+  border-color: var(--focus-line);
 }
 
 .sb-group .select-button {
@@ -3459,7 +3505,7 @@ body.light .wl-section:hover {
 
 .select-check {
   flex: none;
-  color: var(--accent);
+  color: var(--text);
 }
 
 /* --- Confirmation dialog (confirmDialog.ts) ------------------------------------------ */
@@ -3573,7 +3619,7 @@ body.light .wl-section:hover {
   filter: brightness(1.08);
 }
 
-/* Keyboard focus: a soft ring in the accent color, not the browser's own. */
+/* Keyboard focus: a plain ring, not the browser's own. */
 button:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
@@ -3586,12 +3632,12 @@ button:focus-visible {
   white-space: nowrap;
 }
 
-/* Not signed in: the way forward, in the accent color. */
+/* Not signed in: the way forward, a primary action. */
 #accountButton.account-connect,
 #accountButton.account-connect:hover:not(:disabled) {
-  background: var(--active-bg), var(--bg);
-  border-color: var(--active-border);
-  color: var(--active-text);
+  background: var(--primary);
+  border-color: transparent;
+  color: var(--primary-text);
 }
 
 /* Signed in: which account, with a small green dot. */
@@ -3767,7 +3813,7 @@ body.light .indicator-dialog {
   border-right: 1px solid var(--border);
 }
 
-/* The group shown: a quiet fill with a short blue bar, as selections in lists are. */
+/* The group shown: a quiet fill with a short bar, as selections in lists are. */
 .indicator-group {
   position: relative;
   justify-content: flex-start;
@@ -3799,7 +3845,7 @@ body.light .indicator-dialog {
   bottom: 8px;
   width: 3px;
   border-radius: 2px;
-  background: var(--accent);
+  background: var(--text);
 }
 
 .indicator-list {
@@ -4388,7 +4434,7 @@ dialog.licenses-dialog {
 /* Top left, under the legend (keepClear.ts moves it below the legend's rows), off the latest bars. */
 #orderTicket {
   position: absolute;
-  top: 40px;
+  top: calc(var(--inset-top, 0px) + 40px);
   left: 12px;
   z-index: 6;
   width: 264px;
@@ -4542,9 +4588,8 @@ dialog.licenses-dialog {
 
 .ot-pick.active,
 .ot-pick.active:hover:not(:disabled) {
-  background: var(--active-bg), var(--panel);
-  color: var(--active-text);
-  box-shadow: inset 0 0 0 1px var(--active-border);
+  background: var(--selected-bg);
+  color: var(--selected-text);
 }
 
 #chartWrap .chart-panel.ot-picking .chart {
@@ -4818,3 +4863,43 @@ dialog.licenses-dialog {
 .tp-remove:hover:not(:disabled) {
   background: var(--hover);
 }
+
+/* --- glass --------------------------------------------------------------------------- */
+
+/* Menus, dialogs, floating bars and tooltips: see-through over a blur of what is behind. */
+.symbol-list,
+.context-menu,
+.select-menu,
+.palette,
+.levels-menu,
+#alertsPanel,
+#tooltip,
+#styleBar,
+#replayBar,
+#replayHint,
+#orderTicket,
+.toast,
+.quick-search-box,
+.indicator-dialog-box,
+dialog {
+  background: var(--glass-menu);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+.symbol-list,
+.context-menu,
+.select-menu,
+.palette,
+.levels-menu,
+#alertsPanel,
+#tooltip,
+#styleBar,
+#replayBar,
+#orderTicket,
+.quick-search-box,
+.indicator-dialog-box,
+dialog {
+  border-color: var(--glass-line);
+}
+

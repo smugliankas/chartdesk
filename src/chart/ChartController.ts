@@ -358,8 +358,36 @@ export class ChartController {
     return this.candles.priceScale().options().mode === PriceScaleMode.Logarithmic;
   }
 
-  setLogScale(on: boolean): void {
-    this.candles.priceScale().applyOptions({ mode: on ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal });
+  setLogScale(on: boolean, done?: () => void): void {
+    this.setScaleMode(on ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal, done);
+  }
+
+  /**
+   * A new scale mode (normal, log, %). With auto-fit off, the library kept the old mode's price
+   * range, which means nothing in the new one, and the candles left the screen: the scale is
+   * fitted once in the new mode, then auto-fit goes back off. `done` runs once it is.
+   */
+  private setScaleMode(mode: PriceScaleMode, done?: () => void): void {
+    const scale = this.candles.priceScale();
+    const auto = scale.options().autoScale;
+    scale.applyOptions({ mode, autoScale: true });
+    if (auto) return done?.();
+    // The fit happens at the library's next draw.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        scale.applyOptions({ autoScale: false });
+        done?.();
+      }),
+    );
+  }
+
+  /** The price scale in percent from the first bar on screen (TradingView's "%"); log and % exclude each other. */
+  isPercentScale(): boolean {
+    return this.candles.priceScale().options().mode === PriceScaleMode.Percentage;
+  }
+
+  setPercentScale(on: boolean, done?: () => void): void {
+    this.setScaleMode(on ? PriceScaleMode.Percentage : PriceScaleMode.Normal, done);
   }
 
   isAutoScale(): boolean {
@@ -396,6 +424,24 @@ export class ChartController {
       y = this.priceToY(snapped) ?? y;
     }
     return { x, y };
+  }
+
+  private topInset = -1;
+  private insetHeight = 0;
+
+  /**
+   * The glass top bar covers this many pixels of the chart's top (0 for a panel lower down):
+   * the price scale keeps its usual top margin (20% of the height) below it, so the highest
+   * candles never sit under the bar. Called again when the chart's size changes.
+   */
+  setTopInset(px: number): void {
+    const height = this.chart.paneSize(0).height;
+    if (px === this.topInset && height === this.insetHeight) return;
+    this.topInset = px;
+    this.insetHeight = height;
+    const usual = 0.2;
+    const top = height > px && px > 0 ? (px + usual * (height - px)) / height : usual;
+    this.candles.priceScale().applyOptions({ scaleMargins: { top: Math.min(top, 0.6), bottom: 0.1 } });
   }
 
   /** Turning auto-scale off keeps the current price range where it is. */

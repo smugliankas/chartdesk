@@ -310,7 +310,7 @@ test('undo in one panel never takes away a drawing made in another panel on the 
   if (!(await app.locator('#drawingsList').isVisible())) await app.locator('#drawingsToggle').click();
   const rows = app.locator('#drawingsList .dl-name');
   const drawLine = async (i: number, at: number) => {
-    await panels.nth(i).locator('.chart').click({ position: { x: 150, y: 150 } });
+    await panels.nth(i).locator('.chart').click({ position: { x: 150, y: 250 } });
     const area = await plotArea(app);
     await app.keyboard.press('Alt+H');
     await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * at);
@@ -321,12 +321,12 @@ test('undo in one panel never takes away a drawing made in another panel on the 
   await drawLine(0, 0.6);
   await expect(rows).toHaveCount(2);
   // Undo in the right panel: its own history is from before the left one's line, which must stay.
-  await panels.nth(1).locator('.chart').click({ position: { x: 150, y: 150 } });
+  await panels.nth(1).locator('.chart').click({ position: { x: 150, y: 250 } });
   await app.keyboard.press('Escape');
   await app.keyboard.press('ControlOrMeta+z');
   await expect(rows).toHaveCount(2);
   // Undo in the left panel takes back its own line.
-  await panels.nth(0).locator('.chart').click({ position: { x: 150, y: 150 } });
+  await panels.nth(0).locator('.chart').click({ position: { x: 150, y: 250 } });
   await app.keyboard.press('Escape');
   await app.keyboard.press('ControlOrMeta+z');
   await expect(rows).toHaveCount(1);

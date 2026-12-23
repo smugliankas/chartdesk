@@ -30,9 +30,11 @@ export function makeDraggable(bar: HTMLElement, host: HTMLElement, storageKey: s
     pos = null;
   }
 
+  // The part of the host under the glass top bar (layout/glassTop.ts): bars stay below it.
+  const covered = () => Math.max(0, (document.getElementById('top')?.getBoundingClientRect().bottom ?? 0) - host.getBoundingClientRect().top);
   const room = () => ({
     w: Math.max(0, host.clientWidth - bar.offsetWidth),
-    h: Math.max(0, host.clientHeight - bar.offsetHeight),
+    h: Math.max(0, host.clientHeight - covered() - bar.offsetHeight),
   });
 
   const apply = () => {
@@ -44,7 +46,7 @@ export function makeDraggable(bar: HTMLElement, host: HTMLElement, storageKey: s
     const r = room();
     bar.classList.add('moved');
     bar.style.left = `${Math.round(Math.min(1, Math.max(0, pos.x)) * r.w)}px`;
-    bar.style.top = `${Math.round(Math.min(1, Math.max(0, pos.y)) * r.h)}px`;
+    bar.style.top = `${Math.round(covered() + Math.min(1, Math.max(0, pos.y)) * r.h)}px`;
     bar.style.bottom = 'auto';
   };
 
@@ -70,7 +72,7 @@ export function makeDraggable(bar: HTMLElement, host: HTMLElement, storageKey: s
     const move = (ev: PointerEvent) => {
       const r = room();
       const left = Math.min(r.w, Math.max(0, ev.clientX - hostRect.left - dx));
-      const top = Math.min(r.h, Math.max(0, ev.clientY - hostRect.top - dy));
+      const top = Math.min(r.h, Math.max(0, ev.clientY - hostRect.top - covered() - dy));
       pos = { x: r.w ? left / r.w : 0, y: r.h ? top / r.h : 0 };
       apply();
     };

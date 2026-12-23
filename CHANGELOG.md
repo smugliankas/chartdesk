@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- A calmer new look. The tab row and the top bar are frosted glass over the chart: the chart
+  runs up underneath them and its colors show through, blurred, as it scrolls. The newest
+  candles and the top of the price scale stay clear of the bar. Menus, dialogs, the symbol
+  search, the drawing style bar, the replay bar and tooltips are frosted glass too.
+  Selected buttons (timeframes, tools, toggles) are inverted, a light chip with dark text (dark
+  text on light in the light theme), with no blue glow. Blue is kept for main actions.
+- The price scale buttons at the bottom right are one control, `% | log | auto`, with a new
+  percentage scale (`%`, from the first bar on screen; `%` and `log` exclude each other).
 - Softer corners on buttons, menus, cards and dialogs: drawn as superellipses, the continuous
   corners Apple uses, so a side flows into its corner without a visible bend; pill buttons and
   circles stay round.

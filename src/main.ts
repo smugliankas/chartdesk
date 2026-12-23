@@ -63,6 +63,7 @@ import { installTooltips } from './ui/tooltips';
 import { ICONS, MOD, TOOLS } from './ui/tools';
 import { setupUpdates } from './ui/updates';
 import { createWatchlist } from './ui/watchlist';
+import { setupGlassTop } from './layout/glassTop';
 
 // This file puts the app together: the chart panels (src/layout/ChartPanel.ts: one chart each,
 // with its drawings, indicators and loading), the top bar that shows the active panel, the tabs
@@ -814,7 +815,7 @@ function activatePanel(p: ChartPanel): void {
 
 // --- chart tabs -------------------------------------------------------------------------
 
-const renderTabs = createTabStrip(document.body, {
+const renderTabs = createTabStrip($<HTMLElement>('top'), {
   sourceName: shortSourceName,
   onSelect: (id) => setTabs({ ...tabs, active: id }),
   onAdd: () => newTab(),
@@ -865,6 +866,8 @@ installTooltips();
 
 renderTabs(tabs);
 arrangePanels();
+// The charts run under the glass tab strip and top bar.
+setupGlassTop($<HTMLElement>('top'), chartWrap, panels);
 syncProviderUi();
 syncTimeframeUi(active.timeframe);
 for (const p of panels) p.drawings.setTool('cursor');
