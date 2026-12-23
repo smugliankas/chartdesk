@@ -149,13 +149,13 @@ test('the watchlist opens a symbol, and the search adds one to it', async ({ app
   await expect(app.locator('.chart-panel.active .legend')).toContainText('ETHUSDT');
   await expect(list.locator('.wl-row.current .wl-symbol')).toHaveText('ETHUSDT');
 
-  // The "+" next to a search result adds it; then it shows a check.
+  // The star on a search result adds it; then it is filled.
   await app.locator('#symbol').click();
-  await app.locator('#symbol').fill('doge');
-  const result = app.locator('.symbol-item', { hasText: 'DOGEUSDT' }).first();
-  await result.locator('.symbol-watch').click();
+  await app.locator('.symbol-sheet .ss-field input').fill('doge');
+  const result = app.locator('.ss-row', { hasText: 'DOGEUSDT' }).first();
+  await result.locator('.ss-star').click();
   await expect(list.locator('.wl-symbol')).toContainText(['DOGEUSDT']);
-  await expect(result.locator('.symbol-watch')).toHaveClass(/\bin\b/);
+  await expect(result.locator('.ss-star')).toHaveClass(/\bin\b/);
 });
 
 test('an alert fires when the live price crosses it', async ({ app, market }) => {

@@ -57,6 +57,7 @@ test('four charts: each panel keeps its own timeframe, the top bar follows the a
 
   // Each tab has its own layout: a new tab copies it, one chart there leaves this tab's four.
   await app.locator('#tabStrip .tab-add').click();
+  await app.keyboard.press('Escape'); // the symbol search opens for a new tab
   await expect(shown(app)).toHaveCount(4);
   await pickLayout(app, 'One chart');
   await expect(shown(app)).toHaveCount(1);

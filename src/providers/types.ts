@@ -22,6 +22,20 @@ export interface SymbolInfo {
   source?: string;
 }
 
+/** A market in a source's full list (the search's lists and its top gainers and losers). */
+export interface MarketInfo {
+  symbol: string;
+  /** Plain name, e.g. "Gold" or "Apple". */
+  name?: string;
+  /** Latest price and change over the last 24 hours (percent), where the list gives them. */
+  price?: number;
+  changePct?: number;
+  /** Traded over 24 hours, in the quote currency: the busiest markets come first. */
+  volume?: number;
+  /** Decimals the market quotes with, when known. */
+  decimals?: number;
+}
+
 /** A source that needs the person to sign in to their own account first (e.g. cTrader). */
 export interface BrokerAccount {
   isConnected(): boolean;
@@ -93,6 +107,19 @@ export interface DataProvider {
 
   /** Optional symbol search for the symbol box. Best matches first. */
   searchSymbols?(query: string): Promise<SymbolInfo[]>;
+
+  /**
+   * Optional: every market the source lists, busiest first, with its price and 24h change where
+   * one request gives them all (the search's lists and its top gainers and losers).
+   */
+  markets?(): Promise<MarketInfo[]>;
+
+  /**
+   * Optional: the latest `count` bars of `tf`, oldest first, in one small request (the search's
+   * sparklines, changes and top movers). Never ahead of a chart's own requests; a source with a
+   * request queue (cTrader) drops it when `keep` turns false before its turn.
+   */
+  recentBars?(symbol: string, tf: Timeframe, count: number, opts?: { keep?: () => boolean }): Promise<Candle[]>;
 
   /** Optional live quotes for several symbols at once (watchlist). Returns a function that stops it. */
   watchQuotes?(symbols: string[], onQuote: (q: Quote) => void): () => void;

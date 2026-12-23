@@ -38,21 +38,21 @@ test('picking the timeframe or symbol already on the chart loads nothing again',
 test('typing on the chart opens the symbol search; Enter opens the first result', async ({ app }) => {
   await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
   await app.keyboard.type('eth');
-  const search = app.locator('.quick-search');
+  const search = app.locator('.symbol-sheet-overlay');
   await expect(search).toBeVisible();
-  await expect(search.locator('input')).toHaveValue(/^eth$/i);
-  await expect(app.locator('.symbol-item .symbol-name').first()).toHaveText('ETHUSDT');
+  await expect(search.locator('.ss-field input')).toHaveValue(/^eth$/i);
+  await expect(app.locator('.ss-row .nm b').first()).toHaveText('ETHUSDT');
   await app.keyboard.press('Enter');
   await expect(search).toBeHidden();
   await expect(app.locator('.chart-panel.active .legend')).toContainText('ETHUSDT · 1H');
   await expect(app.locator('#symbol')).toHaveValue('ETHUSDT');
 });
 
-test('the symbol box searches and switches symbols', async ({ app }) => {
-  const box = app.locator('#symbol');
-  await box.click();
-  await box.fill('sol');
-  await app.locator('.symbol-item', { hasText: 'SOLUSDT' }).first().click();
+test('the symbol box opens the search, which switches symbols', async ({ app }) => {
+  await app.locator('#symbol').click();
+  await app.locator('.symbol-sheet .ss-field input').fill('sol');
+  await app.locator('.ss-row', { hasText: 'SOLUSDT' }).first().click();
+  await expect(app.locator('.symbol-sheet-overlay')).toBeHidden();
   await expect(app.locator('.chart-panel.active .legend')).toContainText('SOLUSDT · 1H');
 });
 
@@ -210,19 +210,22 @@ test('a dragged chart stops where a slow drag lets go, and glides only a little 
 test('a chart opened before appears from the candle cache before its source answers; fresh bars and live prices follow', async ({ app, market }) => {
   const legend = app.locator('.chart-panel.active .legend');
   const box = app.locator('#symbol');
+  const field = app.locator('.symbol-sheet .ss-field input');
   // ETHUSDT once, so BTCUSDT (on screen at start) and ETHUSDT are both in the cache.
   await box.click();
-  await box.fill('eth');
-  await app.locator('.symbol-item', { hasText: 'ETHUSDT' }).first().click();
+  await field.fill('eth');
+  await app.locator('.ss-row', { hasText: 'ETHUSDT' }).first().click();
   await expect(legend).toContainText('ETHUSDT · 1H');
   await market.waitForStream('ETHUSDT', '1h');
 
   // A slow network: bars take 3 s to come.
   market.klineDelayMs = 3000;
   await box.click();
-  await box.fill('btc');
+  await field.fill('btc');
+  const btc = app.locator('.ss-row', { hasText: 'BTCUSDT' }).first();
+  await expect(btc).toBeVisible();
   const started = Date.now();
-  await app.locator('.symbol-item', { hasText: 'BTCUSDT' }).first().click();
+  await btc.click();
   await expect(legend).toContainText('BTCUSDT · 1H', { timeout: 1500 });
   await expect(legend.locator('span')).toHaveCount(4); // O H L C of a bar: drawn, not empty
   const drawnAfter = Date.now() - started;

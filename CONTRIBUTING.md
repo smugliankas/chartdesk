@@ -77,8 +77,16 @@ interface DataProvider {
   subscribe?(symbol: string, tf: Timeframe, onCandle: (c: Candle) => void): () => void;   // live updates
   searchSymbols?(query: string): Promise<SymbolInfo[]>;                                    // symbol search
   watchQuotes?(symbols: string[], onQuote: (q: Quote) => void): () => void;              // watchlist prices
+  markets?(): Promise<MarketInfo[]>;                                                     // the search's lists, busiest first
+  recentBars?(symbol: string, tf: Timeframe, count: number, opts?: { keep?: () => boolean }): Promise<Candle[]>;
 }
 ```
+
+`markets` and `recentBars` feed the symbol search ([`src/search/`](src/search/marketData.ts)):
+the list of markets (with price and 24h change where one request gives them all), and a few
+latest bars for the small charts, the 1h/4h/7d changes and the top gainers and losers. A source
+that answers one request at a time should check `keep()` before a request's turn and drop it
+when false: the search no longer needs it (cTrader runs them after every chart request).
 
 Implement it, register it in [`src/providers/index.ts`](src/providers/index.ts), and it shows up in the UI.
 Pull requests for new sources are welcome.
@@ -114,6 +122,7 @@ src/
   providers/                 data sources (Binance, Bybit, Hyperliquid, cTrader, CSV)
   alerts/                    price and indicator alerts (checking, drawing on the chart, notifications)
   i18n/                      the interface's texts: English, and each translation
+  search/                    the symbol search's data: market lists, changes, top gainers and losers
   ui/                        toolbar, symbol search, watchlist, menus and dialogs
 tests/                       unit tests (npm test)
 e2e/                         click-through tests in a browser (npm run e2e)

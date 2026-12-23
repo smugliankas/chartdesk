@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- A new symbol search, in one frosted panel over the chart (click the symbol box, type on the
+  chart, or open a new tab). Chips for crypto, forex, indices, commodities and stocks; on the
+  left, all markets, your watchlist, recently opened ones and each source; each row shows the
+  market's icon, name, source, a one-day line, price and 24h change, with a star to add it to the
+  watchlist. On the right, the highlighted market: its last week, its change over 1 hour, 4
+  hours, a day and a week, and where else you can open the same market (gold on cTrader and
+  Hyperliquid, say). Arrow keys move, `Enter` opens, `Esc` closes.
+- Top gainers and top losers over 1 hour, 4 hours, 24 hours or 7 days, across every source, among
+  the 300 busiest markets of each. cTrader's are filled in one by one after every chart request,
+  so they never slow a chart down.
 - A calmer new look. The tab row and the top bar are frosted glass over the chart: the chart
   runs up underneath them and its colors show through, blurred, as it scrolls. The newest
   candles and the top of the price scale stay clear of the bar. Menus, dialogs, the symbol

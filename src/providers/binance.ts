@@ -1,6 +1,6 @@
 import type { Candle, Timeframe } from '../types';
 import { liveSocket, reach } from './socket';
-import type { DataProvider, Quote, SymbolInfo } from './types';
+import type { DataProvider, MarketInfo, Quote, SymbolInfo } from './types';
 import { t } from '../i18n';
 
 // Binance's public market-data-only endpoints. No API key or account needed.
@@ -30,6 +30,7 @@ export class BinanceProvider implements DataProvider {
   readonly defaultSymbol = 'BTCUSDT';
 
   private symbolList: Promise<{ symbol: string; change: number }[]> | null = null;
+  private marketList: { at: number; data: Promise<MarketInfo[]> } | null = null;
 
   getCandles(symbol: string, tf: Timeframe): Promise<Candle[]> {
     return this.klines(symbol, tf);
@@ -39,8 +40,32 @@ export class BinanceProvider implements DataProvider {
     return this.klines(symbol, tf, beforeTime * 1000 - 1);
   }
 
-  private async klines(symbol: string, tf: Timeframe, endTimeMs?: number): Promise<Candle[]> {
-    let url = `${REST_URL}/klines?symbol=${encodeURIComponent(symbol.toUpperCase())}&interval=${tf}&limit=${PAGE_SIZE}`;
+  recentBars(symbol: string, tf: Timeframe, count: number): Promise<Candle[]> {
+    return this.klines(symbol, tf, undefined, Math.min(PAGE_SIZE, count));
+  }
+
+  /** Every market that traded in the last 24 hours, busiest first, with its price and change (one request, kept a minute). */
+  markets(): Promise<MarketInfo[]> {
+    if (this.marketList && Date.now() - this.marketList.at < 60_000) return this.marketList.data;
+    const data = getJson<MiniTicker[]>(`${REST_URL}/ticker/24hr?type=MINI`).then((rows) =>
+      rows
+        .filter((r) => r.count > 0)
+        .sort((a, b) => Number(b.quoteVolume) - Number(a.quoteVolume))
+        .map((r) => ({
+          symbol: r.symbol,
+          price: Number(r.lastPrice),
+          changePct: Number(r.openPrice) > 0 ? (Number(r.lastPrice) / Number(r.openPrice) - 1) * 100 : undefined,
+          volume: Number(r.quoteVolume),
+          decimals: this.tickDecimals.get(r.symbol),
+        })),
+    );
+    data.catch(() => (this.marketList = null));
+    this.marketList = { at: Date.now(), data };
+    return data;
+  }
+
+  private async klines(symbol: string, tf: Timeframe, endTimeMs?: number, limit = PAGE_SIZE): Promise<Candle[]> {
+    let url = `${REST_URL}/klines?symbol=${encodeURIComponent(symbol.toUpperCase())}&interval=${tf}&limit=${limit}`;
     if (endTimeMs !== undefined) url += `&endTime=${endTimeMs}`;
     const rows = await getJson<KlineRow[]>(url);
     return rows.map((r) => ({

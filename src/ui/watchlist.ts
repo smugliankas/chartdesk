@@ -86,6 +86,10 @@ export function createWatchlist({ providerId, addProvider, search, current, onSe
   groupOf: (item: WatchItem) => string | null;
   /** Adds a symbol, asking for its section with a menu at (x, y) when there are sections. */
   promptAdd: (item: WatchItem, x: number, y: number, added?: () => void) => void;
+  /** The symbols in the watchlist, in its order. */
+  items: () => WatchItem[];
+  /** Takes a symbol out of the watchlist. */
+  remove: (item: WatchItem) => void;
 } {
   const state = load(providerId);
   /** Quotes and rows by "provider:symbol": the same symbol can come from two sources. */
@@ -509,6 +513,13 @@ export function createWatchlist({ providerId, addProvider, search, current, onSe
     element: panel,
     groupOf,
     promptAdd,
+    items: () => itemsOf(state.items).map((i) => ({ providerId: i.providerId, symbol: i.symbol })),
+    remove: (item) => {
+      state.items = state.items.filter((e) => isSection(e) || e.providerId !== item.providerId || e.symbol !== item.symbol);
+      save();
+      restartQuotes();
+      render();
+    },
     show: () => {
       visible = true;
       restartQuotes();

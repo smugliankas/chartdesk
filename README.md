@@ -31,7 +31,11 @@ gaps, liquidity), and it follows TradingView's habits, so it feels familiar from
 - **Your own broker's prices through cTrader** (desktop app): every forex pair, metal and index
   your broker offers, live. A free demo account is enough.
 - Your own files: MetaTrader 5 exports and other CSVs.
-- One symbol search across every source, with plain names ("gold", "nasdaq").
+- One symbol search across every source, with plain names ("gold", "nasdaq"): filter by crypto,
+  forex, indices, commodities or stocks, browse a source or your watchlist, and see each market's
+  price, 24h change, a small chart and the same market on your other sources before you open it.
+- **Top gainers and losers** over the last hour, 4 hours, day or week, across every source
+  (cTrader included, filled in quietly in the background without slowing your charts).
 - Timeframes from 1 minute to 1 month; older history loads as you scroll left.
 - Charts you opened before appear at once, from a small store of their latest bars on your
   computer (at most 40 MB, see Settings → Backup); the newest bars follow a moment later.

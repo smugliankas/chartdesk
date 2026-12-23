@@ -2514,7 +2514,7 @@ body.light #tooltip {
 
 .context-menu {
   position: fixed;
-  /* Above the symbol search that opens as you type (90): its "+" opens this menu. */
+  /* Above the symbol search (90): its stars open this menu. */
   z-index: 95;
   min-width: 210px;
   padding: 5px;
@@ -4180,65 +4180,662 @@ body.light .indicator-dialog {
   grid-template-columns: 32px 1fr 56px 56px;
 }
 
-/* --- Symbol search opened by typing on the chart (quickSearch.ts) ------------------- */
+/* --- Symbol search (symbolSheet.ts): one glass sheet over the chart -------------------- */
 
-.quick-search {
+/* The box in the top bar only shows the chart's symbol; a press opens the search. */
+#symbol {
+  cursor: pointer;
+}
+
+.symbol-sheet-overlay {
   position: fixed;
   inset: 0;
   z-index: 90;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  padding-top: 14vh;
-  background: rgba(0, 0, 0, 0.35);
+  background: rgba(0, 0, 0, 0.22);
   animation: fade-in var(--t-fast) ease-out;
 }
 
-body.light .quick-search {
-  background: rgba(0, 0, 0, 0.12);
+body.light .symbol-sheet-overlay {
+  background: rgba(0, 0, 0, 0.08);
 }
 
-.quick-search-box {
-  width: min(520px, calc(100vw - 32px));
-  padding: 14px;
-  background: var(--panel);
-  border: 1px solid var(--border);
+.symbol-sheet {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--top-h, 90px) + 12px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  width: min(1080px, calc(100vw - 32px));
+  height: min(690px, calc(100vh - var(--top-h, 90px) - 28px));
+  overflow: hidden;
+  border: 1px solid var(--glass-line);
   border-radius: var(--r-xl);
   corner-shape: var(--corner);
   box-shadow: var(--shadow);
   animation: pop-in var(--t-med) var(--ease-out);
 }
 
-.quick-search-title {
-  margin: 0 4px 10px;
+.symbol-sheet kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--r-xs);
+  corner-shape: var(--corner);
+  background: var(--glass-control);
+  box-shadow: inset 0 0 0 1px var(--glass-line);
+  color: var(--muted);
+  font: var(--text-xs) var(--font);
+}
+
+.ss-field {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 54px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--glass-line);
+  color: var(--muted);
+}
+
+.ss-field svg {
+  flex: none;
+}
+
+.symbol-sheet .ss-field input,
+.symbol-sheet .ss-field input:focus {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-lg);
+}
+
+.ss-field input::placeholder {
+  color: var(--muted);
+}
+
+.ss-chips {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--glass-line);
+}
+
+.symbol-sheet button.ss-chip {
+  height: 30px;
+  padding: 0 14px;
+  border: none;
+  background: var(--glass-control);
+  font-weight: 500;
+}
+
+.symbol-sheet button.ss-chip:hover:not(:disabled) {
+  background: var(--glass-control-hover);
+}
+
+.symbol-sheet button.ss-chip.on,
+.symbol-sheet button.ss-chip.on:hover:not(:disabled) {
+  background: var(--selected-bg);
+  color: var(--selected-text);
+}
+
+.ss-cols {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.ss-browse {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 212px;
+  padding: 12px 10px;
+  overflow-y: auto;
+  border-right: 1px solid var(--glass-line);
+}
+
+.ss-label {
+  padding: 10px 10px 6px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ss-browse .ss-label:first-child {
+  padding-top: 2px;
+}
+
+.symbol-sheet button.ss-nav {
+  flex: none;
+  justify-content: flex-start;
+  gap: 10px;
+  height: 34px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--r-sm);
+  corner-shape: var(--corner);
+  background: transparent;
+  text-align: left;
+}
+
+.ss-nav .ss-nav-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ss-nav .n {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.symbol-sheet button.ss-nav:hover:not(:disabled) {
+  background: var(--glass-control);
+}
+
+/* The view on show: a quiet fill with a short bar in the text color. */
+.symbol-sheet button.ss-nav.on,
+.symbol-sheet button.ss-nav.on:hover:not(:disabled) {
+  background: var(--glass-control-hover);
+}
+
+.ss-nav.on::before {
+  content: '';
+  flex: none;
+  width: 3px;
+  height: 14px;
+  margin-left: -6px;
+  border-radius: 2px;
+  background: var(--text);
+}
+
+.ss-nav.off .ss-nav-text {
+  color: var(--muted);
+}
+
+.ss-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ss-listhead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 12px 16px 8px;
+}
+
+.ss-listhead h3 {
+  flex: none;
+  margin: 0;
+  white-space: nowrap;
   font-size: var(--text-md);
   font-weight: 600;
 }
 
-.quick-search input {
-  width: 100%;
-  height: 38px;
-  padding: 0 14px;
-  font-size: var(--text-lg);
-  text-transform: uppercase;
+.ss-sub {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.quick-search input::placeholder {
-  text-transform: none;
+.ss-seg {
+  flex: none;
+  display: inline-flex;
+  gap: 2px;
+  margin-left: auto;
+  padding: 2px;
+  border-radius: var(--r-pill);
+  background: var(--glass-control);
+  box-shadow: inset 0 0 0 1px var(--glass-line);
 }
 
-/* The results sit in the box, under the field, instead of floating. */
-.quick-search .symbol-list {
-  position: static;
-  width: auto;
-  max-height: min(400px, 60vh);
-  margin-top: 8px;
+.symbol-sheet .ss-seg button {
+  height: 26px;
+  min-width: 42px;
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.symbol-sheet .ss-seg button:hover:not(:disabled) {
+  background: var(--glass-control-hover);
+}
+
+.symbol-sheet .ss-seg button.on,
+.symbol-sheet .ss-seg button.on:hover:not(:disabled) {
+  background: var(--selected-bg);
+  color: var(--selected-text);
+}
+
+.ss-rows {
+  flex: 1;
+  min-height: 0;
+  padding: 0 8px 8px;
+  overflow-y: auto;
+}
+
+.ss-message {
+  padding: 18px 10px;
+  color: var(--muted);
+}
+
+.ss-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  padding: 0 10px;
+  border-radius: var(--r-md);
+  corner-shape: var(--corner);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.ss-row.on {
+  background: var(--glass-control-hover);
+}
+
+.ss-row > .sym-icon {
+  --size: 28px;
+  flex: none;
+}
+
+.symbol-sheet button.ss-star {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin: 0 -4px;
   padding: 0;
   border: none;
-  box-shadow: none;
+  border-radius: var(--r-sm);
+  corner-shape: var(--corner);
   background: transparent;
+  color: var(--muted);
 }
 
+.symbol-sheet button.ss-star:hover:not(:disabled) {
+  background: var(--glass-control-hover);
+  color: var(--text);
+}
+
+.symbol-sheet button.ss-star.in {
+  color: var(--text);
+}
+
+.ss-row .rank {
+  flex: none;
+  width: 18px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-align: right;
+}
+
+.ss-row .nm {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.ss-row .nm b {
+  overflow: hidden;
+  font-size: var(--text-md);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ss-row .nm mark {
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ss-row .nm small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ss-row .srcb {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--r-xs);
+  corner-shape: var(--corner);
+  box-shadow: inset 0 0 0 1px var(--glass-line);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.ss-row .ss-spark {
+  flex: none;
+  width: 72px;
+  height: 24px;
+}
+
+.ss-spark polyline,
+.ss-week polyline {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.ss-spark polyline.up,
+.ss-week polyline.up {
+  stroke: var(--gain);
+}
+
+.ss-spark polyline.down,
+.ss-week polyline.down {
+  stroke: var(--loss);
+}
+
+.ss-week line.base {
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  opacity: 0.6;
+}
+
+.ss-row .px {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 104px;
+  line-height: 1.3;
+  text-align: right;
+}
+
+.ss-row .px b {
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+.ss-row .px small {
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.symbol-sheet .up {
+  color: var(--gain);
+}
+
+.symbol-sheet .down {
+  color: var(--loss);
+}
+
+.ss-fill:empty {
+  display: none;
+}
+
+.ss-fill {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 18px 12px;
+  border-top: 1px solid var(--glass-line);
+}
+
+.ss-fill-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.ss-bar {
+  flex: 1;
+  max-width: 160px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--glass-control-hover);
+}
+
+.ss-bar i {
+  display: block;
+  height: 100%;
+  background: var(--muted);
+  transition: width var(--t-med) ease;
+}
+
+.ss-detail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 340px;
+  padding: 16px 18px;
+  overflow-y: auto;
+  border-left: 1px solid var(--glass-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.ss-dhead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ss-dhead > .sym-icon {
+  --size: 38px;
+  flex: none;
+}
+
+.ss-dhead .t {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.ss-dhead .t b {
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+
+.ss-dhead .t small {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.ss-dprice {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.ss-dprice b {
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+
+.ss-dprice span {
+  font-weight: 500;
+}
+
+.ss-dprice em {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-style: normal;
+}
+
+.ss-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ss-chart svg {
+  height: 92px;
+}
+
+.ss-chart small {
+  align-self: flex-end;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.ss-changes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.ss-changes div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 8px;
+  border-radius: var(--r-sm);
+  corner-shape: var(--corner);
+  background: var(--glass-control);
+}
+
+.ss-changes small {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.ss-changes span {
+  font-weight: 500;
+}
+
+.ss-also .ss-label {
+  padding: 0 0 6px;
+}
+
+.symbol-sheet button.ss-arow {
+  display: flex;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  height: 38px;
+  padding: 0 4px;
+  border: none;
+  border-top: 1px solid var(--glass-line);
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.symbol-sheet button.ss-arow:hover:not(:disabled) {
+  background: var(--glass-control);
+}
+
+.ss-arow > .sym-icon {
+  --size: 20px;
+  flex: none;
+}
+
+.ss-arow .a {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.ss-arow .a small,
+.ss-arow .r small {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.ss-arow .r {
+  white-space: nowrap;
+}
+
+.ss-arow .r small {
+  margin-left: 8px;
+  font-weight: 500;
+}
+
+.symbol-sheet button.ss-open {
+  flex: none;
+  gap: 8px;
+  height: 34px;
+  margin-top: auto;
+}
+
+.symbol-sheet button.ss-open kbd {
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: none;
+  color: var(--primary-text);
+}
+
+.ss-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 40px;
+  padding: 0 16px;
+  border-top: 1px solid var(--glass-line);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.ss-foot > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Narrow windows: the detail pane goes first, then the browse column. */
+@media (max-width: 1000px) {
+  .ss-detail {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .ss-browse,
+  .ss-row .srcb,
+  .ss-row .ss-spark {
+    display: none;
+  }
+}
 
 /* --- Narrow windows: the top bar stays on one line ---------------------------------- */
 
@@ -4879,7 +5476,7 @@ dialog.licenses-dialog {
 #replayHint,
 #orderTicket,
 .toast,
-.quick-search-box,
+.symbol-sheet,
 .indicator-dialog-box,
 dialog {
   background: var(--glass-menu);
@@ -4897,7 +5494,7 @@ dialog {
 #styleBar,
 #replayBar,
 #orderTicket,
-.quick-search-box,
+.symbol-sheet,
 .indicator-dialog-box,
 dialog {
   border-color: var(--glass-line);

@@ -444,6 +444,47 @@ describe('cTrader provider', () => {
     await expect(next).resolves.toHaveLength(1);
   }, 10_000);
 
+  it("asks for the search's bars only after every chart's, levels' and alert's request, and drops them once the search moves on", async () => {
+    const { provider, server } = setup({ accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 30 * 86400_000, accountId: 77 });
+    const hour = Math.floor(Date.now() / 3_600_000) * 60;
+    const bar = (minutes: number, low = 109_000) => ({ utcTimestampInMinutes: minutes, low, deltaOpen: 10, deltaHigh: 50, deltaClose: 20, volume: 9 });
+    server.barsOf.set('41:9', [bar(hour - 120, 400_000), bar(hour - 60, 400_000)]);
+    server.barsOf.set('41:5', [bar(hour - 10, 400_000), bar(hour - 5, 400_000)]);
+    server.barsOf.set('1:1', [bar(hour - 1)]);
+    server.barsOf.set('1:12', [bar(hour - 1440)]);
+    server.barsOf.set('41:12', [bar(hour - 1440, 400_000)]);
+    await provider.getCandles('EURUSD', '1m');
+    // The search fills in (gold's hourly and 5-minute bars), then a level, an alert and a chart are asked for.
+    let wanted = true;
+    const searchHour = provider.recentBars('XAUUSD', '1h', 26, { keep: () => wanted });
+    const searchMinutes = provider.recentBars('XAUUSD', '5m', 52, { keep: () => wanted });
+    const level = provider.getCandles('EURUSD', '1d', { for: 'levels' });
+    const alert = provider.getCandles('XAUUSD', '1d', { for: 'alert' });
+    const chart = provider.getCandles('EURUSD', '1m');
+    const got = await searchHour;
+    expect(got.map((c) => c.time)).toEqual([(hour - 120) * 60, (hour - 60) * 60]);
+    expect(got[0].close).toBe(4); // 4.0002 at gold's two decimals
+    await Promise.all([level, alert, chart]);
+    const sent = server.sent.filter((m) => m.payloadType === PT.GET_TRENDBARS_REQ).map((m) => `${m.payload.symbolId}:${m.payload.period}`);
+    const at = (key: string) => sent.lastIndexOf(key);
+    // The chart, its level and the alert all went before the search's first request.
+    expect(at('1:1')).toBeLessThan(at('41:9'));
+    expect(at('1:12')).toBeLessThan(at('41:9'));
+    expect(at('41:12')).toBeLessThan(at('41:9'));
+    // The search moved on before its second request's turn: dropped, never sent.
+    wanted = false;
+    await expect(searchMinutes).rejects.toThrow(/search no longer needs it/);
+    expect(sent).not.toContain('41:5');
+  }, 15_000);
+
+  it('lists its markets for the search in the broker’s order, with their names', async () => {
+    const { provider } = setup({ accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 30 * 86400_000, accountId: 77 });
+    expect(await provider.markets()).toEqual([
+      { symbol: 'EURUSD', name: 'Euro vs US Dollar', decimals: undefined },
+      { symbol: 'XAUUSD', name: 'Gold vs US Dollar', decimals: undefined },
+    ]);
+  });
+
   it('builds the current week from finished days, hours and minutes after the last finished week', async () => {
     const { provider, server } = setup({ accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 30 * 86400_000, accountId: 77 });
     const now = Date.now() / 60_000; // 10:30 UTC, in minutes

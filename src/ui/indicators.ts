@@ -169,7 +169,7 @@ export function setupIndicatorsDialog(opts: {
     if (e.key !== '/' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || isOpen()) return;
     const target = e.target as HTMLElement | null;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
-    if (document.querySelector('.quick-search:not(.hidden), .modal:not(.hidden), dialog[open]')) return;
+    if (document.querySelector('.symbol-sheet-overlay:not(.hidden), .modal:not(.hidden), dialog[open]')) return;
     e.preventDefault();
     openMenu();
   });

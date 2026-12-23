@@ -1,6 +1,6 @@
 import type { Candle, Timeframe } from '../types';
 import { COMMODITY_NAMES, getJson, liveSocket, pctText, stepDecimals } from './socket';
-import type { DataProvider, Quote, SymbolInfo } from './types';
+import type { DataProvider, MarketInfo, Quote, SymbolInfo } from './types';
 import { t } from '../i18n';
 
 // Binance USDⓈ-M futures, public market data. No API key or account needed.
@@ -57,7 +57,7 @@ export class BinanceTradFiProvider implements DataProvider {
   readonly freeSymbolInput = true;
   readonly defaultSymbol = 'XAUUSDT';
 
-  private markets: Promise<Map<string, Market>> | null = null;
+  private marketMap: Promise<Map<string, Market>> | null = null;
   private tickers: Promise<Map<string, Ticker24h>> | null = null;
 
   getCandles(symbol: string, tf: Timeframe): Promise<Candle[]> {
@@ -68,8 +68,32 @@ export class BinanceTradFiProvider implements DataProvider {
     return this.klines(symbol, tf, beforeTime * 1000 - 1);
   }
 
-  private async klines(symbol: string, tf: Timeframe, endTimeMs?: number): Promise<Candle[]> {
-    let url = `${REST_URL}/klines?symbol=${encodeURIComponent(symbol.toUpperCase())}&interval=${tf}&limit=${PAGE_SIZE}`;
+  recentBars(symbol: string, tf: Timeframe, count: number): Promise<Candle[]> {
+    return this.klines(symbol, tf, undefined, Math.min(PAGE_SIZE, count));
+  }
+
+  /** The TradFi contracts, busiest first, with fresh 24h prices. */
+  async markets(): Promise<MarketInfo[]> {
+    this.tickers = null; // fresh prices each time the search asks
+    const [markets, tickers] = await Promise.all([this.loadMarkets(), this.loadTickers().catch(() => new Map<string, Ticker24h>())]);
+    const volume = (m: Market) => Number(tickers.get(m.symbol)?.quoteVolume ?? 0);
+    return [...markets.values()]
+      .sort((a, b) => volume(b) - volume(a))
+      .map((m) => {
+        const tk = tickers.get(m.symbol);
+        return {
+          symbol: m.symbol,
+          name: m.name,
+          price: tk ? Number(tk.lastPrice) : undefined,
+          changePct: tk ? Number(tk.priceChangePercent) : undefined,
+          volume: volume(m),
+          decimals: m.decimals,
+        };
+      });
+  }
+
+  private async klines(symbol: string, tf: Timeframe, endTimeMs?: number, limit = PAGE_SIZE): Promise<Candle[]> {
+    let url = `${REST_URL}/klines?symbol=${encodeURIComponent(symbol.toUpperCase())}&interval=${tf}&limit=${limit}`;
     if (endTimeMs !== undefined) url += `&endTime=${endTimeMs}`;
     const rows = await getJson<KlineRow[]>(url, 'Binance');
     return rows.map((r) => ({
@@ -84,7 +108,7 @@ export class BinanceTradFiProvider implements DataProvider {
 
   /** The TradFi contracts, from the exchange's list (once per session). */
   private loadMarkets(): Promise<Map<string, Market>> {
-    this.markets ??= getJson<{ symbols: FuturesSymbol[] }>(`${REST_URL}/exchangeInfo`, 'Binance')
+    this.marketMap ??= getJson<{ symbols: FuturesSymbol[] }>(`${REST_URL}/exchangeInfo`, 'Binance')
       .then((info) => {
         const map = new Map<string, Market>();
         for (const s of info.symbols) {
@@ -97,10 +121,10 @@ export class BinanceTradFiProvider implements DataProvider {
         return map;
       })
       .catch((err: unknown) => {
-        this.markets = null;
+        this.marketMap = null;
         throw err;
       });
-    return this.markets;
+    return this.marketMap;
   }
 
   private loadTickers(): Promise<Map<string, Ticker24h>> {

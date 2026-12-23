@@ -14,7 +14,9 @@ test('tabs keep their own chart, come back after a reload, and close', async ({ 
   await app.locator('#tabStrip .tab-add').click();
   await expect(tabs).toHaveCount(2);
   await expect(tabs.nth(1)).toHaveClass(/active/);
-  await expect(app.locator('#symbol')).toBeFocused();
+  // The symbol search opens for it; Esc leaves the chart as it was copied.
+  await expect(app.locator('.symbol-sheet .ss-field input')).toBeFocused();
+  await app.keyboard.press('Escape');
   const list = app.locator('#watchlist');
   if (!(await list.isVisible())) await app.locator('#watchlistToggle').click();
   await list.locator('.wl-row', { hasText: 'ETHUSDT' }).click();
@@ -99,7 +101,7 @@ test('a tab of a source this app lacks opens on the first source; a CSV tab show
 test('in a browser the tab shortcuts are left to the browser', async ({ app }) => {
   const tabs = app.locator('#tabStrip .tab');
   await app.locator('#tabStrip .tab-add').click();
-  await app.locator('#symbol').blur();
+  await app.keyboard.press('Escape');
   await expect(tabs.nth(1)).toHaveClass(/active/);
   await app.keyboard.press('ControlOrMeta+Digit1');
   await expect(tabs.nth(1)).toHaveClass(/active/);
@@ -120,17 +122,18 @@ test('desktop app: tab shortcuts (⌘ on a Mac, Ctrl elsewhere)', async ({ page,
   await market.waitForStream('BTCUSDT', '1h');
   const tabs = page.locator('#tabStrip .tab');
 
-  // ⌘T: a new tab (the symbol box takes the focus, as with "+"); it gets ETHUSDT.
+  // ⌘T: a new tab (the symbol search opens, as with "+"); it gets ETHUSDT, typed and Enter at once.
+  const field = page.locator('.symbol-sheet .ss-field input');
   await page.keyboard.press('ControlOrMeta+KeyT');
   await expect(tabs).toHaveCount(2);
-  await expect(page.locator('#symbol')).toBeFocused();
-  await page.locator('#symbol').fill('ETHUSDT');
-  await page.locator('#symbol').press('Enter');
+  await expect(field).toBeFocused();
+  await field.fill('ETHUSDT');
+  await field.press('Enter');
   await expect(legend).toContainText('ETHUSDT · 1H');
   // A third tab, from the keyboard while the chart has the focus.
   await page.keyboard.press('ControlOrMeta+KeyT');
-  await page.locator('#symbol').fill('SOLUSDT');
-  await page.locator('#symbol').press('Enter');
+  await field.fill('SOLUSDT');
+  await field.press('Enter');
   await expect(legend).toContainText('SOLUSDT · 1H');
   await expect(tabs).toHaveCount(3);
 

@@ -1,6 +1,6 @@
 import type { Candle, Timeframe } from '../types';
 import { COMMODITY_NAMES, getJson, liveSocket, pctText, stepDecimals } from './socket';
-import type { DataProvider, Quote, SymbolInfo } from './types';
+import type { DataProvider, MarketInfo, Quote, SymbolInfo } from './types';
 import { t } from '../i18n';
 
 // Bybit v5 public market data. No API key or account needed.
@@ -84,7 +84,7 @@ export class BybitTradFiProvider implements DataProvider {
   readonly freeSymbolInput = true;
   readonly defaultSymbol = 'EURUSDUSDT';
 
-  private markets: Promise<Map<string, Market>> | null = null;
+  private marketMap: Promise<Map<string, Market>> | null = null;
 
   getCandles(symbol: string, tf: Timeframe): Promise<Candle[]> {
     return this.klines(symbol, tf);
@@ -94,8 +94,36 @@ export class BybitTradFiProvider implements DataProvider {
     return this.klines(symbol, tf, beforeTime * 1000 - 1);
   }
 
-  private async klines(symbol: string, tf: Timeframe, endMs?: number): Promise<Candle[]> {
-    let path = `/kline?category=linear&symbol=${encodeURIComponent(symbol.toUpperCase())}&interval=${INTERVALS[tf]}&limit=${PAGE_SIZE}`;
+  recentBars(symbol: string, tf: Timeframe, count: number): Promise<Candle[]> {
+    return this.klines(symbol, tf, undefined, Math.min(PAGE_SIZE, count));
+  }
+
+  /** The traditional-market contracts (forex, commodities, ETFs, stocks), busiest first, with 24h prices. */
+  async markets(): Promise<MarketInfo[]> {
+    const [markets, tickers] = await Promise.all([
+      this.loadMarkets(),
+      bybit<{ list: Ticker[] }>('/tickers?category=linear')
+        .then((r) => new Map(r.list.map((tk) => [tk.symbol, tk])))
+        .catch(() => new Map<string, Ticker>()),
+    ]);
+    const volume = (m: Market) => Number(tickers.get(m.symbol)?.turnover24h ?? 0);
+    return [...markets.values()]
+      .sort((a, b) => volume(b) - volume(a))
+      .map((m) => {
+        const tk = tickers.get(m.symbol);
+        return {
+          symbol: m.symbol,
+          name: m.name,
+          price: tk?.lastPrice ? Number(tk.lastPrice) : undefined,
+          changePct: tk?.price24hPcnt ? Number(tk.price24hPcnt) * 100 : undefined,
+          volume: volume(m),
+          decimals: m.decimals,
+        };
+      });
+  }
+
+  private async klines(symbol: string, tf: Timeframe, endMs?: number, limit = PAGE_SIZE): Promise<Candle[]> {
+    let path = `/kline?category=linear&symbol=${encodeURIComponent(symbol.toUpperCase())}&interval=${INTERVALS[tf]}&limit=${limit}`;
     if (endMs !== undefined) path += `&end=${endMs}`;
     const result = await bybit<{ list: string[][] }>(path);
     // Newest first in the response; the chart wants oldest first.
@@ -113,7 +141,7 @@ export class BybitTradFiProvider implements DataProvider {
 
   /** The traditional-market contracts (once per session). */
   private loadMarkets(): Promise<Map<string, Market>> {
-    this.markets ??= (async () => {
+    this.marketMap ??= (async () => {
       const map = new Map<string, Market>();
       let cursor = '';
       for (let page = 0; page < 10; page++) {
@@ -131,10 +159,10 @@ export class BybitTradFiProvider implements DataProvider {
       }
       return map;
     })().catch((err: unknown) => {
-      this.markets = null;
+      this.marketMap = null;
       throw err;
     });
-    return this.markets;
+    return this.marketMap;
   }
 
   async searchSymbols(query: string): Promise<SymbolInfo[]> {

@@ -25,7 +25,7 @@ import { followActive } from './layout/follow';
 import { MAXIMIZE_KEYS, setupSplitters } from './layout/splitters';
 import { gridTemplate, LAYOUT_KINDS, MAX_PANELS, withSizes, sameLayout, shownPanels, withActive, withChart, withKind, withLink, type LayoutKind, type LayoutLinks, type TabLayout } from './layout/layouts';
 import { IS_MAC } from './platform';
-import { csv, getProvider, PROVIDERS, type DataProvider, type SymbolInfo } from './providers';
+import { csv, getProvider, PROVIDERS, type DataProvider } from './providers';
 import { candleCache } from './providers/candleCache';
 import { searchAll } from './providers/search';
 import { Replay } from './replay';
@@ -46,14 +46,14 @@ import { createDrawingsList } from './ui/drawingsList';
 import { setupFullscreen } from './ui/fullscreen';
 import { setupIndicatorsDialog } from './ui/indicators';
 import { keepBarsClearOfLegend } from './ui/keepClear';
-import { setupQuickSearch } from './ui/quickSearch';
 import { createRightPanel } from './ui/rightPanel';
 import { enhanceSelect } from './ui/selectMenu';
 import { createSettingsDialog } from './ui/settingsDialog';
 import { setupSidebar } from './ui/sidebar';
 import { setupSnapshot } from './ui/snapshotMenu';
 import { createStyleBar } from './ui/styleBar';
-import { attachSymbolSearch } from './ui/symbolSearch';
+import { createSymbolSheet } from './ui/symbolSheet';
+import { MarketData } from './search/marketData';
 import { setupTelegramSettings } from './ui/telegramSettings';
 import { createTabStrip } from './ui/tabStrip';
 import { installTabKeys } from './ui/tabKeys';
@@ -370,31 +370,35 @@ providerSelect.addEventListener('change', () => {
   } else if (!provider.freeSymbolInput) active.showNoChart();
 });
 
-// The symbol box searches every source; picking a result from another source switches to it.
-/** The "+" on search results: adds the symbol to the watchlist (the watchlist is made further down). */
-const searchWatchlist = {
-  group: (item: SymbolInfo) => watchlist.groupOf({ providerId: item.providerId ?? active.provider.id, symbol: item.symbol }),
-  add: (item: SymbolInfo, x: number, y: number, done: () => void) =>
-    watchlist.promptAdd({ providerId: item.providerId ?? active.provider.id, symbol: item.symbol }, x, y, done),
-};
-
-attachSymbolSearch(symbolInput, {
-  search: (q, partial) => (active.provider.searchSymbols ? searchAll(q, active.provider.id, partial) : null),
-  onPick: (s, item) => selectSymbol(item?.providerId ?? active.provider.id, s.toUpperCase()),
-  watchlist: searchWatchlist,
-});
-// Leaving the box without picking puts the chart's symbol back.
-symbolInput.addEventListener('blur', () => setTimeout(() => (symbolInput.value = active.symbol), 0));
-
-// Typing a letter on the chart opens a symbol search with it, like TradingView.
-setupQuickSearch({
-  search: (q, partial) => (active.provider.searchSymbols ? searchAll(q, active.provider.id, partial) : null),
-  onPick: (s, item) => selectSymbol(item?.providerId ?? active.provider.id, s.toUpperCase()),
-  watchlist: searchWatchlist,
+// The symbol search (ui/symbolSheet.ts): the symbol box opens it, and so does a letter typed
+// on the chart, like TradingView. It searches every source; picking a market from another
+// source switches the chart there.
+const symbolSheet = createSymbolSheet({
+  data: new MarketData(() => PROVIDERS),
+  search: (q, partial) => searchAll(q, active.provider.id, partial),
+  firstSource: () => active.provider,
+  provider: (id) => PROVIDERS.find((p) => p.id === id),
+  onPick: (providerId, symbol) => selectSymbol(providerId, symbol.toUpperCase()),
+  // The watchlist is made further down.
+  watchlist: {
+    items: () => watchlist.items(),
+    groupOf: (item) => watchlist.groupOf(item),
+    add: (item, x, y, done) => watchlist.promptAdd(item, x, y, done),
+    remove: (item) => watchlist.remove(item),
+  },
   canOpen: () =>
-    !!active.provider.searchSymbols &&
     !replay.isSelecting &&
     !document.querySelector('dialog[open], .context-menu, .select-menu:not(.hidden), .palette:not(.hidden), .levels-menu:not(.hidden), .indicator-dialog:not(.hidden), .indicator-settings:not(.hidden)'),
+});
+// The box shows the chart's symbol; pressing it (or tabbing to it) opens the search.
+symbolInput.readOnly = true;
+symbolInput.addEventListener('mousedown', (e) => {
+  e.preventDefault();
+  if (!symbolInput.disabled) symbolSheet.open();
+});
+symbolInput.addEventListener('focus', () => {
+  symbolInput.blur();
+  symbolSheet.open();
 });
 
 csvFile.addEventListener('change', async () => {
@@ -563,7 +567,7 @@ setupSnapshot({
 function escHasWork(): boolean {
   if (drawings.hasEscapable || replay.isSelecting) return true;
   const open = document.querySelector(
-    '.context-menu, dialog[open], #alertsPanel:not(.hidden), .symbol-list:not(.hidden), .select-menu:not(.hidden), .palette:not(.hidden), .levels-menu:not(.hidden)',
+    '.context-menu, dialog[open], #alertsPanel:not(.hidden), .symbol-list:not(.hidden), .symbol-sheet-overlay:not(.hidden), .select-menu:not(.hidden), .palette:not(.hidden), .levels-menu:not(.hidden)',
   );
   if (open) return true;
   // A focused text box: Esc leaves the box first.
@@ -828,10 +832,7 @@ const renderTabs = createTabStrip($<HTMLElement>('top'), {
 /** "+" in the tab row and ⌘T: a copy of the chart (and layout) on screen, then typing picks its symbol. */
 function newTab(): void {
   setTabs(addTab(tabs, activeTab(tabs)));
-  if (!symbolInput.disabled) {
-    symbolInput.focus();
-    symbolInput.select();
-  }
+  if (!symbolInput.disabled) symbolSheet.open();
 }
 
 // ⌘1…⌘9, Ctrl+Tab, ⌘T, ⌘W: desktop app only (in a browser these keys are the browser's).

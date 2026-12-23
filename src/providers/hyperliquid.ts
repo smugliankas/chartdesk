@@ -1,6 +1,6 @@
 import { TF_SECONDS, type Candle, type Timeframe } from '../types';
 import { getJson, liveSocket, pctText } from './socket';
-import type { DataProvider, Quote, SymbolInfo } from './types';
+import type { DataProvider, MarketInfo, Quote, SymbolInfo } from './types';
 import { t } from '../i18n';
 
 // Hyperliquid's public API: market data needs no account or key. Every query is a POST to
@@ -130,12 +130,12 @@ export class HyperliquidProvider implements DataProvider {
   readonly freeSymbolInput = true;
   readonly defaultSymbol = 'NAS100';
 
-  private markets: Promise<Map<string, Market>> | null = null;
+  private marketMap: Promise<Map<string, Market>> | null = null;
   private ctxs: { at: number; data: Promise<Map<string, AssetCtx>> } | null = null;
 
   /** The listed markets, by app symbol (once per session). */
   private loadMarkets(): Promise<Map<string, Market>> {
-    this.markets ??= info<Meta>({ type: 'meta', dex: DEX })
+    this.marketMap ??= info<Meta>({ type: 'meta', dex: DEX })
       .then((meta) => {
         const map = new Map<string, Market>();
         for (const u of meta.universe) {
@@ -146,10 +146,10 @@ export class HyperliquidProvider implements DataProvider {
         return map;
       })
       .catch((err: unknown) => {
-        this.markets = null;
+        this.marketMap = null;
         throw err;
       });
-    return this.markets;
+    return this.marketMap;
   }
 
   /** Prices, 24h change and volume of every market, by app symbol, kept for 30 seconds (search asks often). */
@@ -173,8 +173,34 @@ export class HyperliquidProvider implements DataProvider {
     return this.candles(symbol, tf, beforeTime * 1000 - 1);
   }
 
-  private async candles(symbol: string, tf: Timeframe, endTime: number): Promise<Candle[]> {
-    const startTime = Math.max(0, endTime - MAX_BARS * TF_SECONDS[tf] * 1000);
+  async recentBars(symbol: string, tf: Timeframe, count: number): Promise<Candle[]> {
+    return (await this.candles(symbol, tf, Date.now(), Math.min(MAX_BARS, count))).slice(-count);
+  }
+
+  /** trade.xyz's markets: indices, forex and commodities first (as in search), then stocks, busiest first; with 24h prices. */
+  async markets(): Promise<MarketInfo[]> {
+    const [markets, ctxs] = await Promise.all([this.loadMarkets(), this.loadCtxs().catch(() => new Map<string, AssetCtx>())]);
+    const volume = (m: Market) => Number(ctxs.get(m.symbol)?.dayNtlVlm ?? 0);
+    const rank = (m: Market) => (ORDER.includes(m.code) ? ORDER.indexOf(m.code) : ORDER.length);
+    return [...markets.values()]
+      .sort((a, b) => rank(a) - rank(b) || volume(b) - volume(a))
+      .map((m) => {
+        const c = ctxs.get(m.symbol);
+        const prev = Number(c?.prevDayPx);
+        const last = Number(c?.midPx ?? c?.markPx);
+        return {
+          symbol: m.symbol,
+          name: m.name,
+          price: last > 0 ? last : undefined,
+          changePct: prev > 0 && last > 0 ? (last / prev - 1) * 100 : undefined,
+          volume: volume(m),
+          decimals: last > 0 ? priceDecimals(last, m.szDecimals) : undefined,
+        };
+      });
+  }
+
+  private async candles(symbol: string, tf: Timeframe, endTime: number, bars = MAX_BARS): Promise<Candle[]> {
+    const startTime = Math.max(0, endTime - bars * TF_SECONDS[tf] * 1000);
     const rows = await info<CandleRow[]>({ type: 'candleSnapshot', req: { coin: coinOf(symbol), interval: tf, startTime, endTime } }).catch(
       async (err: unknown) => {
         // An unknown coin gets only "Internal Server Error": say what it means when the list confirms it.

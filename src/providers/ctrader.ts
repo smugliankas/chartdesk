@@ -1,5 +1,5 @@
 import type { Candle, Timeframe } from '../types';
-import type { BrokerAccount, CandleOptions, DataProvider, Quote, SymbolInfo } from './types';
+import type { BrokerAccount, CandleOptions, DataProvider, MarketInfo, Quote, SymbolInfo } from './types';
 import { onWake } from './wake';
 import { t } from '../i18n';
 
@@ -151,15 +151,19 @@ interface Stored {
   login?: number;
 }
 
-/** Whose history requests these are (the chart's own, or the levels' or an alert's), and when they are dropped. */
+/**
+ * Whose history requests these are, which go first, and when they are dropped. `priority`: 0 a
+ * chart's own, 1 the levels' or an alert's, 2 the search's (sparklines, changes, top movers),
+ * which never hold up the others.
+ */
 interface Turn {
-  chart: boolean;
+  priority: 0 | 1 | 2;
   keep: () => boolean;
   dropped: string;
 }
 
 /** An indicator alert's own bars: never dropped (the alert watches whatever the chart shows), behind the chart's. */
-const ALERT_TURN: Turn = { chart: false, keep: () => true, dropped: '' };
+const ALERT_TURN: Turn = { priority: 1, keep: () => true, dropped: '' };
 
 interface LightSymbol {
   symbolId: number;
@@ -219,7 +223,7 @@ export class CTraderProvider implements DataProvider {
   /** The symbol each panel asked for last: its levels' bars are dropped once it changes. */
   private chartSymbol = new Map<number, string>();
   /** History requests waiting for their turn, one at a time (the chart's own go first); see history(). */
-  private historyWaiting: { chart: boolean; run: () => Promise<void> }[] = [];
+  private historyWaiting: { priority: number; run: () => Promise<void> }[] = [];
   private historyBusy = false;
   private lastHistoryAt = 0;
   /** The bar being made, as built for the chart's history ("symbol:timeframe"). */
@@ -361,7 +365,7 @@ export class CTraderProvider implements DataProvider {
   /** More for the chart a panel shows now (older bars, a refresh): dropped by a newer chart there, dropping nothing. */
   private chartTurn(panel: number): Turn {
     const seq = this.chartSeq.get(panel) ?? 0;
-    return { chart: true, keep: () => seq === (this.chartSeq.get(panel) ?? 0), dropped: 'A newer chart was asked for.' };
+    return { priority: 0, keep: () => seq === (this.chartSeq.get(panel) ?? 0), dropped: 'A newer chart was asked for.' };
   }
 
   /** A new chart in a panel: history requests still waiting for that panel's older one are dropped. */
@@ -369,7 +373,7 @@ export class CTraderProvider implements DataProvider {
     const seq = (this.chartSeq.get(panel) ?? 0) + 1;
     this.chartSeq.set(panel, seq);
     this.chartSymbol.set(panel, symbol);
-    return { chart: true, keep: () => seq === this.chartSeq.get(panel), dropped: 'A newer chart was asked for.' };
+    return { priority: 0, keep: () => seq === this.chartSeq.get(panel), dropped: 'A newer chart was asked for.' };
   }
 
   /**
@@ -378,7 +382,40 @@ export class CTraderProvider implements DataProvider {
    * are dropped once that panel asks for a chart of another symbol.
    */
   private levelsTurn(panel: number, symbol: string): Turn {
-    return { chart: false, keep: () => this.chartSymbol.get(panel) === symbol, dropped: 'Another symbol was asked for.' };
+    return { priority: 1, keep: () => this.chartSymbol.get(panel) === symbol, dropped: 'Another symbol was asked for.' };
+  }
+
+  /**
+   * The latest `count` finished bars, for the search: behind every chart's, levels' and alert's
+   * request, and dropped when `keep` turns false before its turn (the search closed or moved on).
+   */
+  async recentBars(symbol: string, tf: Timeframe, count: number, opts?: { keep?: () => boolean }): Promise<Candle[]> {
+    const turn: Turn = { priority: 2, keep: opts?.keep ?? (() => true), dropped: 'The search no longer needs it.' };
+    const s = await this.find(symbol);
+    const digits = await this.digitsOf(s.symbolId);
+    const period = PERIODS[tf];
+    const res = await this.history(
+      {
+        ctidTraderAccountId: this.accountId(),
+        symbolId: s.symbolId,
+        period,
+        fromTimestamp: Math.max(0, Date.now() - maxRangeMs(period)),
+        toTimestamp: Date.now(),
+        count: Math.min(PAGE_SIZE, count),
+      },
+      turn,
+    );
+    return ((res.trendbar as RawTrendbar[] | undefined) ?? [])
+      .map((tb) => toCandle(tb, digits))
+      .sort((a, b) => a.time - b.time)
+      .slice(-count);
+  }
+
+  /** The account's symbols in the broker's order, with their names (cTrader gives no prices in the list). */
+  async markets(): Promise<MarketInfo[]> {
+    const list = await this.symbols();
+    const ids = list.map((s) => s.symbolId);
+    return list.map((s, i) => ({ symbol: normalizeSymbol(s.symbolName ?? ''), name: s.description, decimals: this.digits.get(ids[i]) }));
   }
 
   async searchSymbols(query: string): Promise<SymbolInfo[]> {
@@ -812,7 +849,7 @@ export class CTraderProvider implements DataProvider {
 
   /**
    * A trendbar request, in line behind the others and spaced out to stay under cTrader's limit;
-   * the chart's own requests go ahead of the others. Dropped (STALE) when `turn.keep` no
+   * the chart's own requests go ahead of the others, the search's behind all. Dropped (STALE) when `turn.keep` no
    * longer holds as its turn comes: a newer chart, or another symbol, was asked for meanwhile.
    */
   private history(payload: object, turn: Turn): Promise<Record<string, unknown>> {
@@ -824,20 +861,20 @@ export class CTraderProvider implements DataProvider {
           reject(e);
         }
       };
-      this.historyWaiting.push({ chart: turn.chart, run });
+      this.historyWaiting.push({ priority: turn.priority, run });
       void this.nextHistory();
     });
   }
 
-  /** Runs the waiting history requests one by one, the chart's own first. */
+  /** Runs the waiting history requests one by one: the charts' own first, the search's last, in order within each. */
   private async nextHistory(): Promise<void> {
     if (this.historyBusy) return;
     this.historyBusy = true;
     try {
       for (;;) {
-        const i = this.historyWaiting.findIndex((w) => w.chart);
-        const next = i >= 0 ? this.historyWaiting.splice(i, 1)[0] : this.historyWaiting.shift();
-        if (!next) break;
+        if (this.historyWaiting.length === 0) break;
+        const best = Math.min(...this.historyWaiting.map((w) => w.priority));
+        const next = this.historyWaiting.splice(this.historyWaiting.findIndex((w) => w.priority === best), 1)[0];
         await next.run();
       }
     } finally {
