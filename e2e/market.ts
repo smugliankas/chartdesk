@@ -164,7 +164,7 @@ export const test = base.extend<{ market: Market; app: Page }>({
       if (m.type() === 'error' && /Content Security Policy/.test(m.text())) errors.push(m.text());
     });
     await page.goto('./');
-    await expect(page.locator('#legend')).toContainText('BTCUSDT · 1H');
+    await expect(page.locator('.chart-panel.active .legend')).toContainText('BTCUSDT · 1H');
     await market.waitForStream('BTCUSDT', '1h');
     await use(page);
     expect(errors, 'errors on the page').toEqual([]);
@@ -175,7 +175,7 @@ export { expect };
 
 /** The chart's drawing area on the page, for clicking at a spot on it. */
 export async function plotArea(page: Page): Promise<{ x: number; y: number; width: number; height: number }> {
-  const box = await page.locator('#chart').boundingBox();
+  const box = await page.locator('.chart-panel.active .chart').boundingBox();
   if (!box) throw new Error('no chart');
   // Leave out the price scale (right) and the time scale (bottom).
   return { x: box.x, y: box.y, width: box.width - 90, height: box.height - 40 };

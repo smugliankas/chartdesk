@@ -44,6 +44,11 @@ export interface CandleOptions {
    * requests go ahead of both, and neither replaces the chart.
    */
   for?: 'levels' | 'alert';
+  /**
+   * Which chart panel asks (0 to 3, left out: the first). A new chart in one panel drops only
+   * that panel's waiting requests, never another panel's.
+   */
+  panel?: number;
 }
 
 /**
@@ -73,7 +78,7 @@ export interface DataProvider {
    * Optional: older candles that end before `beforeTime` (UNIX seconds), oldest first.
    * Called when the user scrolls to the left edge. Return an empty array when there is no more history.
    */
-  getCandlesBefore?(symbol: string, tf: Timeframe, beforeTime: number): Promise<Candle[]>;
+  getCandlesBefore?(symbol: string, tf: Timeframe, beforeTime: number, opts?: Pick<CandleOptions, 'panel'>): Promise<Candle[]>;
 
   /**
    * Optional live updates. `onCandle` receives the latest (possibly still forming) bar.

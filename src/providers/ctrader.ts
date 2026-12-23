@@ -211,10 +211,13 @@ export class CTraderProvider implements DataProvider {
   private ready: Promise<void> | null = null;
   private pending = new Map<string, { resolve: (p: Record<string, unknown>) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
   private msgSeq = 0;
-  /** Counts charts asked for; history requests of an older one are dropped before they go. */
-  private chartSeq = 0;
-  /** The symbol of the chart asked for last: the levels' bars are dropped once it changes. */
-  private chartSymbol: string | null = null;
+  /**
+   * Counts charts asked for, per chart panel: history requests of a panel's older chart are
+   * dropped before they go (another panel's never).
+   */
+  private chartSeq = new Map<number, number>();
+  /** The symbol each panel asked for last: its levels' bars are dropped once it changes. */
+  private chartSymbol = new Map<number, string>();
   /** History requests waiting for their turn, one at a time (the chart's own go first); see history(). */
   private historyWaiting: { chart: boolean; run: () => Promise<void> }[] = [];
   private historyBusy = false;
@@ -263,7 +266,8 @@ export class CTraderProvider implements DataProvider {
   // --- DataProvider -----------------------------------------------------------------
 
   async getCandles(symbol: string, tf: Timeframe, opts?: CandleOptions): Promise<Candle[]> {
-    const turn = opts?.for === 'levels' ? this.levelsTurn(symbol) : opts?.for === 'alert' ? ALERT_TURN : this.newChartTurn(symbol);
+    const panel = opts?.panel ?? 0;
+    const turn = opts?.for === 'levels' ? this.levelsTurn(panel, symbol) : opts?.for === 'alert' ? ALERT_TURN : this.newChartTurn(panel, symbol);
     // cTrader's history ends with the last finished bar; the one being made only comes with the
     // live messages. So it is built here at once from the smaller finished bars under it, down to
     // the last full minute: the chart opens with it, and the live prices only move it on from there.
@@ -342,26 +346,28 @@ export class CTraderProvider implements DataProvider {
       .sort((a, b) => a.time - b.time);
   }
 
-  getCandlesBefore(symbol: string, tf: Timeframe, beforeTime: number): Promise<Candle[]> {
-    // Older bars for the chart on screen: dropped, like its other requests, by a newer chart.
-    const seq = this.chartSeq;
-    return this.bars(symbol, tf, beforeTime * 1000 - 1, { chart: true, keep: () => seq === this.chartSeq, dropped: 'A newer chart was asked for.' });
+  getCandlesBefore(symbol: string, tf: Timeframe, beforeTime: number, opts?: Pick<CandleOptions, 'panel'>): Promise<Candle[]> {
+    // Older bars for the panel's chart: dropped, like its other requests, by a newer chart there.
+    const panel = opts?.panel ?? 0;
+    const seq = this.chartSeq.get(panel) ?? 0;
+    return this.bars(symbol, tf, beforeTime * 1000 - 1, { chart: true, keep: () => seq === (this.chartSeq.get(panel) ?? 0), dropped: 'A newer chart was asked for.' });
   }
 
-  /** A new chart: history requests still waiting for an older one are dropped. */
-  private newChartTurn(symbol: string): Turn {
-    const seq = ++this.chartSeq;
-    this.chartSymbol = symbol;
-    return { chart: true, keep: () => seq === this.chartSeq, dropped: 'A newer chart was asked for.' };
+  /** A new chart in a panel: history requests still waiting for that panel's older one are dropped. */
+  private newChartTurn(panel: number, symbol: string): Turn {
+    const seq = (this.chartSeq.get(panel) ?? 0) + 1;
+    this.chartSeq.set(panel, seq);
+    this.chartSymbol.set(panel, symbol);
+    return { chart: true, keep: () => seq === this.chartSeq.get(panel), dropped: 'A newer chart was asked for.' };
   }
 
   /**
-   * Bars for the chart's previous day's, week's and month's highs and lows: they neither replace
-   * the chart nor are replaced by its next timeframe, wait behind its own requests, and are
-   * dropped once a chart of another symbol is asked for.
+   * Bars for a panel's previous day's, week's and month's highs and lows: they neither replace
+   * the chart nor are replaced by its next timeframe, wait behind the charts' own requests, and
+   * are dropped once that panel asks for a chart of another symbol.
    */
-  private levelsTurn(symbol: string): Turn {
-    return { chart: false, keep: () => this.chartSymbol === symbol, dropped: 'Another symbol was asked for.' };
+  private levelsTurn(panel: number, symbol: string): Turn {
+    return { chart: false, keep: () => this.chartSymbol.get(panel) === symbol, dropped: 'Another symbol was asked for.' };
   }
 
   async searchSymbols(query: string): Promise<SymbolInfo[]> {

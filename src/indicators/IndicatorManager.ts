@@ -13,6 +13,7 @@ import { sessionBoxes } from './sessions';
 import {
   forgetSettings,
   INDICATORS,
+  indicatorsKey,
   loadIndicatorDefaults,
   loadIndicators,
   macdBarColor,
@@ -70,7 +71,7 @@ export interface LevelValue {
  * come in. The list is saved, and the same indicators show on every symbol and timeframe.
  */
 export class IndicatorManager {
-  private configs: IndicatorConfig[] = loadIndicators();
+  private configs: IndicatorConfig[];
   /** The settings last set per kind: a new indicator of that kind starts from them. */
   private defaults = loadIndicatorDefaults();
   private drawn: Drawn[] = [];
@@ -97,7 +98,12 @@ export class IndicatorManager {
   private readonly sessionProfiles: SessionProfilePrimitive;
   private sessionProfileLayers: SessionProfileLayer[] = [];
 
-  constructor(private readonly cc: ChartController) {
+  /** `storageKey`: where this chart's indicators are saved (indicatorsKey: one list per chart panel). */
+  constructor(
+    private readonly cc: ChartController,
+    private readonly storageKey = indicatorsKey(0),
+  ) {
+    this.configs = loadIndicators(localStorage, storageKey);
     this.profiles = new VolumeProfilePrimitive(cc);
     cc.candles.attachPrimitive(this.profiles);
     this.sessionProfiles = new SessionProfilePrimitive(cc);
@@ -271,7 +277,7 @@ export class IndicatorManager {
   // --- drawing -------------------------------------------------------------------------
 
   private commit(): void {
-    saveIndicators(this.configs);
+    saveIndicators(this.configs, localStorage, this.storageKey);
     this.build();
     for (const fn of this.listeners) fn();
   }

@@ -54,4 +54,13 @@ export default {
   maximize: 'Ekranı kapla',
   restore: 'Önceki boyut',
   closeWindow: 'Kapat',
+  layout: 'Düzen',
+  layout1: 'Tek grafik',
+  layout2v: 'İki grafik yan yana',
+  layout2h: 'İki grafik alt alta',
+  layout4: 'Dört grafik',
+  syncHeading: 'Düzende eşitle',
+  syncCrosshair: 'Crosshair',
+  syncSymbol: 'Sembol',
+  syncInterval: 'Zaman dilimi',
 } satisfies Dict<typeof en>;

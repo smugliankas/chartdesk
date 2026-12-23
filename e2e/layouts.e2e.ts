@@ -1,0 +1,183 @@
+import { expect, plotArea, test } from './market';
+import type { Page } from '@playwright/test';
+
+// Split layouts: two or four charts in one window, each with its own chart and indicators.
+
+const shown = (app: Page) => app.locator('#chartWrap .chart-panel:not(.hidden)');
+
+async function pickLayout(app: Page, name: string): Promise<void> {
+  await app.locator('#layoutButton').click();
+  await app.locator('.context-menu').getByText(name, { exact: true }).click();
+}
+
+test('four charts: each panel keeps its own timeframe, the top bar follows the active one, and the layout comes back', async ({ app }) => {
+  await expect(shown(app)).toHaveCount(1);
+  await pickLayout(app, 'Four charts');
+  await expect(shown(app)).toHaveCount(4);
+  // New panels show a copy of the chart; the first stays active.
+  const legends = shown(app).locator('.legend');
+  for (let i = 0; i < 4; i++) await expect(legends.nth(i)).toContainText('BTCUSDT · 1H');
+  await expect(shown(app).nth(0)).toHaveClass(/active/);
+
+  // A click in the second panel makes it active; the timeframe picked goes to it alone.
+  await shown(app).nth(1).locator('.chart').click({ position: { x: 150, y: 150 } });
+  await expect(shown(app).nth(1)).toHaveClass(/active/);
+  await app.locator('#timeframes button', { hasText: '4H' }).click();
+  await expect(legends.nth(1)).toContainText('BTCUSDT · 4H');
+  await expect(legends.nth(0)).toContainText('BTCUSDT · 1H');
+  await expect(app.locator('#timeframes button.active')).toHaveText('4H');
+
+  // Another symbol in the fourth panel.
+  await shown(app).nth(3).locator('.chart').click({ position: { x: 150, y: 150 } });
+  await expect(app.locator('#timeframes button.active')).toHaveText('1H');
+  const list = app.locator('#watchlist');
+  if (!(await list.isVisible())) await app.locator('#watchlistToggle').click();
+  await list.locator('.wl-row', { hasText: 'ETHUSDT' }).click();
+  await expect(legends.nth(3)).toContainText('ETHUSDT · 1H');
+  await expect(app.locator('#symbol')).toHaveValue('ETHUSDT');
+  // The tab is named after the active panel.
+  await expect(app.locator('#tabStrip .tab').first()).toHaveText(/ETHUSDT\s*1H/);
+
+  // A reload brings back the layout, every panel's chart and the active panel.
+  await app.reload();
+  await expect(shown(app)).toHaveCount(4);
+  await expect(legends.nth(1)).toContainText('BTCUSDT · 4H');
+  await expect(legends.nth(3)).toContainText('ETHUSDT · 1H');
+  await expect(shown(app).nth(3)).toHaveClass(/active/);
+  await expect(app.locator('#symbol')).toHaveValue('ETHUSDT');
+
+  // Two side by side: the first two panels; back to four brings the others back as they were.
+  await pickLayout(app, 'Two charts side by side');
+  await expect(shown(app)).toHaveCount(2);
+  await expect(shown(app).nth(0)).toHaveClass(/active/);
+  await pickLayout(app, 'Four charts');
+  await expect(legends.nth(3)).toContainText('ETHUSDT · 1H');
+
+  // Each tab has its own layout: a new tab copies it, one chart there leaves this tab's four.
+  await app.locator('#tabStrip .tab-add').click();
+  await expect(shown(app)).toHaveCount(4);
+  await pickLayout(app, 'One chart');
+  await expect(shown(app)).toHaveCount(1);
+  await app.locator('#tabStrip .tab').first().click();
+  await expect(shown(app)).toHaveCount(4);
+});
+
+test('each panel has its own indicators; drawings on one symbol show in every panel of it', async ({ app }) => {
+  await pickLayout(app, 'Two charts side by side');
+  const panels = shown(app);
+  await expect(panels).toHaveCount(2);
+
+  // Sessions on the left panel only.
+  await panels.nth(0).locator('.chart').click({ position: { x: 150, y: 150 } });
+  await app.keyboard.press('/');
+  await app.keyboard.type('Sessions');
+  await app.keyboard.press('Enter');
+  await app.keyboard.press('Escape');
+  await expect(panels.nth(0).locator('.indicator-title')).toHaveText(['Sessions']);
+  await expect(panels.nth(1).locator('.indicator-title')).toHaveCount(0);
+
+  // The right panel, 15m: a horizontal line drawn there is on the left (1h, same symbol) too.
+  await panels.nth(1).locator('.chart').click({ position: { x: 150, y: 150 } });
+  await app.locator('#timeframes button', { hasText: '15m' }).click();
+  await expect(panels.nth(1).locator('.legend')).toContainText('BTCUSDT · 15m');
+  const area = await plotArea(app);
+  await app.keyboard.press('Alt+H');
+  await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * 0.5);
+  if (!(await app.locator('#drawingsList').isVisible())) await app.locator('#drawingsToggle').click();
+  await expect(app.locator('#drawingsList .dl-name')).toHaveCount(1);
+  await panels.nth(0).locator('.chart').click({ position: { x: 150, y: 150 } });
+  await expect(panels.nth(0)).toHaveClass(/active/);
+  await expect(app.locator('#drawingsList .dl-name')).toHaveCount(1);
+
+  // Undo is the active panel's (the left one has nothing to undo); in the right one it removes the line everywhere.
+  await expect(app.locator('#undo')).toBeDisabled();
+  await panels.nth(1).locator('.chart').click({ position: { x: 150, y: 150 } });
+  await app.locator('#undo').click();
+  await expect(app.locator('#drawingsList .dl-name')).toHaveCount(0);
+  await panels.nth(0).locator('.chart').click({ position: { x: 150, y: 150 } });
+  await expect(app.locator('#drawingsList .dl-name')).toHaveCount(0);
+
+  // After a reload the indicators are still each panel's own.
+  await app.reload();
+  await expect(panels.nth(0).locator('.indicator-title')).toHaveText(['Sessions']);
+  await expect(panels.nth(1).locator('.indicator-title')).toHaveCount(0);
+});
+
+test('bar replay runs on the first panel and keeps it active until it ends', async ({ app }) => {
+  await pickLayout(app, 'Two charts stacked');
+  const panels = shown(app);
+  await panels.nth(1).locator('.chart').click({ position: { x: 150, y: 100 } });
+  await expect(panels.nth(1)).toHaveClass(/active/);
+  await app.locator('#replay').click();
+  await expect(panels.nth(0)).toHaveClass(/active/);
+  const area = await plotArea(app);
+  await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * 0.5);
+  await expect(app.locator('#replayBar')).toBeVisible();
+  // A click in the other panel leaves the replay's panel active.
+  await panels.nth(1).locator('.chart').click({ position: { x: 150, y: 100 } });
+  await expect(panels.nth(0)).toHaveClass(/active/);
+  await app.locator('#replayBar .rp-exit').click();
+  await panels.nth(1).locator('.chart').click({ position: { x: 150, y: 100 } });
+  await expect(panels.nth(1)).toHaveClass(/active/);
+});
+
+test('the crosshair shows the same time in every panel; symbol and timeframe can be linked', async ({ app }) => {
+  await pickLayout(app, 'Two charts side by side');
+  const panels = shown(app);
+  const left = panels.nth(0);
+  const right = panels.nth(1);
+  await right.locator('.chart').click({ position: { x: 150, y: 150 } });
+  await app.locator('#timeframes button', { hasText: '4H' }).click();
+  await expect(right.locator('.legend')).toContainText('BTCUSDT · 4H');
+  const rightV = right.locator('.crosshair-line.vertical');
+  const rightH = right.locator('.crosshair-line.horizontal');
+  const lastBar = await right.locator('.legend').textContent();
+
+  // The mouse in the left panel, three days back: the right one shows its 4h bar of that time.
+  const box = (await left.locator('.chart').boundingBox())!;
+  await app.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.4);
+  await app.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.45);
+  await expect(rightV).toBeVisible();
+  await expect(rightH).toBeVisible(); // same symbol: the price too
+  await expect(right.locator('.legend')).not.toHaveText(lastBar!);
+  // Gone when the mouse leaves.
+  await app.mouse.move(box.x + box.width * 0.45, 10);
+  await expect(rightV).toBeHidden();
+  await expect(right.locator('.legend')).toHaveText(lastBar!);
+
+  // Another symbol on the right: only the time (its prices are another market's).
+  const list = app.locator('#watchlist');
+  if (!(await list.isVisible())) await app.locator('#watchlistToggle').click();
+  await list.locator('.wl-row', { hasText: 'ETHUSDT' }).click();
+  await expect(right.locator('.legend')).toContainText('ETHUSDT · 4H');
+  await app.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.45);
+  await expect(rightV).toBeVisible();
+  await expect(rightH).toBeHidden();
+  await app.mouse.move(box.x + box.width * 0.45, 10);
+
+  // Crosshair sync off: the other panel stays still.
+  await app.locator('#layoutButton').click();
+  await app.locator('.context-menu').getByText('Crosshair', { exact: true }).click();
+  await app.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.4);
+  await app.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.45);
+  await expect(left.locator('.crosshair-line.vertical')).toBeVisible();
+  await expect(rightV).toBeHidden();
+
+  // Symbol link: every panel takes the active one's symbol, now and on the next pick.
+  await app.locator('#layoutButton').click();
+  await app.locator('.context-menu').getByText('Symbol', { exact: true }).click();
+  await expect(left.locator('.legend')).toContainText('ETHUSDT · 1H');
+  await left.locator('.chart').click({ position: { x: 150, y: 150 } });
+  await list.locator('.wl-row', { hasText: 'BTCUSDT' }).click();
+  await expect(left.locator('.legend')).toContainText('BTCUSDT · 1H');
+  await expect(right.locator('.legend')).toContainText('BTCUSDT · 4H');
+
+  // Timeframe link: every panel on the active one's timeframe; the links come back after a reload.
+  await app.locator('#layoutButton').click();
+  await app.locator('.context-menu').getByText('Timeframe', { exact: true }).click();
+  await expect(right.locator('.legend')).toContainText('BTCUSDT · 1H');
+  await app.reload();
+  await app.locator('#timeframes button', { hasText: '15m' }).click();
+  await expect(left.locator('.legend')).toContainText('BTCUSDT · 15m');
+  await expect(right.locator('.legend')).toContainText('BTCUSDT · 15m');
+});

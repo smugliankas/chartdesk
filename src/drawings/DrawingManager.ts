@@ -40,7 +40,7 @@ import {
   type TwoPointType,
 } from './model';
 import type { Timeframe } from '../types';
-import { loadDrawings, loadStyleDefaults, loadTemplates, saveDrawings, saveStyleDefaults, saveTemplates } from './storage';
+import { loadDrawings, loadStyleDefaults, loadTemplates, onDrawingsSaved, saveDrawings, saveStyleDefaults, saveTemplates } from './storage';
 import { t } from '../i18n';
 
 interface DragState {
@@ -157,6 +157,32 @@ export class DrawingManager implements DrawingSource {
     window.addEventListener('keydown', this.onModifierKey);
     window.addEventListener('keyup', this.onModifierKey);
     window.addEventListener('blur', () => this.setMagnetHeld(false));
+    // Another chart panel on the same symbol changed its drawings: show them here too.
+    onDrawingsSaved((key, by) => {
+      if (by !== this && key === this.storageKey) this.reloadDrawings();
+    });
+  }
+
+  /**
+   * Whether the keyboard is this chart's (undo, delete, copy and paste, arrows, the magnet key).
+   * With several chart panels only the active one listens.
+   */
+  setKeysActive(on: boolean): void {
+    this.keysOn = on;
+    if (!on) this.setMagnetHeld(false);
+  }
+
+  private keysOn = true;
+
+  /** The symbol's drawings as saved, after another panel changed them; the selection keeps what is still there. */
+  private reloadDrawings(): void {
+    const known = new Set(this.drawings.map((d) => d.id));
+    this.drawings = loadDrawings(this.storageKey);
+    // In a replay, drawings made elsewhere could give away what comes next, like those already there.
+    if (this.replayHidden) this.replayHidden = new Set([...this.replayHidden, ...this.drawings.filter((d) => !known.has(d.id)).map((d) => d.id)]);
+    const ids = new Set(this.drawings.map((d) => d.id));
+    this.sel = this.sel.filter((id) => ids.has(id));
+    this.changed();
   }
 
   // --- public API ---------------------------------------------------------------
@@ -198,6 +224,7 @@ export class DrawingManager implements DrawingSource {
   }
 
   private onModifierKey = (e: KeyboardEvent): void => {
+    if (!this.keysOn) return;
     this.setMagnetHeld(modifierHeld(e));
   };
 
@@ -692,7 +719,7 @@ export class DrawingManager implements DrawingSource {
   }
 
   private save(): void {
-    if (this.storageKey) saveDrawings(this.storageKey, this.drawings);
+    if (this.storageKey) saveDrawings(this.storageKey, this.drawings, this);
   }
 
   private changed(): void {
@@ -1481,6 +1508,7 @@ export class DrawingManager implements DrawingSource {
   // --- keyboard ---------------------------------------------------------------------
 
   private onKeyDown = (e: KeyboardEvent): void => {
+    if (!this.keysOn) return;
     const target = e.target as HTMLElement | null;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')) return;
     const mod = e.metaKey || e.ctrlKey;

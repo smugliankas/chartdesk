@@ -332,5 +332,5 @@ export async function openApp(page: Page, legend: string): Promise<void> {
   await page.clock.setFixedTime(NOW);
   await attachMarket(page);
   await page.goto('./');
-  await expect(page.locator('#legend')).toContainText(legend);
+  await expect(page.locator('.chart-panel.active .legend')).toContainText(legend);
 }

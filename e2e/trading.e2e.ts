@@ -15,7 +15,7 @@ test('trades in a replay: an order, its stop, and the session kept afterwards', 
 
   // The market price: the last close (with the mouse off the chart, the legend shows it).
   await app.mouse.move(area.x + area.width / 2, area.y + area.height + 200);
-  const price = Number(await app.locator('#legend span').last().textContent());
+  const price = Number(await app.locator('.chart-panel.active .legend span').last().textContent());
   expect(price).toBeGreaterThan(0);
 
   // A stop on the wrong side is refused with a reason.
@@ -53,7 +53,7 @@ test('trades in a replay: an order, its stop, and the session kept afterwards', 
   await expect(panel.locator('.tp-session')).toHaveCount(1);
   await expect(panel.locator('.tp-session-name')).toHaveText('BTCUSDT · 1H');
   await app.reload();
-  await expect(app.locator('#legend')).toContainText('BTCUSDT');
+  await expect(app.locator('.chart-panel.active .legend')).toContainText('BTCUSDT');
   if (!(await app.locator('#tradesPanel').isVisible())) await app.locator('#tradesToggle').click();
   await expect(app.locator('#tradesPanel .tp-session')).toHaveCount(1);
 });
@@ -65,7 +65,7 @@ test('a long position drawing becomes an order from the right-click menu', async
   await expect(app.locator('#orderTicket')).toBeVisible();
 
   // Long position tool: one click places entry, stop and target around it.
-  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
   await app.keyboard.press('Alt+L');
   const x = area.x + area.width * 0.45;
   const y = area.y + area.height * 0.55;
@@ -91,7 +91,7 @@ test('the stop and target lines of a trade can be dragged on the chart', async (
   const ticket = app.locator('#orderTicket');
   await ticket.click();
   await app.mouse.move(area.x + area.width / 2, area.y + area.height + 200);
-  const price = Number(await app.locator('#legend span').last().textContent());
+  const price = Number(await app.locator('.chart-panel.active .legend span').last().textContent());
 
   // A long with its stop and target well inside the chart.
   await ticket.locator('input[data-field="sl"]').fill((price - 500).toFixed(2));
@@ -106,7 +106,7 @@ test('the stop and target lines of a trade can be dragged on the chart', async (
   // Where the draggable lines are: the heights at which the cursor turns to ns-resize.
   const lineYs = () =>
     app.evaluate(() => {
-      const chart = document.getElementById('chart')!;
+      const chart = document.querySelector<HTMLElement>('.chart-panel.active .chart')!;
       const r = chart.getBoundingClientRect();
       const found: number[] = [];
       for (let y = 2; y < r.height - 30; y++) {
@@ -121,10 +121,10 @@ test('the stop and target lines of a trade can be dragged on the chart', async (
   // Drag the stop up, closer to the entry: the trade takes the new stop.
   const x = area.x + area.width / 3;
   await app.mouse.move(x, area.y + slY + 40);
-  await expect(app.locator('#priceAlertButton')).toBeVisible();
+  await expect(app.locator('.chart-panel.active .price-alert')).toBeVisible();
   // On the line, the alert bell keeps away (a press there drags the line, not the bell's menu).
   await app.mouse.move(x, area.y + slY, { steps: 4 });
-  await expect(app.locator('#priceAlertButton')).toBeHidden();
+  await expect(app.locator('.chart-panel.active .price-alert')).toBeHidden();
   await app.mouse.down();
   await app.mouse.move(x, area.y + slY - 30, { steps: 5 });
   await app.mouse.up();

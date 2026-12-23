@@ -1,5 +1,4 @@
 import type { ChartController } from '../chart/ChartController';
-import { $ } from '../app/dom';
 
 /**
  * The crosshair, drawn by us rather than by the chart library: the library moves its lines in
@@ -16,9 +15,9 @@ import { $ } from '../app/dom';
  * whenever the mouse stopped or turned. The magnet moves only the lines; the cross stays on the
  * mouse. Drawings, alert lines and the bell set a cursor of their own.
  */
-export function setupCrosshair(cc: ChartController, chartEl: HTMLElement, wrap: HTMLElement): void {
-  const lineV = $<HTMLDivElement>('crosshairV');
-  const lineH = $<HTMLDivElement>('crosshairH');
+export function setupCrosshair(cc: ChartController, chartEl: HTMLElement, wrap: HTMLElement): { showAt: (x: number | null, y: number | null) => void } {
+  const lineV = wrap.querySelector<HTMLDivElement>('.crosshair-line.vertical')!;
+  const lineH = wrap.querySelector<HTMLDivElement>('.crosshair-line.horizontal')!;
   let last: PointerEvent | null = null;
 
   const hide = (): void => {
@@ -78,6 +77,26 @@ export function setupCrosshair(cc: ChartController, chartEl: HTMLElement, wrap: 
   };
   setCursor();
   cc.onAppearance(setCursor);
+
+  /**
+   * The lines where another panel's mouse is (crosshair sync): the vertical one at x, the
+   * horizontal one only at a price of the same symbol (y); both hidden with x null.
+   */
+  const showAt = (x: number | null, y: number | null): void => {
+    if (last) return; // the mouse is here: its own lines
+    if (x === null) return hide();
+    const half = window.devicePixelRatio >= 2 ? 0.5 : 0;
+    lineV.style.height = `${cc.panesHeight()}px`;
+    lineV.style.transform = `translateX(${Math.round(x) - half}px)`;
+    lineV.classList.remove('hidden');
+    if (y === null || y < 0 || y >= cc.paneSize().height) lineH.classList.add('hidden');
+    else {
+      lineH.style.width = `${cc.paneSize().width}px`;
+      lineH.style.transform = `translateY(${Math.round(y) - half}px)`;
+      lineH.classList.remove('hidden');
+    }
+  };
+  return { showAt };
 }
 
 /** Size of the cross in CSS pixels, and where the mouse is on it. */

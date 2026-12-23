@@ -57,4 +57,13 @@ export default {
   maximize: 'Maximize',
   restore: 'Restore down',
   closeWindow: 'Close',
+  layout: 'Layout',
+  layout1: 'One chart',
+  layout2v: 'Two charts side by side',
+  layout2h: 'Two charts stacked',
+  layout4: 'Four charts',
+  syncHeading: 'Sync in layout',
+  syncCrosshair: 'Crosshair',
+  syncSymbol: 'Symbol',
+  syncInterval: 'Timeframe',
 };

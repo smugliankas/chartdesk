@@ -35,7 +35,7 @@ test('ICT setup on gold, with the watchlist', async ({ page }) => {
 
 /** The chart's drawing area on the page (without the price and time scales). */
 async function plot(page: Page) {
-  const box = (await page.locator('#chart').boundingBox())!;
+  const box = (await page.locator('.chart-panel.active .chart').boundingBox())!;
   return { x: box.x, y: box.y, width: box.width - 90, height: box.height - 40 };
 }
 

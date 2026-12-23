@@ -75,7 +75,7 @@ async function open(page: Page, legend: string, setup?: () => Promise<void>): Pr
   await page.clock.install({ time: NOW });
   await attachMarket(page);
   await page.goto('./');
-  await expect(page.locator('#legend')).toContainText(legend);
+  await expect(page.locator('.chart-panel.active .legend')).toContainText(legend);
   if (setup) await setup();
   // Hold the clock: from here on time moves only by FRAME_MS per frame.
   const t = await page.evaluate(() => Date.now());
@@ -94,16 +94,16 @@ async function settle(page: Page, ms = 2000): Promise<void> {
  * move or rescale afterwards.
  */
 async function axes(page: Page, symbol: string, tf: string) {
-  const box = (await page.locator('#chart').boundingBox())!;
+  const box = (await page.locator('.chart-panel.active .chart').boundingBox())!;
   const bars = candles(symbol, tf);
   const priceAt = async (x: number, y: number) => {
     await page.mouse.move(x, y);
-    const label = (await page.locator('#priceAlertButton').getAttribute('aria-label')) ?? '';
+    const label = (await page.locator('.chart-panel.active .price-alert').getAttribute('aria-label')) ?? '';
     return Number(/([\d.,]+)\s*$/.exec(label)![1].replace(/,/g, ''));
   };
   const barAt = async (x: number, y: number) => {
     await page.mouse.move(x, y);
-    const text = (await page.locator('#legend').textContent()) ?? '';
+    const text = (await page.locator('.chart-panel.active .legend').textContent()) ?? '';
     const m = /O\s*([\d.,]+)\s*H\s*[\d.,]+\s*L\s*[\d.,]+\s*C\s*([\d.,]+)/.exec(text)!;
     const [o, c] = [m[1], m[2]].map((v) => v.replace(/,/g, ''));
     const decimals = o.split('.')[1]?.length ?? 0;
@@ -219,7 +219,7 @@ async function handleNear(page: Page, rec: Recorder, guess: Point): Promise<Poin
     for (let d = 0; d <= 16; d++) {
       for (const dy of d === 0 ? [0] : [-d, d]) {
         await page.mouse.move(guess.x, guess.y + dy);
-        if ((await page.locator('#chart').evaluate((el) => el.style.cursor)) === 'pointer') return { x: guess.x, y: guess.y + dy };
+        if ((await page.locator('.chart-panel.active .chart').evaluate((el) => el.style.cursor)) === 'pointer') return { x: guess.x, y: guess.y + dy };
       }
     }
     throw new Error(`no handle near ${guess.x}, ${guess.y}`);
@@ -241,7 +241,7 @@ test('smooth scrolling and zooming', async ({ page }) => {
     await dayLevelsOnly(page);
     await expect(page.getByText(/^PDH \d/)).toBeVisible();
   });
-  const box = (await page.locator('#chart').boundingBox())!;
+  const box = (await page.locator('.chart-panel.active .chart').boundingBox())!;
   const at = { x: box.x + (box.width - 90) * 0.72, y: box.y + box.height * 0.45 };
   const rec = new Recorder(page, 'smooth-zoom');
   await rec.moveTo(at);
@@ -299,7 +299,7 @@ test('marking up an ICT setup', async ({ page }) => {
   const { gap, dip, pdh, stop } = goldSetup();
   const { x, y } = await axes(page, 'XAUUSD', '15m');
   const rec = new Recorder(page, 'drawing');
-  const box = (await page.locator('#chart').boundingBox())!;
+  const box = (await page.locator('.chart-panel.active .chart').boundingBox())!;
   const rest = { x: box.x + box.width * 0.45, y: box.y + box.height * 0.3 };
   await rec.moveTo(rest);
   await settle(page, 300);
@@ -344,7 +344,7 @@ test('trading in bar replay', async ({ page }) => {
   // Set up while the clock runs: the replay steps on timers and draws in frames.
   await open(page, 'NAS100', async () => {
     const { x } = await axes(page, 'NAS100', '15m');
-    const box = (await page.locator('#chart').boundingBox())!;
+    const box = (await page.locator('.chart-panel.active .chart').boundingBox())!;
     // Into replay, a day and a half back, at 10 bars a second.
     await page.locator('#replay').click();
     await page.mouse.click(x(bars[bars.length - 150].time), box.y + box.height * 0.5);
@@ -382,7 +382,7 @@ test('trading in bar replay', async ({ page }) => {
     await page.waitForTimeout(800);
   });
   const { long } = trade!;
-  const box = (await page.locator('#chart').boundingBox())!;
+  const box = (await page.locator('.chart-panel.active .chart').boundingBox())!;
 
   const rec = new Recorder(page, 'replay');
   const rest = { x: box.x + box.width * 0.55, y: box.y + box.height * 0.3 };

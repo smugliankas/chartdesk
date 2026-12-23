@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Split layouts: one chart, two side by side, two stacked, or four, picked with the new
+  layout button in the top bar. Each panel has its own symbol, timeframe and indicators (say,
+  15m with sessions next to a clean 4h); drawings belong to the symbol, so one pair on 5m and
+  15m shows the same lines in both. A click in a panel makes it the active one (a thin blue
+  frame): the top bar, the Indicators button, the drawing tools and the keyboard work on it.
+  Every tab keeps its own layout, and it comes back after a restart. Bar replay runs in the
+  first panel for now.
+- Panels linked like TradingView's "Sync in layout" (in the layout menu, saved per tab): the
+  crosshair (on by default) shows the same time in every panel, with that bar's prices in each
+  legend, so highs and lows can be compared side by side; on the same symbol the price line
+  too. Symbol (one symbol on every panel, for top-down analysis) and Timeframe (every panel on
+  one timeframe, for SMT) are off until turned on.
 - Charts appear at once. A chart you opened before (on a symbol pick, a tab switch, another
   timeframe or at start) is drawn right away from its latest bars kept on this computer, and
   the newest bars from its source are put over it a moment later. With cTrader the chart is

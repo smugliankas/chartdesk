@@ -36,7 +36,7 @@ export async function dayLevelsOnly(page: Page): Promise<void> {
 }
 
 export async function addIndicator(page: Page, name: string): Promise<void> {
-  await page.locator('#chart').click({ position: { x: 5, y: 5 } });
+  await page.locator('.chart-panel.active .chart').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('/');
   await page.keyboard.type(name);
   await page.keyboard.press('Enter');

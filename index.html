@@ -42,6 +42,7 @@
       </div>
 
       <span id="status"></span>
+      <button id="layoutButton" class="icon"></button>
       <button id="snapshot" class="icon" title="Chart image" data-i18n-title="page.chartImage"></button>
       <button id="fullscreen" class="icon"></button>
       <div class="alerts-box"><button id="alerts" class="icon"></button></div>
@@ -54,19 +55,8 @@
 
     <div id="body">
       <aside id="sidebar"></aside>
-      <main id="chartWrap">
-        <div id="legend"></div>
-        <div id="chart"></div>
-        <div id="crosshairV" class="crosshair-line vertical hidden"></div>
-        <div id="crosshairH" class="crosshair-line horizontal hidden"></div>
-        <button id="priceAlertButton" class="price-alert hidden" aria-label="Add alert" data-i18n-label="page.addAlert"></button>
-        <div id="chartControls">
-          <button id="toLatest" class="icon hidden" title="Scroll to the latest bar" data-i18n-title="page.toLatest"></button>
-          <button id="volume" title="Show / hide volume" data-i18n-title="page.volume">vol</button>
-          <button id="logScale" title="Logarithmic scale" data-i18n-title="page.logScale">log</button>
-          <button id="autoScale" title="Auto-fit the price scale (⇧A)" data-i18n-title="page.autoScale">auto</button>
-        </div>
-      </main>
+      <!-- The chart panels (src/layout/ChartPanel.ts) go in here: one, two or four. -->
+      <main id="chartWrap"></main>
     </div>
 
     <dialog id="aboutDialog">

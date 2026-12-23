@@ -55,8 +55,8 @@ export interface ChartAlerts {
 
 /**
  * Alerts as the chart sets them: at a price, or on a drawing (a fixed level for a horizontal
- * line, a moving level for a sloped one), with a short note on the status line, and what
- * happens when one fires (sound, toast, notification, Telegram).
+ * line, a moving level for a sloped one), with a short note on the status line. One per chart
+ * panel; what happens when an alert fires is notifyOnTrigger's.
  */
 export function setupChartAlerts({ alerts, cc, drawings, status, chart }: ChartAlertsOptions): ChartAlerts {
   // "Alert set: …" in the status line is a short confirmation: it goes back to the usual line
@@ -155,6 +155,11 @@ export function setupChartAlerts({ alerts, cc, drawings, status, chart }: ChartA
     }
   };
 
+  return { canAlert, addAt, addOnIndicator, toggleOnDrawing, hasActive, syncWithDrawings };
+}
+
+/** What happens when an alert fires: sound, toast, notification, Telegram (once for the app). */
+export function notifyOnTrigger(alerts: AlertManager): void {
   alerts.onTrigger((a, value) => {
     let title: string;
     let body: string;
@@ -177,6 +182,4 @@ export function setupChartAlerts({ alerts, cc, drawings, status, chart }: ChartA
       showToast(t('alerts.telegramFailed'), message),
     );
   });
-
-  return { canAlert, addAt, addOnIndicator, toggleOnDrawing, hasActive, syncWithDrawings };
 }

@@ -6,20 +6,20 @@ test('opens on BTCUSDT 1h with the last bar in the legend', async ({ app, market
   await expect(app.locator('#timeframes button.active')).toHaveText('1H');
   await expect(app.locator('#symbol')).toHaveValue('BTCUSDT');
   // O H L C of the last bar.
-  await expect(app.locator('#legend span')).toHaveCount(4);
+  await expect(app.locator('.chart-panel.active .legend span')).toHaveCount(4);
   await expect(app.locator('#status')).toHaveText('');
   expect(market.klineRequests[0]).toBe('BTCUSDT 1h');
 });
 
 test('a timeframe button loads that timeframe and is remembered', async ({ app, market }) => {
   await app.locator('#timeframes button', { hasText: /^4H$/ }).click();
-  await expect(app.locator('#legend')).toContainText('BTCUSDT · 4H');
+  await expect(app.locator('.chart-panel.active .legend')).toContainText('BTCUSDT · 4H');
   await expect(app.locator('#timeframes button.active')).toHaveText('4H');
   expect(market.klineRequests).toContain('BTCUSDT 4h');
   await market.waitForStream('BTCUSDT', '4h');
 
   await app.reload();
-  await expect(app.locator('#legend')).toContainText('BTCUSDT · 4H');
+  await expect(app.locator('.chart-panel.active .legend')).toContainText('BTCUSDT · 4H');
 });
 
 test('picking the timeframe or symbol already on the chart loads nothing again', async ({ app, market }) => {
@@ -36,7 +36,7 @@ test('picking the timeframe or symbol already on the chart loads nothing again',
 });
 
 test('typing on the chart opens the symbol search; Enter opens the first result', async ({ app }) => {
-  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
   await app.keyboard.type('eth');
   const search = app.locator('.quick-search');
   await expect(search).toBeVisible();
@@ -44,7 +44,7 @@ test('typing on the chart opens the symbol search; Enter opens the first result'
   await expect(app.locator('.symbol-item .symbol-name').first()).toHaveText('ETHUSDT');
   await app.keyboard.press('Enter');
   await expect(search).toBeHidden();
-  await expect(app.locator('#legend')).toContainText('ETHUSDT · 1H');
+  await expect(app.locator('.chart-panel.active .legend')).toContainText('ETHUSDT · 1H');
   await expect(app.locator('#symbol')).toHaveValue('ETHUSDT');
 });
 
@@ -53,29 +53,29 @@ test('the symbol box searches and switches symbols', async ({ app }) => {
   await box.click();
   await box.fill('sol');
   await app.locator('.symbol-item', { hasText: 'SOLUSDT' }).first().click();
-  await expect(app.locator('#legend')).toContainText('SOLUSDT · 1H');
+  await expect(app.locator('.chart-panel.active .legend')).toContainText('SOLUSDT · 1H');
 });
 
 test('a live price moves the last bar in the legend', async ({ app, market }) => {
   market.sendPrice('BTCUSDT', '1h', 95_432.1);
-  await expect(app.locator('#legend span').last()).toHaveText('95432.10');
+  await expect(app.locator('.chart-panel.active .legend span').last()).toHaveText('95432.10');
 });
 
 test('auto-fit is off at first; Shift+A turns it on and that is remembered', async ({ app }) => {
-  const auto = app.locator('#autoScale');
+  const auto = app.locator('.chart-panel.active .auto-scale');
   await expect(auto).not.toHaveClass(/active/);
-  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
   await app.keyboard.press('Shift+A');
   await expect(auto).toHaveClass(/active/);
   await app.reload();
-  await expect(app.locator('#legend')).toContainText('BTCUSDT');
+  await expect(app.locator('.chart-panel.active .legend')).toContainText('BTCUSDT');
   await expect(auto).toHaveClass(/active/);
   await auto.click();
   await expect(auto).not.toHaveClass(/active/);
 });
 
 test('the right-click menu closes on Escape and on a click elsewhere', async ({ app }) => {
-  const chart = app.locator('#chart');
+  const chart = app.locator('.chart-panel.active .chart');
   await chart.click({ button: 'right', position: { x: 400, y: 300 } });
   const menu = app.locator('.context-menu');
   await expect(menu).toBeVisible();
@@ -106,7 +106,7 @@ test('Settings: on/off settings are switches in titled cards; a click anywhere o
   await expect(volume).toBeChecked();
   await page.locator('.setting', { hasText: 'Show volume' }).locator('.setting-label').click();
   await expect(volume).not.toBeChecked();
-  await expect(app.locator('#volume')).not.toHaveClass(/active/);
+  await expect(app.locator('.chart-panel.active .chart-controls .volume')).not.toHaveClass(/active/);
   // Borders off: their colors can't be picked.
   await page.locator('input[data-field="borders"]').click();
   await expect(page.locator('input[data-field="borderUpColor"]')).toBeDisabled();
@@ -122,7 +122,7 @@ test('smooth scrolling is on in Settings; the wheel and trackpad still move and 
   await expect(toggle).toBeChecked();
   await app.keyboard.press('Escape');
 
-  const legend = app.locator('#legend');
+  const legend = app.locator('.chart-panel.active .legend');
   /** The bar under the mouse at the chart's middle, read from the legend. */
   const barUnderMouse = async () => {
     await app.mouse.move(700, 450);
@@ -158,7 +158,7 @@ test('smooth scrolling is on in Settings; the wheel and trackpad still move and 
 });
 
 test('a dragged chart stops where a slow drag lets go, and glides only a little after a fast one', async ({ app }) => {
-  const legend = app.locator('#legend');
+  const legend = app.locator('.chart-panel.active .legend');
   const barAt = async (x: number) => {
     await app.mouse.move(x, 450);
     await app.mouse.move(x + 1, 450);
@@ -191,7 +191,7 @@ test('a dragged chart stops where a slow drag lets go, and glides only a little 
 });
 
 test('a chart opened before appears from the candle cache before its source answers; fresh bars and live prices follow', async ({ app, market }) => {
-  const legend = app.locator('#legend');
+  const legend = app.locator('.chart-panel.active .legend');
   const box = app.locator('#symbol');
   // ETHUSDT once, so BTCUSDT (on screen at start) and ETHUSDT are both in the cache.
   await box.click();

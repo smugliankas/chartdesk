@@ -5,14 +5,17 @@
  *
  * Returns a function to call when the legend may have grown (an indicator added, say).
  */
-export function keepBarsClearOfLegend(wrap: HTMLElement, legend: HTMLElement, bars: (HTMLElement | null)[]): () => void {
+export function keepBarsClearOfLegend(wrap: HTMLElement, legend: () => HTMLElement, bars: (HTMLElement | null)[]): () => void {
   const keepClear = (el: HTMLElement | null): void => {
     if (!el || el.classList.contains('hidden') || el.classList.contains('moved')) return;
     el.style.top = '';
     const box = wrap.getBoundingClientRect();
     let right = -Infinity;
     let bottom = -Infinity;
-    for (const b of [legend, ...wrap.querySelectorAll<HTMLElement>('.indicator-legend:not(.in-pane) > *')]) {
+    // The active chart panel's legend and indicator rows (`legend` gives its legend).
+    const panel = legend();
+    const host = panel.parentElement ?? wrap;
+    for (const b of [panel, ...host.querySelectorAll<HTMLElement>('.indicator-legend:not(.in-pane) > *')]) {
       const r = b.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
       right = Math.max(right, r.right);

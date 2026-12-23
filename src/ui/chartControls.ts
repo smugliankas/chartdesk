@@ -2,7 +2,6 @@ import { saveSettings, settings } from '../app/settings';
 import type { ChartController } from '../chart/ChartController';
 import { AUTO_SCALE_KEYS } from './fullscreen';
 import { ICONS } from './tools';
-import { $ } from '../app/dom';
 import { t } from '../i18n';
 
 export interface ChartControls {
@@ -14,14 +13,14 @@ export interface ChartControls {
 
 /**
  * The buttons at the bottom right of the chart: back to the latest bar, volume, log scale and
- * auto-fit. `toggleVolume` turns the volume bars on or off (they are part of the appearance).
+ * auto-fit, in the chart panel `wrap`. `toggleVolume` turns the volume bars on or off (they are part of the appearance).
  */
 export function setupChartControls(cc: ChartController, wrap: HTMLElement, toggleVolume: () => void): ChartControls {
-  const controls = $<HTMLDivElement>('chartControls');
-  const toLatest = $<HTMLButtonElement>('toLatest');
-  const log = $<HTMLButtonElement>('logScale');
-  const volume = $<HTMLButtonElement>('volume');
-  const auto = $<HTMLButtonElement>('autoScale');
+  const controls = wrap.querySelector<HTMLDivElement>('.chart-controls')!;
+  const toLatest = controls.querySelector<HTMLButtonElement>('.to-latest')!;
+  const log = controls.querySelector<HTMLButtonElement>('.log-scale')!;
+  const volume = controls.querySelector<HTMLButtonElement>('.volume')!;
+  const auto = controls.querySelector<HTMLButtonElement>('.auto-scale')!;
 
   const sync = (): void => {
     controls.style.right = `${cc.priceScaleWidth() + 8}px`;

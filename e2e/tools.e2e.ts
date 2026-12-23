@@ -10,7 +10,7 @@ async function showDrawingsList(app: Page): Promise<void> {
 
 test('the brush bar deletes the stroke just drawn, and so does Delete', async ({ app }) => {
   const area = await plotArea(app);
-  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
   await app.keyboard.press('Alt+B');
   const trash = app.locator('#styleBar .sb-button.danger');
   // Nothing drawn yet: only the brush's look.
@@ -42,7 +42,7 @@ test('the brush bar deletes the stroke just drawn, and so does Delete', async ({
 
 test('⌘/Ctrl with the brush on goes back to the cursor to select strokes', async ({ app }) => {
   const area = await plotArea(app);
-  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
   await app.keyboard.press('Alt+B');
   const stroke = async (y: number) => {
     await app.mouse.move(area.x + area.width * 0.3, area.y + y);
@@ -59,8 +59,8 @@ test('⌘/Ctrl with the brush on goes back to the cursor to select strokes', asy
   // the crosshair stays on the mouse: no magnet with the brush.
   await app.keyboard.down('ControlOrMeta');
   await app.mouse.move(area.x + area.width * 0.2, area.y + 100);
-  const lineY = async () => app.locator('#crosshairH').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
-  const chartTop = await app.locator('#chart').evaluate((el) => el.getBoundingClientRect().top);
+  const lineY = async () => app.locator('.chart-panel.active .crosshair-line.horizontal').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
+  const chartTop = await app.locator('.chart-panel.active .chart').evaluate((el) => el.getBoundingClientRect().top);
   for (const y of [100, 137, 171]) {
     await app.mouse.move(area.x + area.width * 0.2, area.y + y);
     // While the mouse moves the line runs a little ahead of it; once it stops, it is on it.
@@ -85,7 +85,7 @@ test('⌘/Ctrl with the brush on goes back to the cursor to select strokes', asy
 
 test('draws a trend line, undoes and redoes it, and keeps it after a reload', async ({ app }) => {
   const area = await plotArea(app);
-  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
   await app.keyboard.press('Alt+T');
   await app.mouse.click(area.x + area.width * 0.4, area.y + area.height * 0.6);
   await app.mouse.click(area.x + area.width * 0.7, area.y + area.height * 0.3);
@@ -101,14 +101,14 @@ test('draws a trend line, undoes and redoes it, and keeps it after a reload', as
   await expect(rows).toHaveCount(1);
 
   await app.reload();
-  await expect(app.locator('#legend')).toContainText('BTCUSDT');
+  await expect(app.locator('.chart-panel.active .legend')).toContainText('BTCUSDT');
   await showDrawingsList(app);
   await expect(app.locator('#drawingsList .dl-name')).toHaveCount(1);
 });
 
 test('a right-click while a line is being drawn opens no menu, and the line goes on', async ({ app }) => {
   const area = await plotArea(app);
-  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
   await app.keyboard.press('Alt+T');
   await app.mouse.click(area.x + area.width * 0.4, area.y + area.height * 0.6);
   await app.mouse.move(area.x + area.width * 0.5, area.y + area.height * 0.5, { steps: 4 });
@@ -125,7 +125,7 @@ test('a right-click while a line is being drawn opens no menu, and the line goes
 
 test('removing all drawings asks first', async ({ app }) => {
   const area = await plotArea(app);
-  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
   await app.keyboard.press('Alt+H');
   await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * 0.5);
   await showDrawingsList(app);
@@ -146,7 +146,7 @@ test('the watchlist opens a symbol, and the search adds one to it', async ({ app
   await expect(list.locator('.wl-row.current .wl-symbol')).toHaveText('BTCUSDT');
 
   await list.locator('.wl-row', { hasText: 'ETHUSDT' }).click();
-  await expect(app.locator('#legend')).toContainText('ETHUSDT');
+  await expect(app.locator('.chart-panel.active .legend')).toContainText('ETHUSDT');
   await expect(list.locator('.wl-row.current .wl-symbol')).toHaveText('ETHUSDT');
 
   // The "+" next to a search result adds it; then it shows a check.
@@ -187,7 +187,7 @@ test('adds RSI in a pane of its own and removes it', async ({ app }) => {
 
 test('the Indicators dialog: opened with /, searched, grouped, picked with Enter', async ({ app }) => {
   const dialog = app.locator('.indicator-dialog');
-  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
   await app.keyboard.press('/');
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('.indicator-search')).toBeFocused();
@@ -229,7 +229,7 @@ test('adds Supertrend over the candles, with its ATR length and factor', async (
   await expect(row.locator('.indicator-values span')).toHaveCount(1);
   await expect(row.locator('.indicator-values')).not.toContainText('–');
   await row.dblclick();
-  const factor = app.locator('.indicator-settings .indicator-field', { hasText: 'Factor' }).locator('input');
+  const factor = app.locator('.chart-panel.active .indicator-settings .indicator-field', { hasText: 'Factor' }).locator('input');
   await factor.fill('2');
   await factor.press('Enter');
   await expect(row.locator('.indicator-title')).toHaveText('Supertrend 10 2');
@@ -332,12 +332,12 @@ test('adds a volume profile of the bars on screen, which follows the view', asyn
   await app.mouse.up();
   await expect(values).not.toHaveText(before!);
   await row.dblclick();
-  const rows = app.locator('.indicator-settings .indicator-field', { hasText: 'Rows' }).locator('input');
+  const rows = app.locator('.chart-panel.active .indicator-settings .indicator-field', { hasText: 'Rows' }).locator('input');
   await rows.fill('12');
   await rows.press('Enter');
   await expect(row.locator('.indicator-title')).toHaveText('VRVP 12 70 30');
   // A value area of more than 100% is not taken.
-  const area2 = app.locator('.indicator-settings .indicator-field', { hasText: 'Value area' }).locator('input');
+  const area2 = app.locator('.chart-panel.active .indicator-settings .indicator-field', { hasText: 'Value area' }).locator('input');
   await area2.fill('150');
   await area2.press('Enter');
   await expect(row.locator('.indicator-title')).toHaveText('VRVP 12 70 30');
@@ -359,7 +359,7 @@ test('adds a session volume profile, with the POC and value area of the session 
 
   // Its settings: rows, value area, colors, and the sessions with their hours (no box colors).
   await row.dblclick();
-  const settings = app.locator('.indicator-settings');
+  const settings = app.locator('.chart-panel.active .indicator-settings');
   const names = settings.locator('.session-row input[type="text"]:not(.session-time)');
   await expect(names).toHaveCount(3);
   expect(await names.evaluateAll((list) => list.map((x) => (x as HTMLInputElement).value))).toEqual(['Asia', 'London', 'New York']);
@@ -396,7 +396,7 @@ test('adds the Stochastic, MACD and ATR, each in a pane of its own', async ({ ap
   // MACD's settings: the slow length changes its name.
   const macdRow = app.locator('.indicator-row', { hasText: 'MACD' });
   await macdRow.dblclick();
-  const slow = app.locator('.indicator-settings .indicator-field', { hasText: 'Slow length' }).locator('input');
+  const slow = app.locator('.chart-panel.active .indicator-settings .indicator-field', { hasText: 'Slow length' }).locator('input');
   await slow.fill('30');
   await slow.press('Enter');
   await expect(macdRow.locator('.indicator-title')).toHaveText('MACD 12 30 close 9');
@@ -404,7 +404,7 @@ test('adds the Stochastic, MACD and ATR, each in a pane of its own', async ({ ap
 
 test('bar replay hides the drawings made before it, and shows them again after', async ({ app }) => {
   const area = await plotArea(app);
-  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
   await app.keyboard.press('Alt+H');
   await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * 0.4);
   await showDrawingsList(app);
@@ -429,9 +429,9 @@ test('bar replay starts at a picked bar and steps forward', async ({ app }) => {
   await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * 0.5);
   await expect(app.locator('#status')).toHaveText(/^Replay/);
   await expect(app.locator('#replayBar')).toBeVisible();
-  const before = await app.locator('#legend').textContent();
+  const before = await app.locator('.chart-panel.active .legend').textContent();
   await app.keyboard.press('Shift+ArrowRight');
-  await expect(app.locator('#legend')).not.toHaveText(before ?? '');
+  await expect(app.locator('.chart-panel.active .legend')).not.toHaveText(before ?? '');
 
   await app.locator('#replayBar .rp-exit').click();
   await expect(app.locator('#replayBar')).toBeHidden();
@@ -444,12 +444,12 @@ test('the light theme applies and is remembered', async ({ app }) => {
   await expect(app.locator('body')).toHaveClass(/light/);
   await app.keyboard.press('Escape');
   await app.reload();
-  await expect(app.locator('#legend')).toContainText('BTCUSDT');
+  await expect(app.locator('.chart-panel.active .legend')).toContainText('BTCUSDT');
   await expect(app.locator('body')).toHaveClass(/light/);
 });
 
 test('"?" lists the shortcuts; About shows the third-party licenses', async ({ app }) => {
-  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
   await app.keyboard.press('?');
   const shortcuts = app.locator('#shortcutsDialog');
   await expect(shortcuts).toBeVisible();
@@ -476,7 +476,7 @@ test('an alert line shows its price in the middle, and dragging there moves it',
 
   // Hover the line in the middle: its price tag shows there.
   await app.mouse.move(area.x + area.width * 0.5 - 40, y);
-  const tag = app.locator('.alert-tag');
+  const tag = app.locator('.chart-panel.active .alert-tag');
   await expect(tag).toBeVisible();
   const box = (await tag.boundingBox())!;
   expect(Math.abs(box.x + box.width / 2 - (area.x + (area.width + 90) / 2))).toBeLessThan(60);
@@ -598,7 +598,7 @@ test('draws a fixed range volume profile, sets its rows, and keeps it after a re
 
   // Saved with the symbol's drawings, settings included.
   await app.reload();
-  await expect(app.locator('#legend')).toContainText('BTCUSDT');
+  await expect(app.locator('.chart-panel.active .legend')).toContainText('BTCUSDT');
   await showDrawingsList(app);
   await expect(rows).toHaveCount(1);
   await rows.first().click();
@@ -612,7 +612,7 @@ test('draws a fixed range volume profile, sets its rows, and keeps it after a re
 
 test('a rectangle gets a middle line from its bar, kept after a reload', async ({ app }) => {
   const area = await plotArea(app);
-  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
   await app.keyboard.press('Alt+R');
   await app.mouse.click(area.x + area.width * 0.3, area.y + area.height * 0.3);
   await app.mouse.click(area.x + area.width * 0.6, area.y + area.height * 0.6);
@@ -634,7 +634,7 @@ test('a rectangle gets a middle line from its bar, kept after a reload', async (
   await expect(mid).toBeHidden();
 
   await app.reload();
-  await expect(app.locator('#legend')).toContainText('BTCUSDT');
+  await expect(app.locator('.chart-panel.active .legend')).toContainText('BTCUSDT');
   await showDrawingsList(app);
   await app.locator('#drawingsList .dl-name', { hasText: 'Rectangle' }).click();
   await expect(mid).toHaveClass(/active/);
@@ -642,7 +642,7 @@ test('a rectangle gets a middle line from its bar, kept after a reload', async (
 
 test('a rectangle is reshaped from its corners and the middle of each side', async ({ app }) => {
   const area = await plotArea(app);
-  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
   await app.keyboard.press('Alt+R');
   const left = area.x + area.width * 0.3;
   const right = area.x + area.width * 0.6;
@@ -652,7 +652,7 @@ test('a rectangle is reshaped from its corners and the middle of each side', asy
   await app.mouse.click(right, bottom);
   await expect(app.locator('#styleBar')).toBeVisible();
 
-  const chart = app.locator('#chart');
+  const chart = app.locator('.chart-panel.active .chart');
   const cursorAt = async (x: number, y: number) => {
     await app.mouse.move(x, y);
     return chart.evaluate((el) => el.style.cursor);
@@ -685,14 +685,14 @@ test('a rectangle is reshaped from its corners and the middle of each side', asy
 
 test('a small rectangle has only its corner handles and is moved from its side', async ({ app }) => {
   const area = await plotArea(app);
-  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
   await app.keyboard.press('Alt+R');
   const left = area.x + area.width * 0.4;
   const top = area.y + area.height * 0.4;
   await app.mouse.click(left, top);
   await app.mouse.click(left + 30, top + 30);
   await expect(app.locator('#styleBar')).toBeVisible();
-  const chart = app.locator('#chart');
+  const chart = app.locator('.chart-panel.active .chart');
   // The middle of the left side: no handle there on a 30 px box, so it moves the box.
   await app.mouse.move(left, top + 15);
   await expect.poll(() => chart.evaluate((el) => el.style.cursor)).toBe('move');
@@ -702,21 +702,21 @@ test('a small rectangle has only its corner handles and is moved from its side',
 
 test('with the magnet the crosshair lines snap onto a candle, and the cross stays on the mouse', async ({ app }) => {
   const area = await plotArea(app);
-  await app.locator('#chart').click({ position: { x: 300, y: 300 } });
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
   await app.keyboard.press('Alt+T');
-  const chartTop = await app.locator('#chart').evaluate((el) => el.getBoundingClientRect().top);
-  const lineY = async () => app.locator('#crosshairH').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
+  const chartTop = await app.locator('.chart-panel.active .chart').evaluate((el) => el.getBoundingClientRect().top);
+  const lineY = async () => app.locator('.chart-panel.active .crosshair-line.horizontal').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
   const y = area.y + 40;
   await app.mouse.move(area.x + area.width * 0.5, y);
   await app.mouse.move(area.x + area.width * 0.5 + 1, y);
   await expect.poll(async () => Math.abs((await lineY()) - (y - chartTop))).toBeLessThanOrEqual(1);
-  const cursor = await app.locator('#chart').evaluate((el) => getComputedStyle(el).cursor);
+  const cursor = await app.locator('.chart-panel.active .chart').evaluate((el) => getComputedStyle(el).cursor);
 
   // ⌘/Ctrl held: the magnet. Far above the candles the line jumps down onto the nearest high,
   // at once (no mouse move needed); the pointer stays the cross on the mouse.
   await app.keyboard.down('ControlOrMeta');
   await expect.poll(async () => (await lineY()) - (y - chartTop)).toBeGreaterThan(5);
-  expect(await app.locator('#chart').evaluate((el) => getComputedStyle(el).cursor)).toBe(cursor);
+  expect(await app.locator('.chart-panel.active .chart').evaluate((el) => getComputedStyle(el).cursor)).toBe(cursor);
   await app.keyboard.up('ControlOrMeta');
   await expect.poll(async () => Math.abs((await lineY()) - (y - chartTop))).toBeLessThanOrEqual(1);
   await app.keyboard.press('Escape');
@@ -730,7 +730,7 @@ test('a removed indicator comes back with its own settings; Reset to defaults br
     await app.keyboard.press('Escape');
   };
   const row = app.locator('.indicator-row', { hasText: 'Sessions' });
-  const settings = app.locator('.indicator-settings');
+  const settings = app.locator('.chart-panel.active .indicator-settings');
   const colors = settings.locator('.session-row input[type="color"]');
   const values = () => colors.evaluateAll((list) => list.map((x) => (x as HTMLInputElement).value));
   await addSessions();
@@ -773,7 +773,7 @@ test('indicator settings come in titled cards, with switches for on and off', as
     await app.keyboard.press('Enter');
     await app.keyboard.press('Escape');
   }
-  const panel = app.locator('.indicator-settings');
+  const panel = app.locator('.chart-panel.active .indicator-settings');
   const open = async (name: string) => {
     await app.locator('.indicator-legend:not(.in-pane) .indicator-row', { hasText: name }).first().dblclick();
     await expect(panel).toBeVisible();

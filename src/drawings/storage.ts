@@ -131,11 +131,24 @@ export function loadDrawings(key: string): Drawing[] {
   return [...(cache.get(key) ?? [])];
 }
 
-export function saveDrawings(key: string, drawings: readonly Drawing[]): void {
+/**
+ * Saves a symbol's drawings. `by` says who changed them: every other listener of onDrawingsSaved
+ * hears of it (another chart panel on the same symbol shows the change at once).
+ */
+export function saveDrawings(key: string, drawings: readonly Drawing[], by?: unknown): void {
   cache.set(key, drawings);
   pending.set(key, drawings);
   clearTimeout(timer);
   timer = setTimeout(flushDrawings, 250);
+  for (const fn of savedListeners) fn(key, by);
+}
+
+const savedListeners = new Set<(key: string, by: unknown) => void>();
+
+/** Called after a symbol's drawings were saved, with the key and who saved them. */
+export function onDrawingsSaved(fn: (key: string, by: unknown) => void): () => void {
+  savedListeners.add(fn);
+  return () => savedListeners.delete(fn);
 }
 
 /** Writes pending changes now. Resolves when they are stored. */

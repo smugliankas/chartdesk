@@ -1,3 +1,4 @@
+import { chartOf, defaultLinks, readLayout, withChart, type PanelChart, type TabLayout } from '../layout/layouts';
 import { TIMEFRAMES, type Timeframe } from '../types';
 
 /**
@@ -10,6 +11,11 @@ export interface ChartTab {
   provider: string;
   symbol: string;
   timeframe: Timeframe;
+  /**
+   * A split layout (two or four charts), when the tab has one; its active panel's chart is the
+   * tab's own (provider, symbol, timeframe above). Left out: one chart.
+   */
+  layout?: TabLayout;
 }
 
 export interface TabsState {
@@ -37,7 +43,7 @@ function validTab(t: unknown): t is ChartTab {
 export function loadTabs(first: Omit<ChartTab, 'id'>, storage: Storage = localStorage): TabsState {
   try {
     const saved = JSON.parse(storage.getItem(STORAGE_KEY) ?? 'null') as Partial<TabsState> | null;
-    const tabs = Array.isArray(saved?.tabs) ? saved.tabs.filter(validTab) : [];
+    const tabs = (Array.isArray(saved?.tabs) ? saved.tabs.filter(validTab) : []).map((t) => withLayout(t, t.layout && readLayout(t.layout, t)));
     if (tabs.length > 0) {
       const active = tabs.some((t) => t.id === saved!.active) ? saved!.active! : tabs[0].id;
       return { tabs, active };
@@ -61,9 +67,28 @@ export function activeTab(state: TabsState): ChartTab {
   return state.tabs.find((t) => t.id === state.active) ?? state.tabs[0];
 }
 
-/** A new tab with the same chart as `from`, right after it, made active. */
+/** The tab's layout: what it has saved, or one chart. */
+export function tabLayout(tab: ChartTab): TabLayout {
+  return readLayout(tab.layout, tab);
+}
+
+/** The tab with this layout: its own chart becomes the active panel's. One lone chart is saved as no layout. */
+function withLayout(tab: ChartTab, layout: TabLayout | undefined): ChartTab {
+  const { layout: _old, ...rest } = tab;
+  if (!layout) return rest;
+  const chart = chartOf(layout.panels[layout.active]);
+  const single = layout.kind === '1' && layout.active === 0 && layout.panels.length === 1 && defaultLinks(layout.links);
+  return single ? { ...rest, ...chart } : { ...rest, ...chart, layout: { kind: layout.kind, links: { ...layout.links }, active: layout.active, panels: layout.panels.map(chartOf) } };
+}
+
+/** The active tab with another layout (another kind, panel charts or active panel). */
+export function updateActiveLayout(state: TabsState, layout: TabLayout): TabsState {
+  return { ...state, tabs: state.tabs.map((t) => (t.id === state.active ? withLayout(t, layout) : t)) };
+}
+
+/** A new tab with the same chart (and layout) as `from`, right after it, made active. */
 export function addTab(state: TabsState, from: ChartTab): TabsState {
-  const tab = { ...from, id: newTabId() };
+  const tab = withLayout({ ...from, id: newTabId() }, from.layout && tabLayout(from));
   const i = state.tabs.findIndex((t) => t.id === from.id);
   const tabs = [...state.tabs];
   tabs.splice(i < 0 ? tabs.length : i + 1, 0, tab);
@@ -94,6 +119,11 @@ export function moveTab(state: TabsState, id: string, toIndex: number): TabsStat
 }
 
 /** The active tab now showing this chart (after a symbol, source or timeframe change). */
-export function updateActive(state: TabsState, chart: Omit<ChartTab, 'id'>): TabsState {
-  return { ...state, tabs: state.tabs.map((t) => (t.id === state.active ? { ...t, ...chart } : t)) };
+export function updateActive(state: TabsState, chart: PanelChart): TabsState {
+  const next = (t: ChartTab): ChartTab => {
+    if (!t.layout) return { ...t, provider: chart.provider, symbol: chart.symbol, timeframe: chart.timeframe };
+    const layout = tabLayout(t);
+    return withLayout(t, withChart(layout, layout.active, chart));
+  };
+  return { ...state, tabs: state.tabs.map((t) => (t.id === state.active ? next(t) : t)) };
 }

@@ -1,0 +1,565 @@
+import type { CandlestickData, Time } from 'lightweight-charts';
+import type { AlertManager } from '../alerts/AlertManager';
+import { AlertsPrimitive } from '../alerts/AlertsPrimitive';
+import { setupChartAlerts, shortSourceName, type ChartAlerts } from '../alerts/chartAlerts';
+import { setupPriceAlertButton, type PriceAlertButton } from '../alerts/priceAlertButton';
+import { settings } from '../app/settings';
+import type { StatusLine } from '../app/status';
+import { ChartController } from '../chart/ChartController';
+import { BarCountdown } from '../chart/countdown';
+import { DrawingManager } from '../drawings/DrawingManager';
+import type { Drawing } from '../drawings/model';
+import { t } from '../i18n';
+import { indicatorsKey, type IndicatorConfig } from '../indicators/model';
+import { IndicatorManager } from '../indicators/IndicatorManager';
+import { csv, getProvider, type DataProvider } from '../providers';
+import { cacheKey, candleCache, meetsCache, MAX_BARS } from '../providers/candleCache';
+import { onWake } from '../providers/wake';
+import type { Replay } from '../replay';
+import { TF_LABELS, TF_SECONDS, type Candle, type Timeframe } from '../types';
+import { setupChartControls, type ChartControls } from '../ui/chartControls';
+import { setupChartMenu } from '../ui/chartMenu';
+import type { MenuEntry } from '../ui/contextMenu';
+import { setupCrosshair } from '../ui/crosshair';
+import { setupIndicatorLegend } from '../ui/indicators';
+import type { PanelChart } from './layouts';
+
+/** What a chart panel needs from the app around it (main.ts). */
+export interface PanelHost {
+  alerts: AlertManager;
+  /** The status line under the top bar: the active panel's messages, and every panel's errors. */
+  status: StatusLine;
+  isActive(panel: ChartPanel): boolean;
+  /** The bar replay, when it runs (or is being started) on this panel; null otherwise. */
+  replayOn(panel: ChartPanel): Replay | null;
+  /** The panel's chart (source, symbol or timeframe) changed: it is saved in the tab. */
+  chartChanged(panel: ChartPanel): void;
+  /** A new chart's bars are on screen (or a replay went on with them). */
+  chartShown(panel: ChartPanel): void;
+  /** The bell on an indicator's row. */
+  indicatorAlert(panel: ChartPanel, config: IndicatorConfig): void;
+  confirmClearAll(): Promise<void>;
+  /** More entries for a drawing's right-click menu (trading a position in a replay). */
+  drawingEntries(panel: ChartPanel, d: Drawing): MenuEntry[];
+  /** Whether another line that can be dragged is at this height (a replay trade's stop or target). */
+  overTradeLine(panel: ChartPanel, y: number | null): boolean;
+  /** The mouse moved on this panel's chart: the time and price under it, or nulls when it left. */
+  crosshairMoved(panel: ChartPanel, time: number | null, price: number | null): void;
+}
+
+const chartKey = (providerId: string, sym: string, tf: Timeframe) => `${providerId}\n${sym}\n${tf}`;
+
+/**
+ * One chart of the layout, with everything that belongs to it: its chart, drawings and
+ * indicators, the legend, the crosshair, the alert bell and the buttons at its bottom right, and
+ * loading its bars (the candle cache, live prices, older bars when scrolled back). A layout has
+ * up to four (see layouts.ts); the top bar shows the active one.
+ */
+export class ChartPanel {
+  readonly el: HTMLDivElement;
+  readonly chartEl: HTMLDivElement;
+  readonly legendEl: HTMLDivElement;
+  readonly cc: ChartController;
+  readonly drawings: DrawingManager;
+  readonly indicators: IndicatorManager;
+  readonly indicatorLegend: ReturnType<typeof setupIndicatorLegend>;
+  readonly chartAlerts: ChartAlerts;
+  readonly alertsPrimitive: AlertsPrimitive;
+  readonly controls: ChartControls;
+  private readonly countdown: BarCountdown;
+  private readonly priceAlertButton: PriceAlertButton;
+  private readonly loadingBar: HTMLDivElement;
+  private readonly crosshair: ReturnType<typeof setupCrosshair>;
+  /** Only the active panel's messages reach the status line (and every panel's errors). */
+  private readonly status: StatusLine;
+
+  private chart: { provider: DataProvider; symbol: string; timeframe: Timeframe };
+  private stopLive: (() => void) | null = null;
+  private loadSeq = 0;
+  private historyLoading = false;
+  private historyDone = false;
+  private refreshing = false;
+  private pendingLoads = 0;
+  /** Timeframe of the live (still forming) bars on screen, or null for static data like a CSV file. */
+  private liveTimeframe: Timeframe | null = null;
+  /**
+   * The chart on screen, to keep in the candle cache when it is left (with the live bars it got
+   * since): its cache key and how many bars one load of it fetched. Null while nothing is to be
+   * kept (a replay's bars are the past, a CSV file is on the disk already).
+   */
+  private cacheTarget: { key: string; bars: number } | null = null;
+  /** What the chart has loaded fully (source, symbol, timeframe), or '' while loading, after an error or when parked. */
+  private loadedKey = '';
+  /** Whether the crosshair is on a bar (the legend then shows that bar). */
+  private crosshairOnBar = false;
+  /** Price under the mouse on the chart, for ⌥A; null off the chart. */
+  crosshairPrice: number | null = null;
+
+  constructor(
+    readonly index: number,
+    private readonly host: PanelHost,
+    chart: PanelChart,
+  ) {
+    this.chart = { provider: getProvider(chart.provider), symbol: chart.symbol, timeframe: chart.timeframe };
+    this.el = document.createElement('div');
+    this.el.className = 'chart-panel';
+    this.el.innerHTML = `
+      <div class="legend"></div>
+      <div class="chart"></div>
+      <div class="crosshair-line vertical hidden"></div>
+      <div class="crosshair-line horizontal hidden"></div>
+      <button class="price-alert hidden"></button>
+      <div class="chart-controls">
+        <button class="icon to-latest hidden"></button>
+        <button class="volume">vol</button>
+        <button class="log-scale">log</button>
+        <button class="auto-scale">auto</button>
+      </div>
+      <div class="loading-bar"></div>`;
+    const part = <T extends HTMLElement>(selector: string) => this.el.querySelector<T>(selector)!;
+    this.chartEl = part('.chart');
+    this.legendEl = part('.legend');
+    this.loadingBar = part('.loading-bar');
+    part('.price-alert').setAttribute('aria-label', t('page.addAlert'));
+    part('.to-latest').title = t('page.toLatest');
+    part('.volume').title = t('page.volume');
+    part('.log-scale').title = t('page.logScale');
+
+    const status = host.status;
+    const mine = () => host.isActive(this);
+    this.status = {
+      set: (text, isError) => (mine() || isError) && status.set(text, isError),
+      error: (err) => status.error(err),
+      ready: () => mine() && status.ready(),
+      get text() {
+        return status.text;
+      },
+    };
+
+    this.cc = new ChartController(this.chartEl);
+    this.drawings = new DrawingManager(this.cc, this.chartEl);
+    this.indicators = new IndicatorManager(this.cc, indicatorsKey(index));
+    this.countdown = new BarCountdown(this.cc);
+    this.cc.candles.attachPrimitive(this.countdown);
+    this.alertsPrimitive = new AlertsPrimitive(this.cc, () => host.alerts.forSymbol(this.chart.provider.id, this.chart.symbol));
+    this.cc.candles.attachPrimitive(this.alertsPrimitive);
+
+    this.controls = setupChartControls(this.cc, this.el, () => this.toggleVolume?.());
+    this.indicatorLegend = setupIndicatorLegend({
+      host: this.el,
+      legend: this.legendEl,
+      chart: this.chartEl,
+      manager: this.indicators,
+      onAlert: (config) => host.indicatorAlert(this, config),
+    });
+    this.chartAlerts = setupChartAlerts({
+      alerts: host.alerts,
+      cc: this.cc,
+      drawings: this.drawings,
+      status: this.status,
+      chart: () => ({ providerId: this.chart.provider.id, symbol: this.chart.symbol, live: !!this.chart.provider.subscribe }),
+    });
+    this.drawings.onChange(() => this.chartAlerts.syncWithDrawings());
+    this.priceAlertButton = setupPriceAlertButton({
+      button: part<HTMLButtonElement>('.price-alert'),
+      wrap: this.el,
+      chartEl: this.chartEl,
+      cc: this.cc,
+      drawings: this.drawings,
+      alerts: host.alerts,
+      primitive: this.alertsPrimitive,
+      live: () => !!this.chart.provider.subscribe,
+      addAlertAt: (price) => this.chartAlerts.addAt(price),
+      overOtherLine: (y) => host.overTradeLine(this, y),
+    });
+    setupChartMenu({
+      chartEl: this.chartEl,
+      cc: this.cc,
+      drawings: this.drawings,
+      alerts: this.chartAlerts,
+      live: () => !!this.chart.provider.subscribe,
+      confirmClearAll: () => host.confirmClearAll(),
+      viewChanged: () => this.controls.sync(),
+      drawingEntries: (d) => host.drawingEntries(this, d),
+    });
+    this.crosshair = setupCrosshair(this.cc, this.chartEl, this.el);
+    this.el.addEventListener('pointerleave', () => host.crosshairMoved(this, null, null));
+
+    this.indicators.onChange(() => requestAnimationFrame(this.controls.sync));
+    this.cc.chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+      this.controls.sync();
+      if (range && range.from < 30) void this.loadOlder();
+    });
+
+    this.cc.chart.subscribeCrosshairMove((param) => {
+      const bar = param.seriesData.get(this.cc.candles) as CandlestickData<Time> | undefined;
+      this.crosshairOnBar = !!bar;
+      // Put there by another panel's mouse (see syncCrosshair): the legend follows, nothing else.
+      const fromMouse = !!param.sourceEvent;
+      // Over an indicator pane there is no chart price (and no alert bell).
+      const y = fromMouse && param.point && !param.paneIndex ? param.point.y : null;
+      this.crosshairPrice = y === null ? null : this.cc.yToPrice(y);
+      // The bell follows this panel's own mouse only (another panel's moves would keep it from hiding).
+      if (!this.syncing) this.priceAlertButton.place(y);
+      if (fromMouse) {
+        this.cc.endSyncedCrosshair();
+        // The time under the mouse, also right of the last bar (where there is no bar yet).
+        const time = bar ? (bar.time as number) : param.logical !== undefined && param.point ? this.cc.logicalToTime(param.logical) : null;
+        host.crosshairMoved(this, time, this.crosshairPrice);
+      }
+      this.showLegend(bar ? { time: bar.time as number, open: bar.open, high: bar.high, low: bar.low, close: bar.close } : this.cc.lastCandle);
+      this.indicatorLegend.showValues(bar ? (bar.time as number) : undefined);
+    });
+
+    // New bars and live prices move the indicators' values in the legend (unless the crosshair is
+    // on a bar: then that bar's values stay). At most once a frame: a busy market can send several
+    // prices between two screen updates.
+    let valuesFrame = 0;
+    this.cc.onData((change) => {
+      if (valuesFrame || change !== 'last') {
+        if (change === 'all' && !this.crosshairOnBar) this.indicatorLegend.showValues();
+        return;
+      }
+      valuesFrame = requestAnimationFrame(() => {
+        valuesFrame = 0;
+        if (this.crosshairOnBar) return;
+        this.showLegend(this.cc.lastCandle);
+        this.indicatorLegend.showValues();
+      });
+    });
+
+    // Also when the window is hidden or closed: the next start then opens on the latest bars.
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && this.saveChartToCache());
+    onWake(() => void this.refreshRecent());
+  }
+
+  /**
+   * The crosshair where another panel's mouse is: on the bar holding `time`, with its OHLC in the
+   * legend; at `price` only for the same symbol. Null time: gone.
+   */
+  syncCrosshair(time: number | null, price: number | null): void {
+    this.syncing = true;
+    const at = this.cc.showCrosshairAt(time, price);
+    this.syncing = false;
+    if (at) {
+      this.synced = true;
+      this.crosshair.showAt(at.x, at.y);
+      return;
+    }
+    if (!this.synced) return;
+    this.synced = false;
+    this.syncing = true;
+    this.cc.clearSyncedCrosshair();
+    this.syncing = false;
+    this.crosshair.showAt(null, null);
+    // The library tells nothing when its crosshair is taken away: the legend goes back to the last bar here.
+    this.crosshairOnBar = false;
+    this.showLegend(this.cc.lastCandle);
+    this.indicatorLegend.showValues();
+  }
+
+  /** Whether a crosshair from another panel is on this chart. */
+  private synced = false;
+  /** True while that crosshair is being put or taken away (its events are not this panel's mouse). */
+  private syncing = false;
+
+  /** Set by main.ts: volume on or off is part of the appearance, which every panel shares. */
+  toggleVolume?: () => void;
+
+  get provider(): DataProvider {
+    return this.chart.provider;
+  }
+
+  get symbol(): string {
+    return this.chart.symbol;
+  }
+
+  get timeframe(): Timeframe {
+    return this.chart.timeframe;
+  }
+
+  /** The chart as saved in the tab's layout. */
+  get panelChart(): PanelChart {
+    return { provider: this.chart.provider.id, symbol: this.chart.symbol, timeframe: this.chart.timeframe };
+  }
+
+  /** Whether the panel already shows this: picking it again loads nothing (a failed load can be tried again). */
+  showing(providerId: string, sym: string, tf: Timeframe): boolean {
+    return this.loadedKey !== '' && this.loadedKey === chartKey(providerId, sym, tf);
+  }
+
+  /** Sets what the panel shows, without loading it (see load). */
+  setChart(chart: { provider?: DataProvider; symbol?: string; timeframe?: Timeframe }): void {
+    this.chart = { ...this.chart, ...chart };
+  }
+
+  /**
+   * Shows a chart: loads it, unless it is on screen already. A source this app doesn't have
+   * (cTrader, from a desktop app's backup restored in the browser) becomes the first one, at that
+   * source's own symbol.
+   */
+  show(chart: PanelChart, { load = true } = {}): void {
+    const p = getProvider(chart.provider);
+    const symbol = p.id === chart.provider ? chart.symbol : p.freeSymbolInput ? (settings.symbols[p.id] ?? p.defaultSymbol ?? '') : '';
+    if (this.showing(p.id, symbol, chart.timeframe)) return;
+    this.chart = { provider: p, symbol, timeframe: chart.timeframe };
+    if (!load) return;
+    if (symbol) void this.load();
+    else this.showNoChart();
+  }
+
+  /** The panel is not in the layout any more: no live prices, nothing loading; shown again, it loads afresh. */
+  park(): void {
+    this.saveChartToCache();
+    this.cacheTarget = null;
+    ++this.loadSeq;
+    this.loadedKey = '';
+    this.stopLive?.();
+    this.stopLive = null;
+    this.liveTimeframe = null;
+  }
+
+  /** Active or not: the active panel has a blue frame, the keyboard and the top bar. */
+  setActive(on: boolean): void {
+    this.el.classList.toggle('active', on);
+    this.drawings.setKeysActive(on);
+  }
+
+  syncCountdown(): void {
+    // No countdown in a replay: the bar on screen is not the live one.
+    this.countdown.setTimeframe(this.cc.appearance.countdown && !this.host.replayOn(this)?.active ? this.liveTimeframe : null);
+  }
+
+  /** The legend's bar again (the last), unless the crosshair is on one. */
+  refreshLegend(): void {
+    if (!this.crosshairOnBar) this.showLegend(this.cc.lastCandle);
+  }
+
+  /** A replay started or ended here: its bars never go into the candle cache (the next load sets it again). */
+  replayChanged(active: boolean): void {
+    if (active) this.cacheTarget = null;
+    // The drawings already there could give away what happens next: hidden while replaying.
+    this.drawings.setReplay(active);
+    this.syncCountdown();
+    this.refreshLegend();
+    this.controls.sync();
+  }
+
+  /** Shows the loading bar until the returned function is called. */
+  private startLoading(): () => void {
+    this.pendingLoads++;
+    this.loadingBar.classList.add('active');
+    return () => {
+      this.pendingLoads = Math.max(0, this.pendingLoads - 1);
+      if (this.pendingLoads === 0) this.loadingBar.classList.remove('active');
+    };
+  }
+
+  /** Keeps the chart's latest bars, so it appears at once when it is opened again. */
+  saveChartToCache(): void {
+    const replay = this.host.replayOn(this);
+    if (!this.cacheTarget || replay?.active || replay?.isSelecting || this.cc.barCount === 0) return;
+    void candleCache.write(this.cacheTarget.key, this.cc.candlesView().slice(-this.cacheTarget.bars));
+  }
+
+  /** A source with nothing to show yet (a CSV file not opened): an empty chart, no live prices, a hint. */
+  showNoChart(): void {
+    this.saveChartToCache();
+    this.cacheTarget = null;
+    this.host.chartChanged(this);
+    ++this.loadSeq; // a chart still loading is not shown
+    this.loadedKey = '';
+    this.cc.setData([], TF_SECONDS[this.timeframe]);
+    this.showLegend(undefined);
+    this.stopLive?.();
+    this.stopLive = null;
+    this.liveTimeframe = null;
+    this.syncCountdown();
+    this.status.set(t('app.openCsvToStart'));
+  }
+
+  /**
+   * Puts a new chart's bars on screen, with everything that goes with them (drawings, legend,
+   * levels). `loaded` settles once the chart's own fresh bars are in (see chartShown).
+   */
+  private showCandles(candles: Candle[], loaded: Promise<unknown>): void {
+    this.cc.setData(candles, TF_SECONDS[this.timeframe]);
+    this.chartShown(loaded);
+  }
+
+  /** What follows a new chart's bars on screen (set by showCandles, or by a replay going on). */
+  private chartShown(loaded: Promise<unknown>): void {
+    // A new symbol or timeframe: frame its prices once, even with auto-scale off.
+    this.cc.fitPrice();
+    // Previous day/week/month highs and lows come from this source's own bars of those periods,
+    // asked once the chart's own bars are in, and marked as levels: cTrader drops a chart's history
+    // requests still waiting when another chart is asked for, so these must not count as one.
+    const { provider: source, symbol: sym } = this.chart;
+    const panel = this.index;
+    const after = loaded.then(
+      () => {},
+      () => {},
+    );
+    this.indicators.setPeriodSource({ key: `${source.id}:${sym}`, fetch: (tf) => after.then(() => source.getCandles(sym, tf, { for: 'levels', panel })) });
+    this.drawings.setStorageKey(`${source.id}:${sym}`);
+    this.drawings.setTimeframe(this.timeframe);
+    this.showLegend(this.cc.lastCandle);
+    this.controls.sync();
+    this.host.chartShown(this);
+  }
+
+  async load(): Promise<void> {
+    this.saveChartToCache();
+    this.cacheTarget = null;
+    this.host.chartChanged(this);
+    const { provider, symbol, timeframe } = this.chart;
+    if (!symbol) return;
+    const seq = ++this.loadSeq;
+    const panel = this.index;
+    this.loadedKey = '';
+    this.stopLive?.();
+    this.stopLive = null;
+    this.liveTimeframe = null;
+    this.syncCountdown();
+    this.historyLoading = false;
+    this.historyDone = false;
+    if (provider.account && !provider.account.isConnected()) {
+      this.cc.setData([], TF_SECONDS[timeframe]);
+      this.showLegend(undefined);
+      this.status.set(t('app.connectAccount', { source: shortSourceName(provider.id) }));
+      return;
+    }
+    this.status.set(t('app.loading', { symbol, timeframe: TF_LABELS[timeframe] }));
+    const done = this.startLoading();
+    const key = cacheKey(provider.id, symbol, timeframe);
+    const replay = this.host.replayOn(this);
+    // Not in a replay (it needs the bars up to its date) and not for a CSV file (already local).
+    const useCache = !replay?.active && provider !== csv;
+
+    try {
+      // The source is asked at once; meanwhile a chart opened before is drawn from the cache.
+      const fresh = provider.getCandles(symbol, timeframe, { panel });
+      fresh.catch(() => {}); // a newer chart may leave it unawaited; its error is shown below otherwise
+      const cached = useCache ? await candleCache.read(key) : null;
+      if (seq !== this.loadSeq) return; // a newer request has started
+      if (cached?.length) this.showCandles(cached, fresh);
+      else if (this.cc.barCount > 0) this.chartEl.classList.add('loading');
+
+      let candles = await fresh;
+      if (seq !== this.loadSeq) return;
+      if (candles.length === 0) throw new Error(t('app.noData', { symbol }));
+
+      if (replay?.active) {
+        // Keep the replay's date: fetch older bars until it is covered, then show up to it.
+        for (let page = 0; page < 40 && !replay.covers(candles) && provider.getCandlesBefore; page++) {
+          const older = await provider.getCandlesBefore(symbol, timeframe, candles[0].time, { panel });
+          if (seq !== this.loadSeq) return;
+          const add = older.filter((c) => c.time < candles[0].time);
+          if (add.length === 0) break;
+          candles = [...add, ...candles];
+        }
+        replay.resume(candles, TF_SECONDS[timeframe]);
+        this.chartShown(fresh);
+      } else if (cached?.length && meetsCache(cached, candles)) {
+        // The fresh bars go over the cached ones; the view stays where it is.
+        this.cc.mergeRecent(candles);
+        this.cc.reframeIfOffscreen();
+        this.showLegend(this.cc.lastCandle);
+        this.controls.sync();
+      } else {
+        // Nothing cached, or the chart was away longer than one load covers: the fresh bars alone.
+        this.showCandles(candles, fresh);
+      }
+      this.status.ready();
+      this.loadedKey = chartKey(provider.id, symbol, timeframe);
+      if (useCache) {
+        this.cacheTarget = { key, bars: Math.min(MAX_BARS, candles.length) };
+        this.saveChartToCache();
+      }
+
+      if (provider.subscribe) {
+        this.liveTimeframe = timeframe;
+        this.syncCountdown();
+        this.stopLive = provider.subscribe(symbol, timeframe, (c) => {
+          if (seq !== this.loadSeq) return;
+          if (this.host.replayOn(this)?.active) {
+            // Alerts keep watching the live price; the chart stays in the past.
+            this.host.alerts.observe(provider.id, symbol, c.close);
+            return;
+          }
+          // A bar more than one step after the last: the feed was away, fetch what it missed.
+          const last = this.cc.lastCandle;
+          if (last && c.time > last.time + TF_SECONDS[timeframe]) void this.refreshRecent();
+          this.cc.update(c); // the legend follows (see cc.onData)
+          this.host.alerts.observe(provider.id, symbol, c.close);
+        });
+      }
+    } catch (err) {
+      if (seq === this.loadSeq) this.status.error(err);
+    } finally {
+      done();
+      if (seq === this.loadSeq) this.chartEl.classList.remove('loading');
+    }
+  }
+
+  /**
+   * Fetches the latest bars again and puts them over the chart's: after a wake from sleep or a
+   * network change, or when the live feed skipped bars, so no hole is left in the chart.
+   */
+  async refreshRecent(): Promise<void> {
+    if (this.refreshing || this.host.replayOn(this)?.active || !this.liveTimeframe || this.cc.barCount === 0) return;
+    const seq = this.loadSeq;
+    const { provider, symbol, timeframe } = this.chart;
+    this.refreshing = true;
+    try {
+      const recent = await provider.getCandles(symbol, timeframe, { panel: this.index });
+      if (seq !== this.loadSeq || this.host.replayOn(this)?.active) return;
+      this.cc.mergeRecent(recent);
+      this.showLegend(this.cc.lastCandle);
+    } catch {
+      /* the live feed keeps the chart going; the next wake or gap tries again */
+    } finally {
+      this.refreshing = false;
+    }
+  }
+
+  /** Loads the page of history before the first bar when the user scrolls to the left edge. */
+  private async loadOlder(): Promise<void> {
+    const before = this.cc.firstTime;
+    const { provider, symbol, timeframe } = this.chart;
+    if (this.historyLoading || this.historyDone || !provider.getCandlesBefore || before === undefined) return;
+    const seq = this.loadSeq;
+    this.historyLoading = true;
+    this.status.set(t('app.loadingOlder'));
+    const done = this.startLoading();
+    try {
+      const older = await provider.getCandlesBefore(symbol, timeframe, before, { panel: this.index });
+      if (seq !== this.loadSeq) return;
+      const added = this.cc.prependData(older);
+      const replay = this.host.replayOn(this);
+      if (replay?.active) replay.prepend(older);
+      if (added === 0) this.historyDone = true;
+      this.status.ready();
+    } catch (err) {
+      if (seq === this.loadSeq) this.status.error(err);
+    } finally {
+      done();
+      if (seq === this.loadSeq) this.historyLoading = false;
+    }
+  }
+
+  showLegend(c: Candle | undefined): void {
+    const el = this.legendEl;
+    if (!c) {
+      el.textContent = '';
+      return;
+    }
+    const cls = c.close >= c.open ? 'up' : 'down';
+    const f = (n: number) => this.cc.formatPrice(n);
+    el.innerHTML =
+      `<b></b>${t('app.legendOpen')} <span class="${cls}">${f(c.open)}</span>  ${t('app.legendHigh')} <span class="${cls}">${f(c.high)}</span>  ` +
+      `${t('app.legendLow')} <span class="${cls}">${f(c.low)}</span>  ${t('app.legendClose')} <span class="${cls}">${f(c.close)}</span>`;
+    // Symbol names come from user input or file names, so set them as text, never as HTML.
+    el.querySelector('b')!.textContent = `${this.symbol} · ${TF_LABELS[this.timeframe]}`;
+  }
+}

@@ -114,7 +114,7 @@ export class Replay {
       'mousedown',
       (e) => {
         if (!this.selecting || e.button !== 0) return;
-        if (!(e.target as HTMLElement).closest('#chart')) return;
+        if (!(e.target as HTMLElement).closest('.chart')) return;
         e.stopPropagation();
         e.preventDefault();
         const i = this.barAt(e);
@@ -165,7 +165,7 @@ export class Replay {
   }
 
   private barAt(e: MouseEvent): number | null {
-    const chart = this.host.wrap.querySelector('#chart')!.getBoundingClientRect();
+    const chart = this.host.wrap.querySelector('.chart')!.getBoundingClientRect();
     const logical = this.host.cc.xToLogical(e.clientX - chart.left);
     if (logical === null) return null;
     return Math.max(0, Math.min(this.host.cc.barCount - 1, Math.round(logical)));
@@ -173,7 +173,7 @@ export class Replay {
 
   private showPicker(e: MouseEvent): void {
     const i = this.barAt(e);
-    const chart = this.host.wrap.querySelector('#chart')!.getBoundingClientRect();
+    const chart = this.host.wrap.querySelector('.chart')!.getBoundingClientRect();
     const wrap = this.host.wrap.getBoundingClientRect();
     const x = i === null ? null : this.host.cc.logicalToX(i);
     if (x === null || e.clientY - chart.top > this.host.cc.paneSize().height) return this.hidePicker();

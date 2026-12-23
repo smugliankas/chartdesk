@@ -372,9 +372,17 @@ const MORE_LENGTHS = [9, 10, 21, 30, 34, 55, 89, 144, 150, 233, 300];
 
 const STORAGE_KEY = 'chartdesk:indicators';
 
-export function loadIndicators(storage: Storage = localStorage): IndicatorConfig[] {
+/**
+ * Where a chart panel's indicators are saved. Each panel of a split layout has its own, by its
+ * place (the first panel's are the single chart's, as before layouts); every tab shares them.
+ */
+export function indicatorsKey(panel: number): string {
+  return panel === 0 ? STORAGE_KEY : `${STORAGE_KEY}:${panel + 1}`;
+}
+
+export function loadIndicators(storage: Storage = localStorage, key = STORAGE_KEY): IndicatorConfig[] {
   try {
-    const list = JSON.parse(storage.getItem(STORAGE_KEY) ?? '[]') as (Omit<IndicatorConfig, 'kind'> & { kind: string })[];
+    const list = JSON.parse(storage.getItem(key) ?? '[]') as (Omit<IndicatorConfig, 'kind'> & { kind: string })[];
     return Array.isArray(list) ? splitKillzones(mergeMovingAverages(list)) : [];
   } catch {
     return [];
@@ -451,9 +459,9 @@ export function saveIndicatorDefaults(defaults: IndicatorDefaults, storage: Stor
   }
 }
 
-export function saveIndicators(list: readonly IndicatorConfig[], storage: Storage = localStorage): void {
+export function saveIndicators(list: readonly IndicatorConfig[], storage: Storage = localStorage, key = STORAGE_KEY): void {
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(list));
+    storage.setItem(key, JSON.stringify(list));
   } catch {
     /* storage full or unavailable: the indicators stay for this session */
   }

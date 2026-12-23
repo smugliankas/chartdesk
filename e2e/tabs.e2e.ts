@@ -4,7 +4,7 @@ import { expect, plotArea, test } from './market';
 
 test('tabs keep their own chart, come back after a reload, and close', async ({ app }) => {
   const tabs = app.locator('#tabStrip .tab');
-  const legend = app.locator('#legend');
+  const legend = app.locator('.chart-panel.active .legend');
   await expect(tabs).toHaveCount(1);
   await expect(tabs.first()).toHaveText('BTCUSDT1H');
   // The only tab can't be closed.
@@ -84,7 +84,7 @@ test('a tab of a source this app lacks opens on the first source; a CSV tab show
   });
   await app.reload();
   const tabs = app.locator('#tabStrip .tab');
-  const legend = app.locator('#legend');
+  const legend = app.locator('.chart-panel.active .legend');
   await expect(legend).toContainText('BTCUSDT · 1H');
   await expect(tabs.nth(1)).toHaveText(/BTCUSDT\s*1H/);
 
@@ -115,7 +115,7 @@ test('desktop app: tab shortcuts (⌘ on a Mac, Ctrl elsewhere)', async ({ page,
     };
   });
   await page.goto('./');
-  const legend = page.locator('#legend');
+  const legend = page.locator('.chart-panel.active .legend');
   await expect(legend).toContainText('BTCUSDT · 1H');
   await market.waitForStream('BTCUSDT', '1h');
   const tabs = page.locator('#tabStrip .tab');

@@ -386,6 +386,31 @@ describe('cTrader provider', () => {
     expect(periods).not.toContain(13);
   });
 
+  it("a new chart in one panel drops only that panel's waiting requests, never another panel's", async () => {
+    const { provider, server } = setup({ accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 30 * 86400_000, accountId: 77 });
+    const hour = Math.floor(Date.now() / 3_600_000) * 60;
+    server.bars.set(1, [{ utcTimestampInMinutes: hour - 60, low: 109_000, deltaOpen: 10, deltaHigh: 50, deltaClose: 20, volume: 9 }]);
+    server.bars.set(41, [{ utcTimestampInMinutes: hour - 60, low: 400_000, deltaOpen: 10, deltaHigh: 50, deltaClose: 20, volume: 9 }]);
+    // Two panels open at once (gold next to the euro), then the second one changes its chart.
+    const left = provider.getCandles('EURUSD', '1m', { panel: 0 });
+    const right = provider.getCandles('XAUUSD', '1m', { panel: 1 });
+    const rightAgain = provider.getCandles('XAUUSD', '1m', { panel: 1 });
+    await expect(left).resolves.toHaveLength(1);
+    await expect(right).rejects.toThrow(/newer chart/);
+    await expect(rightAgain).resolves.toHaveLength(1);
+    // Each panel's levels stay while another panel moves to another symbol.
+    const leftDay = provider.getCandles('EURUSD', '1d', { for: 'levels', panel: 0 });
+    await tick();
+    const other = provider.getCandles('XAUUSD', '1m', { panel: 1 });
+    await expect(leftDay).resolves.toBeDefined();
+    await expect(other).resolves.toHaveLength(1);
+    // And older bars of one panel's chart are kept through another panel's new chart.
+    const older = provider.getCandlesBefore('EURUSD', '1m', hour * 60, { panel: 0 });
+    const moved = provider.getCandles('XAUUSD', '1m', { panel: 1 });
+    await expect(older).resolves.toBeDefined();
+    await expect(moved).resolves.toHaveLength(1);
+  }, 15_000);
+
   it("keeps an alert's bars through a change of chart, and they don't drop the chart's", async () => {
     const { provider, server } = setup({ accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 30 * 86400_000, accountId: 77 });
     const hour = Math.floor(Date.now() / 3_600_000) * 60;

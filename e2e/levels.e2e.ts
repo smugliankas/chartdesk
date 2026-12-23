@@ -33,7 +33,7 @@ test('shows the previous day and week high and low, and keeps to the past in a r
 
   // The month, turned on in the settings.
   await row.dblclick();
-  const panel = app.locator('.indicator-settings');
+  const panel = app.locator('.chart-panel.active .indicator-settings');
   await panel.locator('.level-row[data-period="month"] input[type="checkbox"]').check();
   await expect(values).toContainText('PMH');
   expect(market.klineRequests).toContain('BTCUSDT 1M');
@@ -54,7 +54,7 @@ test('shows the previous day and week high and low, and keeps to the past in a r
   // On the daily chart the day's own levels say nothing: only the week and month stay.
   await app.locator('#replayBar .rp-exit').click();
   await app.locator('#timeframes button', { hasText: '1D' }).click();
-  await expect(app.locator('#legend')).toContainText('BTCUSDT · 1D');
+  await expect(app.locator('.chart-panel.active .legend')).toContainText('BTCUSDT · 1D');
   await expect(values).not.toContainText('PDH');
   await expect(values).toContainText('PWH');
 });

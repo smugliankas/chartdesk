@@ -469,6 +469,49 @@ export class ChartController {
     return this.logicalToTime((this.timeToLogical(a) + this.timeToLogical(b)) / 2);
   }
 
+  /** Whether a crosshair from another panel is shown without its price label (another symbol). */
+  private syncedWithoutPrice = false;
+
+  /**
+   * The crosshair put where another chart panel's mouse is (TradingView's crosshair sync): on
+   * the bar that holds `time`, at `price` when the panel shows the same symbol (else with no
+   * price label: another symbol's price means nothing here). Returns where its lines go (x, and
+   * y when there is a price), or null when the time is outside this chart's bars (nothing is
+   * shown then: see clearSyncedCrosshair).
+   */
+  showCrosshairAt(time: number | null, price: number | null): { x: number; y: number | null } | null {
+    const t = this.times;
+    const n = t.length;
+    if (time === null || n === 0 || time < t[0] || time >= t[n - 1] + this.interval) return null;
+    let lo = 0;
+    let hi = n - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (t[mid] <= time) lo = mid;
+      else hi = mid - 1;
+    }
+    if ((price === null) !== this.syncedWithoutPrice) {
+      this.syncedWithoutPrice = price === null;
+      this.chart.applyOptions({ crosshair: { horzLine: { labelVisible: price !== null } } });
+    }
+    this.chart.setCrosshairPosition(price ?? this.data[lo].close, t[lo] as UTCTimestamp, this.candles);
+    const x = this.logicalToX(lo);
+    return x === null ? null : { x, y: price === null ? null : this.priceToY(price) };
+  }
+
+  /** Takes away a crosshair put by another panel, and gives the price label back. */
+  clearSyncedCrosshair(): void {
+    this.chart.clearCrosshairPosition();
+    this.endSyncedCrosshair();
+  }
+
+  /** The mouse is on this chart now: its own crosshair shows its price again. */
+  endSyncedCrosshair(): void {
+    if (!this.syncedWithoutPrice) return;
+    this.syncedWithoutPrice = false;
+    this.chart.applyOptions({ crosshair: { horzLine: { labelVisible: true } } });
+  }
+
   timeToX(time: number): number | null {
     return this.logicalToX(this.timeToLogical(time));
   }

@@ -12,22 +12,17 @@ import { searchFold, t } from '../i18n';
 const WIDTHS = [1, 2, 3, 4];
 
 /**
- * The indicators' controls: the "Indicators" button and its list to add one, and the legend
- * rows (name and values, with hide, settings and remove buttons) at the top left of the chart,
- * or of the indicator's own pane. Returns showValues(time): the values at a bar, or the last.
+ * The "Indicators" button and its list to add one, to the active chart panel's indicators.
+ * `manager` is that panel's; `openSettings`/`closeSettings` its settings panel (see
+ * setupIndicatorLegend).
  */
-export function setupIndicatorsUi(opts: {
+export function setupIndicatorsDialog(opts: {
   button: HTMLButtonElement;
-  /** The chart's wrapper: the legend rows and the settings panel are placed in it. */
-  host: HTMLElement;
-  /** The main legend (symbol and OHLC): the rows for the main chart go under it. */
-  legend: HTMLElement;
-  chart: HTMLElement;
-  manager: IndicatorManager;
-  /** The bell on an indicator's row: an alert on it. */
-  onAlert: (config: IndicatorConfig) => void;
-}): { showValues: (time?: number) => void } {
-  const { button, host, legend, chart, manager } = opts;
+  manager: () => IndicatorManager;
+  openSettings: (id: string) => void;
+  closeSettings: () => void;
+}): void {
+  const { button, openSettings, closeSettings } = opts;
 
   // --- the "Indicators" button and its dialog ---------------------------------------------
   button.innerHTML = `${ICONS.indicators}<span>${t('indicators.indicators')}</span>`;
@@ -95,11 +90,14 @@ export function setupIndicatorsUi(opts: {
 
   /** One of each: picking one that is already on the chart opens its settings instead. */
   function pick(kind: IndicatorKind): void {
-    const existing = manager.list.find((c) => c.kind === kind);
+    const existing = opts.manager().list.find((c) => c.kind === kind);
     if (existing) {
       closeMenu();
       openSettings(existing.id);
-    } else manager.add(kind);
+    } else {
+      opts.manager().add(kind);
+      syncCounts();
+    }
   }
 
   /** Shows the indicators of the group, or those whose name or short name has the search's words. */
@@ -143,7 +141,7 @@ export function setupIndicatorsUi(opts: {
 
   const syncCounts = () => {
     for (const [kind, el] of counts) {
-      const n = manager.list.filter((c) => c.kind === kind).length;
+      const n = opts.manager().list.filter((c) => c.kind === kind).length;
       el.textContent = n ? t('indicators.onChart') : '';
     }
   };
@@ -157,6 +155,7 @@ export function setupIndicatorsUi(opts: {
   };
   const openMenu = () => {
     closeSettings();
+    syncCounts();
     group = 'All';
     search.value = '';
     filter();
@@ -174,6 +173,27 @@ export function setupIndicatorsUi(opts: {
     e.preventDefault();
     openMenu();
   });
+  // Esc closes it.
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && closeMenu());
+}
+
+/**
+ * A chart panel's indicator rows (name and values, with hide, settings and remove buttons) at
+ * the top left of its chart, or of the indicator's own pane, and the settings panel they open.
+ * Returns showValues(time): the values at a bar, or the last; and the settings panel's controls
+ * for the Indicators dialog.
+ */
+export function setupIndicatorLegend(opts: {
+  /** The panel: the legend rows and the settings panel are placed in it. */
+  host: HTMLElement;
+  /** The main legend (symbol and OHLC): the rows for the main chart go under it. */
+  legend: HTMLElement;
+  chart: HTMLElement;
+  manager: IndicatorManager;
+  /** The bell on an indicator's row: an alert on it. */
+  onAlert: (config: IndicatorConfig) => void;
+}): { showValues: (time?: number) => void; openSettings: (id: string) => void; closeSettings: () => void } {
+  const { host, legend, chart, manager } = opts;
 
   // --- legend rows ------------------------------------------------------------------------
   const mainRows = document.createElement('div');
@@ -301,11 +321,9 @@ export function setupIndicatorsUi(opts: {
 
   manager.onChange(render);
   manager.onProfiles(() => showValues(shownTime));
-  manager.onChange(syncCounts);
   // The chart lays its panes out a frame later: place the rows again then, and whenever the
   // bars change (a new symbol can change the price scale's width and the panes with it).
   manager.onChange(() => requestAnimationFrame(layout));
-  syncCounts();
   new ResizeObserver(() => layout()).observe(chart);
   // Dragging the border between panes changes their sizes without resizing the chart: while a
   // button is held on the chart, the rows are placed again every frame (the chart moves its
@@ -798,9 +816,7 @@ export function setupIndicatorsUi(opts: {
     if (settingsFor && !panel.contains(t) && !(t as Element).closest?.('.select-menu, .indicator-row')) closeSettings();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    closeMenu();
-    closeSettings();
+    if (e.key === 'Escape') closeSettings();
   });
 
   render();
@@ -814,6 +830,8 @@ export function setupIndicatorsUi(opts: {
       showValues(time);
       layout();
     },
+    openSettings,
+    closeSettings,
   };
 }
 
