@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v0.15.0
+
+Split layouts with up to four linked charts, charts that appear at once, and cTrader fixes.
+
 - Split layouts: one chart, two side by side, two stacked, or four, picked with the new
   layout button in the top bar. Each panel has its own symbol, timeframe and indicators (say,
   15m with sessions next to a clean 4h); drawings belong to the symbol, so one pair on 5m and
