@@ -4,8 +4,8 @@
 
 - The loading bar shows again while a chart loads: since the top bar turned to glass it ran
   underneath it, out of sight. It now sits just below the top bar, in the chart's own text color
-  on a faint track instead of blue. It moves like an inchworm: the head reaches ahead, the tail
-  catches up, four quick steps across in 0.9 s.
+  on a faint track instead of blue. It flows like the loading bars of Android and Google apps:
+  two bars one after the other, each stretching as it leaves and shrinking as it arrives.
 - The symbol search and the watchlist's "Add symbol" box write what you type in capitals,
   whatever Caps Lock or Shift is doing, since every market's name is in capitals ("gold",
   "nasdaq" and "altın" still find gold and the Nasdaq-100).

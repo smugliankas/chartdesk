@@ -223,15 +223,15 @@ test('the loading bar shows just below the glass top bar, in the chart\'s own te
     const text = getComputedStyle(probe).color;
     probe.remove();
     const slider = getComputedStyle(el, '::before');
-    return { top, barTop: box.top, height: box.height, fill: slider.backgroundColor, text, name: slider.animationName, duration: slider.animationDuration };
+    return { top, barTop: box.top, height: box.height, fill: slider.backgroundColor, text, name: slider.animationName, second: getComputedStyle(el, '::after').animationName };
   });
   // Under the glass bar it was out of sight.
   expect(look.barTop).toBeGreaterThanOrEqual(look.top - 1);
   expect(look.height).toBeGreaterThan(0);
   expect(look.fill).toBe(look.text);
-  // The inchworm: quick enough that a short load still shows a whole step.
-  expect(look.name).toBe('loading-worm');
-  expect(look.duration).toBe('0.9s');
+  // Two flowing bars, each head and tail on its own curve (a stepping inchworm felt jerky).
+  expect(look.name).toBe('loading-a-head, loading-a-tail');
+  expect(look.second).toBe('loading-b-head, loading-b-tail');
   await market.waitForStream('BTCUSDT', '4h');
   await expect(bar).not.toHaveClass(/active/);
 });

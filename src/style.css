@@ -2091,58 +2091,82 @@ dialog[open]::backdrop {
   opacity: 1;
 }
 
-#chartWrap .loading-bar::before {
+/* Two bars one after the other, as in Android's and Google's apps: each bar's head and tail run at
+   once on different curves (the head leaves fast and slows, the tail starts slow and speeds up), so
+   it stretches and shrinks as it flows, never stopping (maintainer, 2026-12-24, after a stepping
+   inchworm felt jerky). Edges are left/right: one tiny box laid out per frame, only while shown. */
+#chartWrap .loading-bar::before,
+#chartWrap .loading-bar::after {
   content: '';
   position: absolute;
   top: 0;
   bottom: 0;
   left: 0;
-  width: 100%;
+  right: 100%;
   border-radius: var(--r-pill);
   background: var(--chart-text, var(--text));
-  /* Moved and stretched by transform only (no layout): its left edge is the tail, its right the head. */
-  transform-origin: left center;
-  transform: translateX(-10%) scaleX(0.1);
 }
 
 /* Only while it shows: running all the time, it had the page repaint every frame (in Safari's
-   engine, the desktop app's, text in a dialog over it shimmered). A transform needs no layout. */
+   engine, the desktop app's, text in a dialog over it shimmered). */
 #chartWrap .loading-bar.active::before {
-  /* An inchworm (maintainer, 2026-12-24): the head reaches 30% ahead while the tail waits, then
-     the tail catches up, four steps across in 0.9 s, so even a short load shows a whole step.
-     The timing function applies to each step. */
-  animation: loading-worm 0.9s cubic-bezier(0.5, 0, 0.3, 1) infinite;
+  animation:
+    loading-a-head 2s infinite,
+    loading-a-tail 2s infinite;
 }
 
-/* translateX is the tail, translateX + scaleX the head, both in shares of the bar's width. Within a
-   tail step both change by the same eased amount, so the head stays where it is. */
-@keyframes loading-worm {
+#chartWrap .loading-bar.active::after {
+  animation:
+    loading-b-head 2s infinite,
+    loading-b-tail 2s infinite;
+}
+
+/* A timing function inside a keyframe applies from it to the next one. The second bar starts as
+   the first is about to leave, so the line is never empty for long. */
+@keyframes loading-a-head {
   0% {
-    transform: translateX(-10%) scaleX(0.1);
+    right: 100%;
+    animation-timing-function: cubic-bezier(0.3, 0.55, 0.45, 1);
   }
-  12.5% {
-    transform: translateX(-10%) scaleX(0.4);
-  }
-  25% {
-    transform: translateX(20%) scaleX(0.1);
-  }
-  37.5% {
-    transform: translateX(20%) scaleX(0.4);
-  }
-  50% {
-    transform: translateX(50%) scaleX(0.1);
-  }
-  62.5% {
-    transform: translateX(50%) scaleX(0.4);
-  }
-  75% {
-    transform: translateX(80%) scaleX(0.1);
-  }
-  87.5% {
-    transform: translateX(80%) scaleX(0.4);
-  }
+  55%,
   100% {
-    transform: translateX(110%) scaleX(0.1);
+    right: 0%;
+  }
+}
+
+@keyframes loading-a-tail {
+  0%,
+  12% {
+    left: 0%;
+    animation-timing-function: cubic-bezier(0.55, 0.05, 0.6, 0.6);
+  }
+  70%,
+  100% {
+    left: 100%;
+  }
+}
+
+@keyframes loading-b-head {
+  0%,
+  47% {
+    right: 100%;
+    animation-timing-function: cubic-bezier(0.25, 0.6, 0.35, 1);
+  }
+  84%,
+  100% {
+    right: 0%;
+  }
+}
+
+@keyframes loading-b-tail {
+  0%,
+  55% {
+    left: 0%;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.65, 0.65);
+  }
+  98%,
+  100% {
+    left: 100%;
   }
 }
 
