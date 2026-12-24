@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.17.0
+
+Favorite drawing tools, our own flag icons, and charts that no longer pass old prices off as live.
 
 - Favorite drawing tools, as in TradingView: every tool in the toolbar's menus has a star (it
   shows when the mouse is on the row, and stays on a starred tool). Starred tools gather in a
