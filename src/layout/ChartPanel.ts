@@ -475,11 +475,14 @@ export class ChartPanel {
       : t(state.failed ? 'app.staleFailedUnknown' : 'app.staleUpdatingUnknown');
   }
 
-  /** Shows the loading bar until the returned function is called. */
+  /** Shows the loading bar until the returned function is called (once counts; again does nothing). */
   private startLoading(): () => void {
     this.pendingLoads++;
     this.loadingBar.classList.add('active');
+    let ended = false;
     return () => {
+      if (ended) return;
+      ended = true;
       this.pendingLoads = Math.max(0, this.pendingLoads - 1);
       if (this.pendingLoads === 0) this.loadingBar.classList.remove('active');
     };
@@ -583,7 +586,9 @@ export class ChartPanel {
       if (cached?.candles.length) {
         this.showCandles(cached.candles, fresh);
         // Old bars are not passed off as live: dimmed, with their age, until the source's come.
+        // Recent ones are the chart as it is: no loading bar while the source catches up quietly.
         if (!isFreshCache(cached.asOf, Date.now())) this.showStale({ asOf: cached.asOf, failed: false });
+        else done();
       } else if (this.cc.barCount > 0) this.chartEl.classList.add('loading');
 
       let candles = await fresh;

@@ -236,7 +236,7 @@ test('the loading bar shows just below the glass top bar, in the chart\'s own te
   await expect(bar).not.toHaveClass(/active/);
 });
 
-test('cached bars saved long ago are shown dimmed with their age until the source answers; recent ones as they are', async ({ page, market }) => {
+test('cached bars saved long ago are shown dimmed with their age and the loading bar until the source answers; recent ones as they are, without it', async ({ page, market }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   // The page's clock is Playwright's, so it can jump three hours ahead.
@@ -245,6 +245,7 @@ test('cached bars saved long ago are shown dimmed with their age until the sourc
   const legend = page.locator('.chart-panel.active .legend');
   const chart = page.locator('.chart-panel.active .chart');
   const note = page.locator('.chart-panel.active .stale-note');
+  const bar = page.locator('.chart-panel.active .loading-bar');
   const box = page.locator('#symbol');
   const field = page.locator('.symbol-sheet .ss-field input');
   const open = async (symbol: string, query: string) => {
@@ -274,6 +275,7 @@ test('cached bars saved long ago are shown dimmed with their age until the sourc
   await expect(note).toBeVisible();
   await expect(note).toHaveText('Updating · bars from 3 h ago');
   await expect(chart).toHaveClass(/\bstale\b/);
+  await expect(bar).toHaveClass(/\bactive\b/);
   // The source's bars (3 s later): shown as usual. (Other requests may still wait: the jump of
   // the clock looks like a wake from sleep, which refreshes the charts.)
   await expect(note).toBeHidden({ timeout: 6000 });
@@ -285,6 +287,10 @@ test('cached bars saved long ago are shown dimmed with their age until the sourc
   expect(market.pendingKlines).toBeGreaterThan(0);
   await expect(note).toBeHidden();
   await expect(chart).not.toHaveClass(/\bstale\b/);
+  // Nothing to wait for on screen: no loading bar while the source catches up (read at once:
+  // a waiting check would pass once the source has answered).
+  expect(await bar.getAttribute('class')).not.toMatch(/\bactive\b/);
+  expect(market.pendingKlines).toBeGreaterThan(0);
   expect(errors, 'errors on the page').toEqual([]);
 });
 
