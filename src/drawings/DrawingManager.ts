@@ -134,10 +134,14 @@ export class DrawingManager implements DrawingSource {
   private undoStack: Drawing[][] = [];
   private redoStack: Drawing[][] = [];
   private textEditor: HTMLTextAreaElement | null = null;
-  /** Last-used style per drawing type; new drawings start with it. */
-  private styleDefaults = loadStyleDefaults();
-  /** Named styles per kind of drawing (see saveTemplate). */
-  private templates = loadTemplates();
+  /** Last-used style per drawing type, shared by every chart panel; new drawings start with it. */
+  private get styleDefaults() {
+    return loadStyleDefaults();
+  }
+  /** Named styles per kind of drawing (see saveTemplate), shared by every chart panel. */
+  private get templates() {
+    return loadTemplates();
+  }
   /** Snapshot taken when a live style preview (e.g. dragging in the color picker) starts. */
   private styleBefore: Drawing[] | null = null;
   /** Copied drawing (⌘C), pasted with ⌘V. Shared across symbols. */
@@ -316,8 +320,7 @@ export class DrawingManager implements DrawingSource {
     if (first.id === TOOL_STYLE_ID) {
       // The brush's look for the next strokes; nothing drawn changes.
       const { label: _text, ...look } = drawingStyleFor(first, patch);
-      this.styleDefaults = { ...this.styleDefaults, [first.type]: { ...this.styleDefaults[first.type], ...look } };
-      if (!live) saveStyleDefaults(this.styleDefaults);
+      saveStyleDefaults({ ...this.styleDefaults, [first.type]: { ...this.styleDefaults[first.type], ...look } }, !live);
       this.changed();
       return;
     }
@@ -340,13 +343,14 @@ export class DrawingManager implements DrawingSource {
       this.pushHistory(before);
       this.save();
       // New drawings take the look, not the words: the text stays with this drawing (or a template).
+      let next = this.styleDefaults;
       for (const d of targets) {
         const c = changes.get(d.id);
         if (!c) continue;
         const { label: _text, ...look } = c;
-        this.styleDefaults = { ...this.styleDefaults, [d.type]: { ...this.styleDefaults[d.type], ...look } };
+        next = { ...next, [d.type]: { ...next[d.type], ...look } };
       }
-      saveStyleDefaults(this.styleDefaults);
+      saveStyleDefaults(next);
     }
     this.changed();
   }
@@ -365,8 +369,7 @@ export class DrawingManager implements DrawingSource {
     if (!d || !n) return;
     const list = this.templatesFor(d.type).filter((t) => t.name !== n);
     // The whole look, defaults included: a thin solid line is part of a template too.
-    this.templates = { ...this.templates, [d.type]: [...list, { name: n, style: { ...lookDefaults(d.type, d.color), ...styleOf(d) } }] };
-    saveTemplates(this.templates);
+    saveTemplates({ ...this.templates, [d.type]: [...list, { name: n, style: { ...lookDefaults(d.type, d.color), ...styleOf(d) } }] });
     this.changed();
   }
 
@@ -382,8 +385,7 @@ export class DrawingManager implements DrawingSource {
   }
 
   deleteTemplate(type: DrawingType, name: string): void {
-    this.templates = { ...this.templates, [type]: this.templatesFor(type).filter((t) => t.name !== name) };
-    saveTemplates(this.templates);
+    saveTemplates({ ...this.templates, [type]: this.templatesFor(type).filter((t) => t.name !== name) });
     this.changed();
   }
 

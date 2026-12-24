@@ -45,11 +45,13 @@ import { makeDraggable } from './ui/draggable';
 import { createDrawingsList } from './ui/drawingsList';
 import { setupFullscreen } from './ui/fullscreen';
 import { setupIndicatorsDialog } from './ui/indicators';
-import { keepBarsClearOfLegend } from './ui/keepClear';
+import { keepBarClearOfLegends, keepBarsClearOfLegend } from './ui/keepClear';
 import { createRightPanel } from './ui/rightPanel';
 import { enhanceSelect } from './ui/selectMenu';
 import { createSettingsDialog } from './ui/settingsDialog';
 import { setupSidebar } from './ui/sidebar';
+import { createFavorites } from './ui/favoriteTools';
+import { createFavoritesBar } from './ui/favoritesBar';
 import { setupSnapshot } from './ui/snapshotMenu';
 import { createStyleBar } from './ui/styleBar';
 import { createSymbolSheet } from './ui/symbolSheet';
@@ -471,7 +473,9 @@ setupIndicatorsDialog({
 
 // --- left toolbar ------------------------------------------------------------------
 
-const sidebar = setupSidebar($('sidebar'), drawings, () => active.symbol);
+const favorites = createFavorites();
+const sidebar = setupSidebar($('sidebar'), drawings, () => active.symbol, favorites);
+const favoritesBar = createFavoritesBar(chartWrap, drawings, favorites, (id) => sidebar.pickTool(id));
 
 // --- alerts -------------------------------------------------------------------------
 
@@ -492,7 +496,12 @@ const syncStyleBar = createStyleBar(chartWrap, drawings, {
 });
 makeDraggable($('styleBar'), chartWrap, 'chartdesk:styleBarPos');
 
-const keepFloatingBarsClear = keepBarsClearOfLegend(chartWrap, () => active.legendEl, [$('styleBar'), document.getElementById('replayHint'), document.getElementById('orderTicket')]);
+const keepBarsClear = keepBarsClearOfLegend(chartWrap, () => active.legendEl, [$('styleBar'), document.getElementById('replayHint'), document.getElementById('orderTicket')]);
+const keepFavoritesClear = keepBarClearOfLegends(chartWrap, favoritesBar, panels.map((p) => p.legendEl));
+const keepFloatingBarsClear = (): void => {
+  keepBarsClear();
+  keepFavoritesClear();
+};
 for (const p of panels) p.indicators.onChange(() => requestAnimationFrame(keepFloatingBarsClear));
 
 alerts.onChange(() => {

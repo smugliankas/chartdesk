@@ -7,6 +7,7 @@ import { MOVERS_PER_SOURCE, type Market, type MarketData } from '../search/marke
 import { locale, t, type Key } from '../i18n';
 import type { WatchItem } from './watchlistModel';
 import { symbolCase, upperCaseTyping } from './upperCaseInput';
+import { starIcon } from './contextMenu';
 
 /**
  * The symbol search, after openmarket.xyz's: one glass sheet over the chart with the search box,
@@ -69,9 +70,7 @@ const WINDOW_KEYS: Record<MoverWindow, Key> = { '1h': 'search.w1h', '4h': 'searc
 
 const SEARCH_ICON =
   '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>';
-const STAR_PATH = 'M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z';
-const star = (on: boolean) =>
-  `<svg viewBox="0 0 24 24" width="15" height="15" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="${STAR_PATH}"/></svg>`;
+const star = (on: boolean) => starIcon(on, 15);
 
 /** A price with the market's decimals (else by its size), grouped as the language writes numbers. */
 export function formatPrice(p: number, decimals?: number): string {

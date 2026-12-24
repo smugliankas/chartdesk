@@ -12,6 +12,10 @@ export interface Settings {
   autoScale: boolean;
   /** The tool each toolbar group shows, by the group's first tool. */
   toolGroups: Partial<Record<ToolId, ToolId>>;
+  /** The drawing tools starred for the favorites bar (ui/favoriteTools.ts). */
+  favoriteTools: ToolId[];
+  /** Whether the favorites bar shows (it never does with nothing starred). */
+  favoritesBar: boolean;
 }
 
 const SETTINGS_KEY = 'chartdesk:settings';
@@ -26,6 +30,8 @@ function loadSettings(): Settings {
     drawingsHidden: false,
     autoScale: false,
     toolGroups: {},
+    favoriteTools: [],
+    favoritesBar: true,
   };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY) ?? localStorage.getItem(OLD_SETTINGS_KEY);

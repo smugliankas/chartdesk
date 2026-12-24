@@ -1178,6 +1178,65 @@ body .window-close:hover:not(:disabled) {
   background: var(--selected-bg);
 }
 
+/* The favorite drawing tools (favoritesBar.ts): a small upright glass bar at the charts' left
+   edge, half way down (where it covers only the oldest bars), moved by its grip. */
+#favoritesBar {
+  position: absolute;
+  /* Half way down the part below the glass top bar. */
+  top: calc(50% + var(--top-h, 0px) / 2);
+  left: 8px;
+  transform: translateY(-50%);
+  /* Over the splitters' bands (20): moved onto a splitter, the bar's buttons still take the clicks. */
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--r-lg);
+  corner-shape: var(--corner);
+  box-shadow: var(--shadow-sm);
+}
+
+#favoritesBar .fav-tools {
+  display: flex;
+  flex-direction: inherit;
+  gap: 2px;
+}
+
+#favoritesBar .drag-grip {
+  align-self: stretch;
+  width: auto;
+  height: 14px;
+  margin: 0 0 2px;
+}
+
+#favoritesBar .drag-grip svg {
+  transform: rotate(90deg);
+}
+
+.fav-tool {
+  width: 32px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-sm);
+  corner-shape: var(--corner);
+  background: transparent;
+  color: var(--text);
+}
+
+.fav-tool:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.fav-tool.active,
+.fav-tool.active:hover:not(:disabled) {
+  background: var(--selected-bg);
+  color: var(--selected-text);
+}
+
 /* Floating style bar for the selected drawing. */
 #styleBar {
   position: absolute;
@@ -2701,6 +2760,64 @@ body.light #tooltip {
   font-size: var(--text-sm);
 }
 
+/* A tool menu's row: the item and its favorites star, lit as one. */
+.context-row {
+  display: flex;
+  align-items: center;
+  border-radius: var(--r-sm);
+  corner-shape: var(--corner);
+}
+
+.context-row:hover {
+  background: var(--hover);
+}
+
+.context-row .context-item,
+.context-row .context-item:hover:not(:disabled) {
+  background: transparent;
+}
+
+.context-row .context-item {
+  padding-right: 4px;
+}
+
+/* Shown on the row's hover, and always while on (as in TradingView). */
+.context-star,
+.context-star:hover:not(:disabled),
+.context-star:active:not(:disabled) {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+
+.context-star {
+  color: var(--muted);
+  opacity: 0;
+}
+
+.context-row:hover .context-star,
+.context-star:focus-visible,
+.context-star.on {
+  opacity: 1;
+}
+
+.context-star:hover:not(:disabled),
+.context-star.on {
+  color: var(--text);
+}
+
+#sidebar .tool.favorites-toggle.empty {
+  color: var(--muted);
+}
+
 .context-sep {
   height: 1px;
   margin: 4px 6px;
@@ -3490,13 +3607,15 @@ body.light .wl-section:hover {
 }
 
 #styleBar.moved,
-#replayBar.moved {
+#replayBar.moved,
+#favoritesBar.moved {
   transform: none;
   animation: pop-in var(--t-med) var(--ease-out);
 }
 
 #styleBar.dragging,
-#replayBar.dragging {
+#replayBar.dragging,
+#favoritesBar.dragging {
   animation: none;
   box-shadow: var(--shadow);
 }
@@ -5582,6 +5701,7 @@ dialog.licenses-dialog {
 #alertsPanel,
 #tooltip,
 #styleBar,
+#favoritesBar,
 #replayBar,
 #replayHint,
 #orderTicket,

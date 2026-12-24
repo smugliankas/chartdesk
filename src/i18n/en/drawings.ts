@@ -132,4 +132,11 @@ export default {
   removeAllOne: '{n} drawing will be removed from this symbol on every timeframe. Undo ({key}) brings them back.',
   removeAllOther: '{n} drawings will be removed from this symbol on every timeframe. Undo ({key}) brings them back.',
   removeAll: 'Remove all',
+  // favorite tools (ui/favoritesBar.ts)
+  addFavorite: 'Add to favorites',
+  removeFavorite: 'Remove from favorites',
+  showFavorites: 'Show favorite tools',
+  hideFavorites: 'Hide favorite tools',
+  noFavorites: 'Favorite tools: star a tool in the tool menus to keep it at hand',
+  favoritesBar: 'Favorite tools',
 };

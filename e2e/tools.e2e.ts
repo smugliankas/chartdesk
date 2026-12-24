@@ -1011,3 +1011,71 @@ test('a trend line shows its figures with the info option, kept after a reload',
   await expect(app.locator('#styleBar')).toBeVisible();
   await expect(barButton(app, 'Info: price change, bars, time and angle')).toBeHidden();
 });
+
+test('a tool starred in its menu shows in the favorites bar, a click there picks it, and it stays after a reload', async ({ app }) => {
+  const bar = app.locator('#favoritesBar');
+  const favorite = (id: string) => bar.locator(`.fav-tool[data-tool="${id}"]`);
+  const toggle = app.locator('#sidebar .favorites-toggle');
+  // Nothing starred: no bar, and the toolbar's star says how to add one.
+  await expect(bar).toBeHidden();
+  await expect(toggle).toHaveAttribute('data-tip', /star a tool/);
+
+  // The lines menu: the star leaves the menu open and the tool not picked.
+  await app.locator('#sidebar .tool-group').nth(1).locator('.tool-more').click();
+  const row = app.locator('.context-row', { hasText: 'Horizontal line' });
+  await row.hover();
+  await row.locator('.context-star').click();
+  await expect(row.locator('.context-star')).toHaveAttribute('aria-pressed', 'true');
+  await expect(app.locator('.context-menu')).toBeVisible();
+  await app.keyboard.press('Escape');
+  await expect(bar).toBeVisible();
+  await expect(bar.locator('.fav-tool')).toHaveCount(1);
+
+  // A tool alone in its group (the rectangle) is starred from its right-click menu.
+  await app.locator('#sidebar .tool-group').nth(3).click({ button: 'right' });
+  await app.locator('.context-row', { hasText: 'Rectangle' }).locator('.context-star').click();
+  await app.keyboard.press('Escape');
+  // In the toolbar's order.
+  await expect(bar.locator('.fav-tool')).toHaveCount(2);
+  expect(await bar.locator('.fav-tool').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.tool))).toEqual(['hline', 'rect']);
+
+  // One click picks the tool (the toolbar's button too); a second goes back to the cursor.
+  await favorite('rect').click();
+  await expect(favorite('rect')).toHaveClass(/active/);
+  await expect(app.locator('#sidebar .tool-group').nth(3).locator('.tool')).toHaveClass(/active/);
+  const area = await plotArea(app);
+  await app.mouse.click(area.x + area.width * 0.3, area.y + area.height * 0.3);
+  await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * 0.5);
+  await showDrawingsList(app);
+  await expect(app.locator('#drawingsList .dl-name')).toHaveCount(1);
+  await app.keyboard.press('Escape');
+  await favorite('hline').click();
+  await expect(favorite('hline')).toHaveClass(/active/);
+  await favorite('hline').click();
+  await expect(favorite('hline')).not.toHaveClass(/active/);
+  await expect(app.locator('#sidebar .tool-group').first().locator('.tool')).toHaveClass(/active/);
+
+  // Kept after a reload.
+  await app.reload();
+  await expect(app.locator('.chart-panel.active .legend')).toContainText('BTCUSDT');
+  await expect(bar.locator('.fav-tool')).toHaveCount(2);
+
+  // The toolbar's star hides and shows the bar; hidden is remembered too.
+  await toggle.click();
+  await expect(bar).toBeHidden();
+  await app.reload();
+  await expect(app.locator('.chart-panel.active .legend')).toContainText('BTCUSDT');
+  await expect(bar).toBeHidden();
+  await toggle.click();
+  await expect(bar).toBeVisible();
+
+  // A right-click on a favorite takes it off.
+  await favorite('rect').click({ button: 'right' });
+  await app.locator('.context-menu').getByText('Remove from favorites').click();
+  await expect(bar.locator('.fav-tool')).toHaveCount(1);
+  // Unstarring the last one in its menu leaves no bar.
+  await app.locator('#sidebar .tool-group').nth(1).locator('.tool-more').click();
+  await app.locator('.context-row', { hasText: 'Horizontal line' }).locator('.context-star').click();
+  await app.keyboard.press('Escape');
+  await expect(bar).toBeHidden();
+});

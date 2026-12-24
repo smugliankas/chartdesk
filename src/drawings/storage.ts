@@ -240,7 +240,18 @@ if (typeof window !== 'undefined') {
 
 const STYLES_KEY = 'chartdesk:styles';
 
-export function loadStyleDefaults(): Partial<Record<DrawingType, DrawingStyle>> {
+type StyleDefaults = Partial<Record<DrawingType, DrawingStyle>>;
+/**
+ * One copy for every chart panel, read once: with a split layout each panel has its own
+ * DrawingManager, and a look changed in one must be the next drawing's look in the others too.
+ */
+let styleDefaults: StyleDefaults | null = null;
+
+export function loadStyleDefaults(): StyleDefaults {
+  return (styleDefaults ??= readStyleDefaults());
+}
+
+function readStyleDefaults(): StyleDefaults {
   try {
     const raw = localStorage.getItem(STYLES_KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : {};
@@ -250,7 +261,10 @@ export function loadStyleDefaults(): Partial<Record<DrawingType, DrawingStyle>> 
   }
 }
 
-export function saveStyleDefaults(styles: Partial<Record<DrawingType, DrawingStyle>>): void {
+/** Sets the shared last-used styles; `persist` false while a live preview (color dragging) runs. */
+export function saveStyleDefaults(styles: StyleDefaults, persist = true): void {
+  styleDefaults = styles;
+  if (!persist) return;
   try {
     localStorage.setItem(STYLES_KEY, JSON.stringify(styles));
   } catch {
@@ -262,7 +276,15 @@ export function saveStyleDefaults(styles: Partial<Record<DrawingType, DrawingSty
 
 const TEMPLATES_KEY = 'chartdesk:templates';
 
-export function loadTemplates(): Partial<Record<DrawingType, DrawingTemplate[]>> {
+type Templates = Partial<Record<DrawingType, DrawingTemplate[]>>;
+/** One copy for every chart panel, like the last-used styles. */
+let templates: Templates | null = null;
+
+export function loadTemplates(): Templates {
+  return (templates ??= readTemplates());
+}
+
+function readTemplates(): Templates {
   try {
     const raw = localStorage.getItem(TEMPLATES_KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : {};
@@ -272,9 +294,10 @@ export function loadTemplates(): Partial<Record<DrawingType, DrawingTemplate[]>>
   }
 }
 
-export function saveTemplates(templates: Partial<Record<DrawingType, DrawingTemplate[]>>): void {
+export function saveTemplates(next: Templates): void {
+  templates = next;
   try {
-    localStorage.setItem(TEMPLATES_KEY, JSON.stringify(templates));
+    localStorage.setItem(TEMPLATES_KEY, JSON.stringify(next));
   } catch {
     /* ignore */
   }

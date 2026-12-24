@@ -130,4 +130,10 @@ export default {
   removeAllOne: '{n} çizim bu sembolden, tüm zaman dilimlerinde kaldırılacak. Geri al ({key}) hepsini geri getirir.',
   removeAllOther: '{n} çizim bu sembolden, tüm zaman dilimlerinde kaldırılacak. Geri al ({key}) hepsini geri getirir.',
   removeAll: 'Tümünü kaldır',
+  addFavorite: 'Favorilere ekle',
+  removeFavorite: 'Favorilerden çıkar',
+  showFavorites: 'Favori araçları göster',
+  hideFavorites: 'Favori araçları gizle',
+  noFavorites: 'Favori araçlar: el altında olsun diye araç menülerinde bir aracı yıldızlayın',
+  favoritesBar: 'Favori araçlar',
 } satisfies Dict<typeof en>;

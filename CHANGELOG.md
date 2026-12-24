@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Favorite drawing tools, as in TradingView: every tool in the toolbar's menus has a star (it
+  shows when the mouse is on the row, and stays on a starred tool). Starred tools gather in a
+  small upright bar at the charts' left edge, half way down: one click picks the tool, a second
+  goes back to the cursor. The bar is moved by its grip and remembers its place (a double-click
+  on the grip puts it back), steps below the charts' legends in a split layout, and works on the
+  active chart. The star at the bottom of the toolbar hides and shows it; a right-click on a
+  tool in the bar takes it off. The rectangle, alone in its group, is starred from its
+  right-click menu.
+- In a split layout, a drawing's look changed in one chart (color, width, line style, a saved
+  template) is now the next drawing's look in the other charts too; each chart used to keep its
+  own copy, and a change in one could undo another's.
 - The loading bar shows again while a chart loads: since the top bar turned to glass it ran
   underneath it, out of sight. It now sits just below the top bar, in the chart's own text color
   on a faint track instead of blue. It flows like the loading bars of Android and Google apps:

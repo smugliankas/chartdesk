@@ -436,3 +436,66 @@ test('a panel following a replay keeps its bars while its new timeframe loads', 
   // Loaded: the 4h panel at the replay's clock.
   await expect.poll(() => close(bottom), { timeout: 8000 }).toBe(await close(top));
 });
+
+test('a line width picked in one panel is the next line’s width in the other panel too', async ({ app }) => {
+  await pickLayout(app, 'Two charts side by side');
+  await expect(shown(app)).toHaveCount(2);
+  const drawLine = async (i: number) => {
+    const box = (await shown(app).nth(i).locator('.chart').boundingBox())!;
+    await shown(app).nth(i).locator('.chart').click({ position: { x: 100, y: box.height / 2 } });
+    await app.keyboard.press('Alt+H');
+    await app.mouse.click(box.x + 120, box.y + box.height * 0.5);
+  };
+  const width = (w: number) => app.locator(`#styleBar .sb-button[data-tip="${w}px"], #styleBar .sb-button[title="${w}px"]`);
+  await drawLine(0);
+  await expect(app.locator('#styleBar')).toBeVisible();
+  await width(4).click();
+  await expect(width(4)).toHaveClass(/active/);
+  await app.keyboard.press('Escape');
+  // The second panel's new line starts at 4 px (each panel used to keep its own copy).
+  await drawLine(1);
+  await expect(shown(app).nth(1)).toHaveClass(/active/);
+  await expect(app.locator('#styleBar')).toBeVisible();
+  await expect(width(4)).toHaveClass(/active/);
+});
+
+test('the favorites bar keeps clear of every chart’s legend and picks the tool for the active panel', async ({ app }) => {
+  await app.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('chartdesk:settings') ?? '{}');
+    localStorage.setItem('chartdesk:settings', JSON.stringify({ ...s, favoriteTools: ['hline', 'rect', 'long'] }));
+  });
+  await app.reload();
+  const bar = app.locator('#favoritesBar');
+  await expect(bar).toBeVisible();
+  // One chart: half way down its left edge.
+  const one = (await bar.boundingBox())!;
+  const chart = (await shown(app).first().locator('.chart').boundingBox())!;
+  const top = (await app.locator('#top').boundingBox())!;
+  expect(Math.abs(one.y + one.height / 2 - (top.height + (chart.y + chart.height - top.height) / 2))).toBeLessThan(4);
+
+  await pickLayout(app, 'Four charts');
+  await expect(shown(app)).toHaveCount(4);
+  // The lower left chart's legend begins half way down: the bar goes below it, whichever panel is active.
+  const lowerLegend = shown(app).nth(2).locator('.legend');
+  for (const i of [0, 2]) {
+    await shown(app).nth(i).locator('.chart').click({ position: { x: 300, y: 150 } });
+    await expect(shown(app).nth(i)).toHaveClass(/active/);
+    await expect
+      .poll(async () => {
+        const b = (await bar.boundingBox())!;
+        const l = (await lowerLegend.boundingBox())!;
+        return b.y >= l.y + l.height;
+      })
+      .toBe(true);
+  }
+
+  // The tool is the active panel's: a rectangle drawn in the lower left chart.
+  const rect = bar.locator('.fav-tool[data-tool="rect"]');
+  await rect.click();
+  await expect(rect).toHaveClass(/active/);
+  const c = (await shown(app).nth(2).locator('.chart').boundingBox())!;
+  await app.mouse.click(c.x + c.width * 0.4, c.y + c.height * 0.4);
+  await app.mouse.click(c.x + c.width * 0.6, c.y + c.height * 0.6);
+  await expect(rect).not.toHaveClass(/active/);
+  await expect(shown(app).nth(2)).toHaveClass(/active/);
+});

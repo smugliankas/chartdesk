@@ -2,7 +2,8 @@ import { saveSettings, settings } from '../app/settings';
 import type { DrawingManager } from '../drawings/DrawingManager';
 import type { ToolId } from '../drawings/model';
 import { confirmDialog } from './confirmDialog';
-import { menuJustClosedBy, showContextMenu } from './contextMenu';
+import { menuJustClosedBy, showContextMenu, starIcon, type MenuItem } from './contextMenu';
+import type { Favorites } from './favoriteTools';
 import { ALT, HOLD, ICONS, MOD, TOOL_GROUPS, toolDef, toolTitle } from './tools';
 import { t, plural } from '../i18n';
 
@@ -16,13 +17,15 @@ interface ToolGroupButton {
 export interface Sidebar {
   /** Asks in the app's own dialog, then removes every drawing on this symbol (undo brings them back). */
   confirmClearAll(): Promise<void>;
+  /** Picks a tool as its group's menu does: the group's button shows it from then on. */
+  pickTool(id: ToolId): void;
 }
 
 /**
  * The drawing toolbar on the left: a button per group of tools (with a menu of the group's
  * other tools), then the magnet, hide-all and remove-all buttons.
  */
-export function setupSidebar(sidebar: HTMLElement, drawings: DrawingManager, symbol: () => string): Sidebar {
+export function setupSidebar(sidebar: HTMLElement, drawings: DrawingManager, symbol: () => string, favorites: Favorites): Sidebar {
   const sidebarButton = (icon: string, title: string, onClick: () => void): HTMLButtonElement => {
     const b = document.createElement('button');
     b.className = 'tool';
@@ -58,6 +61,21 @@ export function setupSidebar(sidebar: HTMLElement, drawings: DrawingManager, sym
     drawings.setTool(id);
   };
 
+  /** A group's tools as menu items, each with its favorites star. */
+  const menuItems = (tools: readonly ToolId[]): MenuItem[] =>
+    tools.map((id) => {
+      const def = toolDef(id);
+      const keys = [def.key && `${ALT}${def.key.replace('Key', '')}`, def.keyLabel].filter(Boolean).join(', ');
+      return {
+        label: def.title,
+        icon: ICONS[id],
+        shortcut: keys || undefined,
+        checked: id === drawings.currentTool,
+        action: () => pickTool(id),
+        star: id === 'cursor' ? undefined : { on: favorites.has(id), labels: { add: t('drawings.addFavorite'), remove: t('drawings.removeFavorite') }, toggle: (on) => favorites.set(id, on) },
+      };
+    });
+
   for (const [i, tools] of TOOL_GROUPS.entries()) {
     const saved = settings.toolGroups[tools[0]];
     const g: ToolGroupButton = { tools, current: saved && tools.includes(saved) ? saved : tools[0], button: document.createElement('button') };
@@ -83,17 +101,7 @@ export function setupSidebar(sidebar: HTMLElement, drawings: DrawingManager, sym
       const openMenu = () => {
         const r = more.getBoundingClientRect();
         more.classList.add('open');
-        showContextMenu(
-          r.right + 6,
-          r.top,
-          tools.map((id) => {
-            const def = toolDef(id);
-            const keys = [def.key && `${ALT}${def.key.replace('Key', '')}`, def.keyLabel].filter(Boolean).join(', ');
-            return { label: def.title, icon: ICONS[id], shortcut: keys || undefined, checked: id === drawings.currentTool, action: () => pickTool(id) };
-          }),
-          () => more.classList.remove('open'),
-          { opener: more },
-        );
+        showContextMenu(r.right + 6, r.top, menuItems(tools), () => more.classList.remove('open'), { opener: more });
       };
       // A second click on the strip closes the menu (its press already did) instead of opening it again.
       more.addEventListener('click', (e) => {
@@ -114,6 +122,13 @@ export function setupSidebar(sidebar: HTMLElement, drawings: DrawingManager, sym
       });
       for (const ev of ['pointerup', 'pointerleave', 'pointercancel'] as const) g.button.addEventListener(ev, () => clearTimeout(pressTimer));
       wrap.append(more);
+    } else if (tools[0] !== 'cursor') {
+      // A tool alone in its group (the rectangle) has no menu strip: a right-click shows it with its star.
+      wrap.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        const r = g.button.getBoundingClientRect();
+        showContextMenu(r.right + 6, r.top, menuItems(tools));
+      });
     }
     sidebar.append(wrap);
     showGroupTool(g);
@@ -133,6 +148,24 @@ export function setupSidebar(sidebar: HTMLElement, drawings: DrawingManager, sym
     });
     if (ok) drawings.clearAll();
   };
+
+  const favoritesButton = sidebarButton(starIcon(false, 20), t('drawings.noFavorites'), () => {
+    if (favorites.list.length > 0) favorites.setShown(!favorites.shown);
+  });
+  favoritesButton.classList.add('favorites-toggle');
+  const showFavoritesButton = (): void => {
+    const any = favorites.list.length > 0;
+    const on = any && favorites.shown;
+    favoritesButton.innerHTML = starIcon(on, 20);
+    favoritesButton.classList.toggle('active', on);
+    // Not disabled with nothing starred: its tip still says how to star a tool.
+    favoritesButton.classList.toggle('empty', !any);
+    favoritesButton.dataset.tip = !any ? t('drawings.noFavorites') : t(on ? 'drawings.hideFavorites' : 'drawings.showFavorites');
+    favoritesButton.setAttribute('aria-label', favoritesButton.dataset.tip);
+    favoritesButton.removeAttribute('title');
+  };
+  favorites.onChange(showFavoritesButton);
+  showFavoritesButton();
 
   const magnetButton = sidebarButton(ICONS.magnet, t('drawings.magnet', { key: HOLD }), () => {
     drawings.setMagnet(!drawings.magnetOn);
@@ -164,5 +197,5 @@ export function setupSidebar(sidebar: HTMLElement, drawings: DrawingManager, sym
     magnetButton.classList.toggle('active', drawings.magnetOn);
   });
 
-  return { confirmClearAll };
+  return { confirmClearAll, pickTool };
 }

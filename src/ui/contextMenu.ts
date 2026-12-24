@@ -9,6 +9,44 @@ export interface MenuItem {
   /** Highlighted as the current choice. */
   checked?: boolean;
   action: () => void;
+  /**
+   * A star at the row's end (the tool menus' favorites): a click on it turns it on or off and
+   * leaves the menu open; the item itself still does `action`.
+   */
+  star?: MenuStar;
+}
+
+export interface MenuStar {
+  on: boolean;
+  /** The star's aria-label and tip while off and while on. */
+  labels: { add: string; remove: string };
+  toggle(on: boolean): void;
+}
+
+const STAR_PATH = 'M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z';
+/** The favorites star (the same as the symbol search's), filled while on. */
+export const starIcon = (on: boolean, size = 16): string =>
+  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="${STAR_PATH}"/></svg>`;
+
+function starButton(star: MenuStar): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.className = 'context-star';
+  let on = star.on;
+  const show = () => {
+    b.classList.toggle('on', on);
+    b.innerHTML = starIcon(on);
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', on ? star.labels.remove : star.labels.add);
+    b.dataset.tip = on ? star.labels.remove : star.labels.add;
+  };
+  show();
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    on = !on;
+    show();
+    star.toggle(on);
+  });
+  return b;
 }
 
 /** A small title over the items that follow (not clickable). */
@@ -155,7 +193,12 @@ export function showContextMenu(clientX: number, clientY: number, entries: MenuE
       close();
       entry.action();
     });
-    menu.append(item);
+    if (entry.star) {
+      const row = document.createElement('div');
+      row.className = 'context-row';
+      row.append(item, starButton(entry.star));
+      menu.append(row);
+    } else menu.append(item);
   }
 
   document.body.append(menu);
