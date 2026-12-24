@@ -1,6 +1,7 @@
 import type { SymbolInfo } from '../providers';
 import { symbolIcon } from '../symbols/icon';
 import { t } from '../i18n';
+import { upperCaseTyping } from './upperCaseInput';
 
 interface Options {
   /**
@@ -30,6 +31,7 @@ const CHECK_ICON =
 
 /** Turns a text input into a symbol box with a searchable dropdown. */
 export function attachSymbolSearch(input: HTMLInputElement, { search, onPick, highlightFirst = false, watchlist }: Options): void {
+  upperCaseTyping(input);
   const first = () => (highlightFirst && items.length > 0 ? 0 : -1);
   const list = document.createElement('div');
   list.className = 'symbol-list hidden';

@@ -57,6 +57,9 @@
   --r-lg: 17px;
   --r-xl: 24px;
   --r-pill: 999px;
+  /* Symbol icons: the hairline inside a tile's edge, the line between a pair's two flags. */
+  --icon-edge: rgba(255, 255, 255, 0.16);
+  --icon-line: rgba(255, 255, 255, 0.85);
   --font: Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   /*
@@ -82,6 +85,7 @@
 }
 
 body.light {
+  --icon-edge: rgba(0, 0, 0, 0.14);
   --bg: #ffffff;
   --panel: #ffffff;
   --surface: #f5f5f5;
@@ -375,9 +379,15 @@ button.icon.active:hover:not(:disabled) {
 
 /* --- symbol icons (src/symbols/icon.ts) ----------------------------------------- */
 
-/* A rounded square: two flags split along a diagonal, a coin, or one of our own badges. */
+/*
+ * A rounded square: a country's flag (an index), two flags split along a diagonal (a forex
+ * pair), a coin, or a solid tile of our own. Corners and letters scale with --size: the letters
+ * are part of the picture, not UI text, so they follow the tile rather than the --text- scale.
+ */
 .sym-icon {
   --size: 18px;
+  --tile: transparent;
+  --ink: var(--text);
   position: relative;
   flex: none;
   display: inline-flex;
@@ -385,15 +395,31 @@ button.icon.active:hover:not(:disabled) {
   justify-content: center;
   width: var(--size);
   height: var(--size);
-  border-radius: 5px;
+  container-type: size;
+  border-radius: calc(var(--size) * 0.27);
+  corner-shape: var(--corner);
   overflow: hidden;
-  background: var(--hover);
-  color: var(--muted);
-  font-size: var(--text-2xs);
+  background: var(--tile);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: calc(var(--size) * 0.5);
   font-weight: 700;
+  font-variant-numeric: tabular-nums lining-nums;
   line-height: 1;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.04em;
   user-select: none;
+}
+
+/* A hairline inside the edge in the theme's tone, so white flags (Japan) and dark tiles keep their shape. */
+.sym-icon::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  corner-shape: inherit;
+  box-shadow: inset 0 0 0 1px var(--icon-edge);
+  pointer-events: none;
 }
 
 .sym-icon img {
@@ -404,13 +430,8 @@ button.icon.active:hover:not(:disabled) {
   pointer-events: none;
 }
 
-/* A thin line around flags, so white ones (Japan) keep their edge on a light page. */
-.sym-icon.pair::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.25);
+.sym-icon span {
+  position: relative;
 }
 
 /* The quote currency's flag fills the lower-right half. */
@@ -418,88 +439,101 @@ button.icon.active:hover:not(:disabled) {
   clip-path: polygon(100% 0, 100% 100%, 0 100%);
 }
 
-/* The line between the two flags. */
+/* A thin light line between the two flags. */
 .sym-icon.pair::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: linear-gradient(to bottom right, transparent calc(50% - 0.6px), rgba(0, 0, 0, 0.35) 50%, transparent calc(50% + 0.6px));
+  background: linear-gradient(to bottom right, transparent calc(50% - 0.75px), var(--icon-line) calc(50% - 0.5px), var(--icon-line) calc(50% + 0.5px), transparent calc(50% + 0.75px));
 }
 
 .sym-icon.coin {
   border-radius: 50%;
-  background: transparent;
+  corner-shape: round;
+}
+
+/* A coin's logo has its own edge. */
+.sym-icon.coin::after {
+  content: none;
 }
 
 .sym-icon svg {
-  width: 72%;
-  height: 72%;
+  width: 64%;
+  height: 64%;
 }
 
-.sym-icon.metal.gold {
-  background: linear-gradient(135deg, #f7d774, #c9962b);
-  color: #5a3d00;
+.sym-icon [data-len='2'] {
+  font-size: calc(var(--size) * 0.4);
+  letter-spacing: -0.02em;
 }
 
-.sym-icon.metal.silver {
-  background: linear-gradient(135deg, #eceff3, #a4abb5);
-  color: #3a4250;
+.sym-icon [data-len='3'] {
+  font-size: calc(var(--size) * 0.34);
 }
 
-.sym-icon.metal.platinum {
-  background: linear-gradient(135deg, #dfe6ea, #8fa1ad);
-  color: #26343d;
+.sym-icon [data-len='4'] {
+  font-size: calc(var(--size) * 0.28);
 }
 
-.sym-icon.metal.palladium {
-  background: linear-gradient(135deg, #e3dcd3, #a3978a);
-  color: #3d342b;
+.sym-icon [data-len='5'] {
+  font-size: calc(var(--size) * 0.23);
 }
 
-.sym-icon.index {
-  background: linear-gradient(135deg, #2b7fff, #1447e6);
-  color: #fff;
+/* Solid tiles, no gradients. */
+.sym-icon.gold {
+  --tile: #d4a945;
+  --ink: #3a2700;
 }
 
-/* The index's country, small in the corner. */
-.sym-icon .corner {
-  inset: auto 0 0 auto;
-  width: 45%;
-  height: 45%;
-  border-top-left-radius: 2px;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+.sym-icon.silver {
+  --tile: #c7ccd3;
+  --ink: #29303a;
 }
 
-.sym-icon.index svg {
-  width: 62%;
-  height: 62%;
-  margin: 0 18% 18% 0;
+.sym-icon.platinum {
+  --tile: #a9b5be;
+  --ink: #1c262e;
 }
 
-.sym-icon.oil {
-  background: linear-gradient(135deg, #3f4652, #1b1f26);
-  color: #e8edf3;
-}
-
-.sym-icon.gas {
-  background: linear-gradient(135deg, #0ea5e9, #0369a1);
-  color: #fff;
+.sym-icon.palladium {
+  --tile: #bdb0a1;
+  --ink: #372d24;
 }
 
 .sym-icon.commodity {
-  background: linear-gradient(135deg, #e7b27a, #b4693a);
-  color: #3b1f0b;
+  --tile: #c27c50;
+  --ink: #2c1407;
+}
+
+.sym-icon.oil {
+  --tile: #262a31;
+  --ink: #e9edf2;
+}
+
+.sym-icon.gas {
+  --tile: #1f6b9a;
+  --ink: #fff;
 }
 
 .sym-icon.stock {
-  background: linear-gradient(135deg, #64748b, #334155);
-  color: #fff;
+  --tile: #3b4453;
+  --ink: #fff;
 }
 
-/* Unknown symbols: a quiet letter. */
-.sym-icon.letter {
-  box-shadow: inset 0 0 0 1px var(--border);
+/* A stock: its first letter on small tiles, the whole ticker from 26 px (search rows, details). */
+.sym-icon.stock .big {
+  display: none;
+}
+
+@container (min-width: 26px) {
+  .sym-icon.stock .small {
+    display: none;
+  }
+
+  .sym-icon.stock .big {
+    display: inline;
+  }
 }
 
 .symbol-item > .sym-icon {

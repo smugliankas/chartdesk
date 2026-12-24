@@ -44,8 +44,8 @@ gaps, liquidity), and it follows TradingView's habits, so it feels familiar from
   silver for SMT. Each chart has its own indicators; drawings follow the symbol into every chart
   of it. The crosshair, the time, the symbol and the timeframe can be linked; the lines between
   the charts drag; one chart can be maximized for a moment (`Alt/⌥` + `Enter`).
-- Every symbol with a small icon: a forex pair's two flags, a coin's logo, and badges of our own
-  for gold, silver, indices, oil, gas and stocks.
+- Every symbol with a small icon: an index's flag, a forex pair's two flags, a coin's logo, and
+  tiles of our own for gold, silver, oil, gas and stocks (the ticker where there is room).
 - In the desktop app, tabs from the keyboard: `⌘1`…`⌘9`, `Ctrl+Tab`, `⌘T`, `⌘W` (`Ctrl` on Windows).
 
 ### Drawing
@@ -314,9 +314,8 @@ The attribution and link are also shown in the app's **About** dialog (ⓘ butto
 
 Icons from [Remix Icon](https://remixicon.com/) 4.6.0 (Apache 2.0, see `LICENSES/RemixIcon.txt`);
 the [Roboto](https://fonts.google.com/specimen/Roboto) font (SIL Open Font License 1.1);
-currency flags from [flag-icons](https://github.com/lipis/flag-icons) (MIT) and coin icons from
-[cryptocurrency-icons](https://github.com/spothq/cryptocurrency-icons) (CC0); the badges for
-metals, indices, energy and stocks are our own.
+coin icons from [cryptocurrency-icons](https://github.com/spothq/cryptocurrency-icons) (CC0);
+the simplified flags and the tiles for metals, energy and stocks are our own.
 Every other package and its license: `public/THIRD_PARTY_LICENSES.txt`.
 
 This project is not affiliated with or endorsed by TradingView.

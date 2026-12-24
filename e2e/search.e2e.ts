@@ -104,3 +104,89 @@ test('the star adds a market to the watchlist and takes it out again', async ({ 
   if (!(await list.isVisible())) await app.locator('#watchlistToggle').click();
   await expect(list.locator('.wl-symbol', { hasText: /^SOLUSDT$/ })).toHaveCount(0);
 });
+
+/** A made-up Hyperliquid with gold, the Nasdaq and silver (the search's lists; no bars). */
+async function hyperliquid(app: import('@playwright/test').Page): Promise<void> {
+  const universe = { universe: ['GOLD', 'XYZ100', 'SILVER'].map((code) => ({ name: `xyz:${code}`, szDecimals: 2 })) };
+  const ctx = { markPx: '2650.5', midPx: '2650.5', prevDayPx: '2600', dayNtlVlm: '1000000' };
+  await app.route('https://api.hyperliquid.xyz/info', async (route) => {
+    const body = route.request().postDataJSON() as { type: string };
+    const answer = body.type === 'meta' ? universe : body.type === 'metaAndAssetCtxs' ? [universe, universe.universe.map(() => ctx)] : [];
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer) });
+  });
+}
+
+test('what is typed in the search comes out in capitals, the caret staying where it was', async ({ app }) => {
+  await app.locator('#symbol').click();
+  const s = sheet(app);
+  const box = s.locator('.ss-field input');
+  await app.keyboard.type('eth');
+  await expect(box).toHaveValue('ETH');
+  await expect(s.locator('.ss-row .nm b').first()).toHaveText('ETHUSDT');
+  await expect(s.locator('.ss-row').first().locator('mark')).toHaveText('ETH');
+  // A letter typed in the middle: in capitals, and the caret right after it.
+  await app.keyboard.press('ArrowLeft');
+  await app.keyboard.press('ArrowLeft');
+  await app.keyboard.type('x');
+  await expect(box).toHaveValue('EXTH');
+  expect(await box.evaluate((i: HTMLInputElement) => [i.selectionStart, i.selectionEnd])).toEqual([2, 2]);
+  // The placeholder is left as it is written.
+  await app.keyboard.press('ControlOrMeta+a');
+  await app.keyboard.press('Backspace');
+  await expect(box).toHaveAttribute('placeholder', 'Search markets: gold, BTC, NAS100…');
+  await app.keyboard.press('Escape');
+
+  // A letter typed on the chart opens the search with it, in capitals, and the rest follow.
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
+  await app.keyboard.type('sol');
+  await expect(s).toBeVisible();
+  await expect(box).toHaveValue('SOL');
+  await expect(s.locator('.ss-row .nm b').first()).toHaveText('SOLUSDT');
+});
+
+test('a plain name in lower case finds its market: "gold" finds gold, "nasdaq" the Nasdaq', async ({ app }) => {
+  await hyperliquid(app);
+  await app.locator('#symbol').click();
+  const s = sheet(app);
+  const box = s.locator('.ss-field input');
+  await app.keyboard.type('gold');
+  await expect(box).toHaveValue('GOLD');
+  await expect(s.locator('.ss-row .nm b').first()).toHaveText('XAUUSD');
+  await app.keyboard.press('ControlOrMeta+a');
+  await app.keyboard.type('nasdaq');
+  await expect(box).toHaveValue('NASDAQ');
+  await expect(s.locator('.ss-row .nm b')).toHaveText(['NAS100']);
+});
+
+test.describe('in Turkish', () => {
+  test.use({ locale: 'tr-TR' });
+
+  test('"altın" in lower case finds gold, and a dotted capital İ counts as I', async ({ app }) => {
+    await hyperliquid(app);
+    await app.locator('#symbol').click();
+    const s = sheet(app);
+    const box = s.locator('.ss-field input');
+    await app.keyboard.type('altın');
+    await expect(box).toHaveValue('ALTIN');
+    await expect(s.locator('.ss-row .nm b').first()).toHaveText('XAUUSD');
+    // A Turkish keyboard's i with Caps Lock gives İ: still "SILVER", which finds silver.
+    await app.keyboard.press('ControlOrMeta+a');
+    await app.keyboard.type('sİlver');
+    await expect(box).toHaveValue('SILVER');
+    await expect(s.locator('.ss-row .nm b')).toHaveText(['XAGUSD']);
+  });
+});
+
+test("the watchlist's add box takes what is typed in capitals too", async ({ app }) => {
+  const list = app.locator('#watchlist');
+  if (!(await list.isVisible())) await app.locator('#watchlistToggle').click();
+  const box = list.locator('.wl-add input');
+  await box.click();
+  await app.keyboard.type('xrp');
+  await expect(box).toHaveValue('XRP');
+  const item = list.locator('.symbol-list .symbol-item').first();
+  await expect(item.locator('.symbol-name')).toContainText('XRPUSDT');
+  await expect(item.locator('mark')).toHaveText('XRP');
+  await expect(box).toHaveAttribute('placeholder', /\S/);
+  await app.keyboard.press('Escape');
+});

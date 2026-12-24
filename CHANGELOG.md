@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- The symbol search and the watchlist's "Add symbol" box write what you type in capitals,
+  whatever Caps Lock or Shift is doing, since every market's name is in capitals ("gold",
+  "nasdaq" and "altın" still find gold and the Nasdaq-100).
+- New symbol icons. Flags are our own simplified drawings, clear even at tab size. An index
+  shows its country's flag across the whole icon (the old blue square with an arrow is gone);
+  a forex pair's two flags are split by a thin light line. Every icon has a thin edge, so white
+  flags such as Japan's keep their shape on the light theme, and its corners grow with its size.
+  Gold, silver, oil, gas and stocks are solid tiles without gradients; a stock shows its whole
+  ticker (AAPL) where there is room, in the search and its details.
+
 ## v0.16.0
 
 A new symbol search with top gainers and losers, and a calmer frosted-glass look.

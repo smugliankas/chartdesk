@@ -4,9 +4,10 @@
  * "EURUSD_M1" from a CSV file); this turns them into the parts of one small picture:
  *
  * - a forex pair: the base and quote currencies' flags, split along a diagonal;
+ * - an index: its country's flag (the index is told apart by the name written next to it);
  * - a crypto coin: the coin's own icon;
- * - a metal, an index, oil, gas, another commodity or a stock: a badge of our own;
- * - anything else: a quiet badge with the symbol's first letter.
+ * - a metal, oil, gas, another commodity or a stock: a solid tile of our own;
+ * - anything else: a quiet tile with the symbol's first letter.
  *
  * Pure logic, no pictures: src/symbols/icon.ts draws the parts.
  */
@@ -15,14 +16,14 @@ export type IconParts =
   | { kind: 'pair'; base: string; quote: string }
   | { kind: 'coin'; coin: string }
   | { kind: 'metal'; metal: 'gold' | 'silver' | 'platinum' | 'palladium'; text: string }
-  | { kind: 'index'; country?: string }
+  | { kind: 'index'; country: string }
   | { kind: 'oil' }
   | { kind: 'gas' }
   | { kind: 'commodity'; text: string }
-  | { kind: 'stock'; text: string }
+  | { kind: 'stock'; text: string; ticker: string }
   | { kind: 'letter'; text: string };
 
-/** Currencies with a flag, by ISO code: the flag's country (flag-icons' file name). */
+/** Currencies with a flag, by ISO code: the flag's country (our own drawing, src/symbols/flags/<cc>.svg). */
 export const CURRENCY_FLAGS: Record<string, string> = {
   USD: 'us',
   EUR: 'eu',
@@ -90,8 +91,8 @@ const METALS: Record<string, { metal: 'gold' | 'silver' | 'platinum' | 'palladiu
   PALLADIUM: { metal: 'palladium', text: 'Pd' },
 };
 
-/** Stock indices as brokers and exchanges name them: the country whose flag goes in the corner. */
-export const INDICES: Record<string, string | undefined> = {
+/** Stock indices as brokers and exchanges name them: the country whose flag is their icon. */
+export const INDICES: Record<string, string> = {
   US30: 'us', DJ30: 'us', WS30: 'us', DOW: 'us', DJI: 'us', USA30: 'us',
   NAS100: 'us', USTEC: 'us', US100: 'us', NDX: 'us', NAS: 'us', XYZ100: 'us', USTECH: 'us', USA100: 'us',
   US500: 'us', SPX500: 'us', SPX: 'us', SP500: 'us', USA500: 'us',
@@ -209,11 +210,11 @@ export function symbolParts(symbol: string, providerId = ''): IconParts {
   // A currency against a stablecoin (Binance's EURUSDT): the currency against the dollar.
   if (split && CURRENCY_FLAGS[split[0]] && DOLLAR_QUOTES.has(split[1]) && split[0] !== 'USD') return { kind: 'pair', base: split[0], quote: 'USD' };
 
-  if (stock) return { kind: 'stock', text: letter(name) };
+  if (stock) return { kind: 'stock', text: letter(name), ticker: name };
   if (STOCK_SOURCES.has(providerId)) {
     // These sources quote stocks in USDT ("NVDAUSDT") or by ticker ("AAPL").
     const ticker = split && DOLLAR_QUOTES.has(split[1]) ? split[0] : name;
-    return { kind: 'stock', text: letter(ticker) };
+    return { kind: 'stock', text: letter(ticker), ticker };
   }
 
   // Crypto: the coin before its quote, or the whole name ("BTC" in a CSV file).

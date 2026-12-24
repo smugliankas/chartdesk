@@ -6,6 +6,7 @@ import { changeOver, closesSince, sparkPoints, WINDOW_BARS, WINDOWS, type MoverW
 import { MOVERS_PER_SOURCE, type Market, type MarketData } from '../search/marketData';
 import { locale, t, type Key } from '../i18n';
 import type { WatchItem } from './watchlistModel';
+import { symbolCase, upperCaseTyping } from './upperCaseInput';
 
 /**
  * The symbol search, after openmarket.xyz's: one glass sheet over the chart with the search box,
@@ -167,6 +168,7 @@ export function createSymbolSheet(o: Options): { open: (text?: string) => void; 
   document.body.append(overlay);
   const sheet = overlay.querySelector<HTMLElement>('.symbol-sheet')!;
   const input = overlay.querySelector<HTMLInputElement>('.ss-field input')!;
+  upperCaseTyping(input);
   const chipsEl = overlay.querySelector<HTMLElement>('.ss-chips')!;
   const browseEl = overlay.querySelector<HTMLElement>('.ss-browse')!;
   const headEl = overlay.querySelector<HTMLElement>('.ss-listhead')!;
@@ -209,12 +211,12 @@ export function createSymbolSheet(o: Options): { open: (text?: string) => void; 
   const fromMarket = (m: Market): Row => ({ providerId: m.providerId, symbol: m.symbol, name: m.name, category: m.category, price: m.price, changePct: m.changePct, decimals: m.decimals });
   const inCategory = (r: { category: Category }) => category === 'all' || r.category === category;
   const matches = (r: { symbol: string; name?: string }, q: string) => {
-    const Q = q.toUpperCase();
-    return !Q || r.symbol.toUpperCase().includes(Q) || (r.name ?? '').toUpperCase().includes(Q);
+    const Q = symbolCase(q);
+    return !Q || r.symbol.toUpperCase().includes(Q) || symbolCase(r.name ?? '').includes(Q);
   };
   /** Symbols starting with the query first, then the rest, each in their own order. */
   const byQuery = <T extends { symbol: string }>(list: T[], q: string) => {
-    const Q = q.toUpperCase();
+    const Q = symbolCase(q);
     return Q ? [...list.filter((r) => r.symbol.toUpperCase().startsWith(Q)), ...list.filter((r) => !r.symbol.toUpperCase().startsWith(Q))] : list;
   };
 
