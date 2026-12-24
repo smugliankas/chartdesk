@@ -2097,32 +2097,52 @@ dialog[open]::backdrop {
   top: 0;
   bottom: 0;
   left: 0;
-  width: 30%;
+  width: 100%;
   border-radius: var(--r-pill);
   background: var(--chart-text, var(--text));
+  /* Moved and stretched by transform only (no layout): its left edge is the tail, its right the head. */
+  transform-origin: left center;
+  transform: translateX(-10%) scaleX(0.1);
 }
 
 /* Only while it shows: running all the time, it had the page repaint every frame (in Safari's
    engine, the desktop app's, text in a dialog over it shimmered). A transform needs no layout. */
 #chartWrap .loading-bar.active::before {
-  /* Slow, eased, and faded in and out at the ends: at 1 s it vanished on the right and popped
-     back on the left (maintainer: "much smoother"). */
-  animation: loading-slide 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  /* An inchworm (maintainer, 2026-12-24): the head reaches 30% ahead while the tail waits, then
+     the tail catches up, four steps across in 0.9 s, so even a short load shows a whole step.
+     The timing function applies to each step. */
+  animation: loading-worm 0.9s cubic-bezier(0.5, 0, 0.3, 1) infinite;
 }
 
-@keyframes loading-slide {
+/* translateX is the tail, translateX + scaleX the head, both in shares of the bar's width. Within a
+   tail step both change by the same eased amount, so the head stays where it is. */
+@keyframes loading-worm {
   0% {
-    transform: translateX(-100%);
-    opacity: 0;
+    transform: translateX(-10%) scaleX(0.1);
   }
-  15%,
-  85% {
-    opacity: 1;
+  12.5% {
+    transform: translateX(-10%) scaleX(0.4);
   }
-  /* The bar's full width: 100 / 30 of the slider's own. */
+  25% {
+    transform: translateX(20%) scaleX(0.1);
+  }
+  37.5% {
+    transform: translateX(20%) scaleX(0.4);
+  }
+  50% {
+    transform: translateX(50%) scaleX(0.1);
+  }
+  62.5% {
+    transform: translateX(50%) scaleX(0.4);
+  }
+  75% {
+    transform: translateX(80%) scaleX(0.1);
+  }
+  87.5% {
+    transform: translateX(80%) scaleX(0.4);
+  }
   100% {
-    transform: translateX(333.4%);
-    opacity: 0;
+    transform: translateX(110%) scaleX(0.1);
   }
 }
 
