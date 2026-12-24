@@ -11,6 +11,17 @@
   flags such as Japan's keep their shape on the light theme, and its corners grow with its size.
   Gold, silver, oil, gas and stocks are solid tiles without gradients; a stock shows its whole
   ticker (AAPL) where there is room, in the search and its details.
+- A chart opened from bars saved on this computer no longer passes old prices off as live.
+  When those bars are more than two minutes old, the chart is dimmed and says how old they are
+  ("Updating · bars from 3 h ago") until the source's latest bars come; before, it looked
+  current for a moment and then suddenly changed into a different chart, and on a slow
+  connection a broken level could stay hidden for many seconds. Bars from the last two minutes
+  are shown as they are.
+- cTrader charts come quicker: 15 min to 4 h charts need two requests instead of three (a quiet
+  market's bar in the making is no longer asked for twice, and the broker's own 4-hour hours are
+  remembered). A connection that died without closing (after a network change, say) is found in
+  about five seconds and the chart is asked for again on a new one; before, it waited 30 seconds
+  and failed.
 
 ## v0.16.0
 

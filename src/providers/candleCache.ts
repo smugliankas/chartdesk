@@ -60,6 +60,29 @@ export interface CacheEntry {
   /** When it was last opened or saved (ms). */
   at: number;
   bytes: number;
+  /**
+   * When its bars were last known to be current (ms): the last fresh load or live price before
+   * it was saved. Missing in entries saved before it was kept: their age is unknown.
+   */
+  asOf?: number;
+}
+
+/** A chart's cached bars, and when they were last known to be current (ms; undefined: unknown). */
+export interface CachedChart {
+  candles: Candle[];
+  asOf?: number;
+}
+
+/**
+ * How old cached bars may be and still be shown as they are. Older ones are shown dimmed, with
+ * their age, until the source's bars come: prices may have moved far since (a level broken, a
+ * new high), and bars that look live but are not mislead.
+ */
+export const CACHE_FRESH_MS = 2 * 60_000;
+
+/** Whether cached bars are recent enough to show as they are (see CACHE_FRESH_MS). */
+export function isFreshCache(asOf: number | undefined, now: number): boolean {
+  return asOf !== undefined && now - asOf <= CACHE_FRESH_MS;
 }
 
 /** The charts to drop so the rest fit in `cap` bytes: the ones opened longest ago, never `keep`. */
@@ -110,27 +133,33 @@ export class CandleCache {
   }
 
   /** A chart's cached bars, oldest first, or null. Counts as opening it (for the cap). */
-  async read(key: string): Promise<Candle[] | null> {
+  async read(key: string): Promise<CachedChart | null> {
     try {
       await this.queue;
       const data = await this.store.get(key);
       if (!data || data.length === 0) return null;
-      const entry = { at: this.now(), bytes: data.byteLength };
-      (await this.entries()).set(key, entry);
+      const entries = await this.entries();
+      const asOf = entries.get(key)?.asOf;
+      const entry: CacheEntry = { at: this.now(), bytes: data.byteLength, asOf };
+      entries.set(key, entry);
       void this.store.touch(key, entry).catch(() => {});
-      return unpack(data);
+      return { candles: unpack(data), asOf };
     } catch {
       return null; // no cache: the chart just waits for its source, as before
     }
   }
 
-  /** Keeps a chart's latest bars (at most MAX_BARS), then drops old charts over the cap. */
-  write(key: string, candles: readonly Candle[]): Promise<void> {
+  /**
+   * Keeps a chart's latest bars (at most MAX_BARS) and when they were last known to be current
+   * (`asOf`, ms; now when not given), then drops old charts over the cap.
+   */
+  write(key: string, candles: readonly Candle[], asOf?: number): Promise<void> {
     if (candles.length === 0) return Promise.resolve();
     const data = pack(candles.slice(-MAX_BARS));
     return this.inLine(async () => {
       const entries = await this.entries();
-      const entry = { at: this.now(), bytes: data.byteLength };
+      const now = this.now();
+      const entry: CacheEntry = { at: now, bytes: data.byteLength, asOf: asOf ?? now };
       await this.store.put(key, data, entry);
       entries.set(key, entry);
       const drop = toEvict(entries, this.cap, key);

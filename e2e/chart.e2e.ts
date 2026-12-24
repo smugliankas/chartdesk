@@ -207,6 +207,58 @@ test('a dragged chart stops where a slow drag lets go, and glides only a little 
   expect(await barAt(700)).toBe(rest);
 });
 
+test('cached bars saved long ago are shown dimmed with their age until the source answers; recent ones as they are', async ({ page, market }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // The page's clock is Playwright's, so it can jump three hours ahead.
+  await page.clock.install();
+  await page.goto('./');
+  const legend = page.locator('.chart-panel.active .legend');
+  const chart = page.locator('.chart-panel.active .chart');
+  const note = page.locator('.chart-panel.active .stale-note');
+  const box = page.locator('#symbol');
+  const field = page.locator('.symbol-sheet .ss-field input');
+  const open = async (symbol: string, query: string) => {
+    await box.click();
+    await field.fill(query);
+    await page.locator('.ss-row', { hasText: symbol }).first().click();
+  };
+  await expect(legend).toContainText('BTCUSDT · 1H');
+  await market.waitForStream('BTCUSDT', '1h');
+  await expect(note).toBeHidden();
+
+  // BTCUSDT goes into the cache as it is left; three hours later it is opened again.
+  await open('ETHUSDT', 'eth');
+  await expect(legend).toContainText('ETHUSDT · 1H');
+  await market.waitForStream('ETHUSDT', '1h');
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.setSystemTime(now + 3 * 3600_000);
+  await market.waitForStream('ETHUSDT', '1h');
+  await page.mouse.move(5, 5); // off the chart: the legend shows the last bar
+  market.sendPrice('ETHUSDT', '1h', 3_456.7); // ETHUSDT's bars are current as of now
+  await expect(legend.locator('span').last()).toHaveText('3456.70');
+
+  market.klineDelayMs = 3000;
+  await open('BTCUSDT', 'btc');
+  await expect(legend).toContainText('BTCUSDT · 1H', { timeout: 1500 });
+  expect(market.pendingKlines, 'the source has not answered yet').toBeGreaterThan(0); // the chart's, and the search's sparklines
+  await expect(note).toBeVisible();
+  await expect(note).toHaveText('Updating · bars from 3 h ago');
+  await expect(chart).toHaveClass(/\bstale\b/);
+  // The source's bars (3 s later): shown as usual. (Other requests may still wait: the jump of
+  // the clock looks like a wake from sleep, which refreshes the charts.)
+  await expect(note).toBeHidden({ timeout: 6000 });
+  await expect(chart).not.toHaveClass(/\bstale\b/);
+
+  // ETHUSDT was current when it was left a moment ago: drawn from the cache as it is.
+  await open('ETHUSDT', 'eth');
+  await expect(legend).toContainText('ETHUSDT · 1H', { timeout: 1500 });
+  expect(market.pendingKlines).toBeGreaterThan(0);
+  await expect(note).toBeHidden();
+  await expect(chart).not.toHaveClass(/\bstale\b/);
+  expect(errors, 'errors on the page').toEqual([]);
+});
+
 test('a chart opened before appears from the candle cache before its source answers; fresh bars and live prices follow', async ({ app, market }) => {
   const legend = app.locator('.chart-panel.active .legend');
   const box = app.locator('#symbol');

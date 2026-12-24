@@ -9,11 +9,12 @@ import { ChartController } from '../chart/ChartController';
 import { BarCountdown } from '../chart/countdown';
 import { DrawingManager } from '../drawings/DrawingManager';
 import type { Drawing } from '../drawings/model';
+import { formatAge } from '../format';
 import { t } from '../i18n';
 import { indicatorsKey, type IndicatorConfig } from '../indicators/model';
 import { IndicatorManager } from '../indicators/IndicatorManager';
 import { csv, getProvider, type DataProvider } from '../providers';
-import { cacheKey, candleCache, meetsCache, MAX_BARS } from '../providers/candleCache';
+import { cacheKey, candleCache, isFreshCache, meetsCache, MAX_BARS } from '../providers/candleCache';
 import { onWake } from '../providers/wake';
 import type { Replay } from '../replay';
 import { TF_LABELS, TF_SECONDS, type Candle, type Timeframe } from '../types';
@@ -90,6 +91,13 @@ export class ChartPanel {
   private readonly countdown: BarCountdown;
   private readonly priceAlertButton: PriceAlertButton;
   private readonly loadingBar: HTMLDivElement;
+  /** Over cached bars that are not recent, until the source's come: dimmed chart, their age. */
+  private readonly staleNote: HTMLDivElement;
+  /**
+   * When the chart's bars were last known to be current (ms): its fresh load, then each live
+   * price or refresh. Kept with them in the candle cache, so an old copy is shown as old.
+   */
+  private dataAt = 0;
   private readonly crosshair: ReturnType<typeof setupCrosshair>;
   /** Only the active panel's messages reach the status line (and every panel's errors). */
   private readonly status: StatusLine;
@@ -138,11 +146,13 @@ export class ChartPanel {
           <button class="auto-scale">auto</button>
         </div>
       </div>
-      <div class="loading-bar"></div>`;
+      <div class="loading-bar"></div>
+      <div class="stale-note hidden" role="status"></div>`;
     const part = <T extends HTMLElement>(selector: string) => this.el.querySelector<T>(selector)!;
     this.chartEl = part('.chart');
     this.legendEl = part('.legend');
     this.loadingBar = part('.loading-bar');
+    this.staleNote = part('.stale-note');
     part('.price-alert').setAttribute('aria-label', t('page.addAlert'));
     part('.to-latest').title = t('page.toLatest');
     part('.volume').title = t('page.volume');
@@ -337,6 +347,7 @@ export class ChartPanel {
   park(): void {
     this.saveChartToCache();
     this.cacheTarget = null;
+    this.showStale(null);
     this.followFull = null;
     ++this.loadSeq;
     this.loadedKey = '';
@@ -449,6 +460,21 @@ export class ChartPanel {
     this.controls.sync();
   }
 
+  /** The cached bars on screen that are not recent (null: none). */
+  private stale: { asOf: number | undefined; failed: boolean } | null = null;
+
+  /** Dims the chart and tells the age of its cached bars, or (null) shows it as usual again. */
+  private showStale(state: { asOf: number | undefined; failed: boolean } | null): void {
+    this.stale = state;
+    this.chartEl.classList.toggle('stale', !!state);
+    this.staleNote.classList.toggle('hidden', !state);
+    if (!state) return void (this.staleNote.textContent = '');
+    const age = state.asOf === undefined ? null : formatAge(Date.now() - state.asOf);
+    this.staleNote.textContent = age
+      ? t(state.failed ? 'app.staleFailed' : 'app.staleUpdating', { age })
+      : t(state.failed ? 'app.staleFailedUnknown' : 'app.staleUpdatingUnknown');
+  }
+
   /** Shows the loading bar until the returned function is called. */
   private startLoading(): () => void {
     this.pendingLoads++;
@@ -462,13 +488,14 @@ export class ChartPanel {
   /** Keeps the chart's latest bars, so it appears at once when it is opened again. */
   saveChartToCache(): void {
     if (!this.cacheTarget || this.inReplay() || this.host.replayOn(this)?.isSelecting || this.cc.barCount === 0) return;
-    void candleCache.write(this.cacheTarget.key, this.cc.candlesView().slice(-this.cacheTarget.bars));
+    void candleCache.write(this.cacheTarget.key, this.cc.candlesView().slice(-this.cacheTarget.bars), this.dataAt || undefined);
   }
 
   /** A source with nothing to show yet (a CSV file not opened): an empty chart, no live prices, a hint. */
   showNoChart(): void {
     this.saveChartToCache();
     this.cacheTarget = null;
+    this.showStale(null);
     this.host.chartChanged(this);
     ++this.loadSeq; // a chart still loading is not shown
     this.loadedKey = '';
@@ -520,6 +547,8 @@ export class ChartPanel {
     const seq = ++this.loadSeq;
     const panel = this.index;
     this.loadedKey = '';
+    this.dataAt = 0;
+    this.showStale(null);
     this.stopLive?.();
     this.stopLive = null;
     this.liveTimeframe = null;
@@ -551,8 +580,11 @@ export class ChartPanel {
       fresh.catch(() => {}); // a newer chart may leave it unawaited; its error is shown below otherwise
       const cached = useCache ? await candleCache.read(key) : null;
       if (seq !== this.loadSeq) return; // a newer request has started
-      if (cached?.length) this.showCandles(cached, fresh);
-      else if (this.cc.barCount > 0) this.chartEl.classList.add('loading');
+      if (cached?.candles.length) {
+        this.showCandles(cached.candles, fresh);
+        // Old bars are not passed off as live: dimmed, with their age, until the source's come.
+        if (!isFreshCache(cached.asOf, Date.now())) this.showStale({ asOf: cached.asOf, failed: false });
+      } else if (this.cc.barCount > 0) this.chartEl.classList.add('loading');
 
       let candles = await fresh;
       if (seq !== this.loadSeq) return;
@@ -590,7 +622,7 @@ export class ChartPanel {
           this.chartShown(fresh);
           this.replayChanged(true); // nothing new when it was following already
         }
-      } else if (cached?.length && meetsCache(cached, candles)) {
+      } else if (cached?.candles.length && meetsCache(cached.candles, candles)) {
         // The fresh bars go over the cached ones; the view stays where it is.
         this.cc.mergeRecent(candles);
         this.cc.reframeIfOffscreen();
@@ -600,6 +632,8 @@ export class ChartPanel {
         // Nothing cached, or the chart was away longer than one load covers: the fresh bars alone.
         this.showCandles(candles, fresh);
       }
+      this.dataAt = Date.now();
+      this.showStale(null);
       this.status.ready();
       this.loadedKey = chartKey(provider.id, symbol, timeframe);
       if (useCache) {
@@ -621,11 +655,16 @@ export class ChartPanel {
           const last = this.cc.lastCandle;
           if (last && c.time > last.time + TF_SECONDS[timeframe]) void this.refreshRecent();
           this.cc.update(c); // the legend follows (see cc.onData)
+          this.dataAt = Date.now();
           this.host.alerts.observe(provider.id, symbol, c.close);
         });
       }
     } catch (err) {
-      if (seq === this.loadSeq) this.status.error(err);
+      if (seq === this.loadSeq) {
+        this.status.error(err);
+        // Cached bars still on screen stay dimmed: the source could not bring them up to date.
+        if (this.stale) this.showStale({ ...this.stale, failed: true });
+      }
     } finally {
       done();
       if (seq === this.loadSeq) this.chartEl.classList.remove('loading');
@@ -645,6 +684,7 @@ export class ChartPanel {
       const recent = await provider.getCandles(symbol, timeframe, { panel: this.index, for: 'refresh' });
       if (seq !== this.loadSeq || this.inReplay()) return;
       this.cc.mergeRecent(recent);
+      this.dataAt = Date.now();
       this.showLegend(this.cc.lastCandle);
     } catch {
       /* the live feed keeps the chart going; the next wake or gap tries again */

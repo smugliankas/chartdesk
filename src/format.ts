@@ -24,6 +24,15 @@ export function formatClockTime(seconds: number): string {
   return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
 
+/** How long a span of `ms` is, short and rounded down: "5 min", "3 h", "2 d" (at least "1 min"). */
+export function formatAge(ms: number): string {
+  const minutes = Math.max(1, Math.floor(ms / 60_000));
+  if (minutes < 60) return t('format.ageMinutes', { n: minutes });
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return t('format.ageHours', { n: hours });
+  return t('format.ageDays', { n: Math.floor(hours / 24) });
+}
+
 /** "1,000" (Turkish "1.000") */
 export function formatCount(n: number): string {
   return n.toLocaleString(locale());

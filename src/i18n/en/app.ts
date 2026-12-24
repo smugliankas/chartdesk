@@ -16,6 +16,11 @@ export default {
   loading: 'Loading {symbol} {timeframe}…',
   noData: 'No data for {symbol}.',
   loadingOlder: 'Loading older bars…',
+  // Over a chart drawn from bars saved earlier, until its source's bars come; {age}: "5 min", "3 h"
+  staleUpdating: 'Updating · bars from {age} ago',
+  staleUpdatingUnknown: 'Updating · older bars',
+  staleFailed: 'Not updated · bars from {age} ago',
+  staleFailedUnknown: 'Not updated · older bars',
   networkError: 'Network error. Check your connection.',
   cancel: 'Cancel',
   dragTip: 'Drag to move · double-click to put back',

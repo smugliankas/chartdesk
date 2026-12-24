@@ -2046,8 +2046,28 @@ dialog[open]::backdrop {
   transition: opacity 200ms ease;
 }
 
-#chartWrap .chart.loading {
+#chartWrap .chart.loading,
+#chartWrap .chart.stale {
   opacity: 0.55;
+}
+
+/* Over cached bars that are not recent, until the source's bars come: how old they are. */
+#chartWrap .stale-note {
+  position: absolute;
+  top: calc(var(--inset-top, 0px) + 8px);
+  left: 50%;
+  z-index: 6;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border-radius: var(--r-pill);
+  background: var(--glass-menu);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 0 0 1px var(--glass-line);
+  color: var(--text);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 /* Thin bar at the top of the chart while data loads. */

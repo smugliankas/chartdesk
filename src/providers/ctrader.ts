@@ -12,6 +12,16 @@ const STORAGE_KEY = 'chartdesk:ctrader';
 const HEARTBEAT_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 30_000;
 /**
+ * A connection can die without closing (a network change, a router dropping it): the chart's
+ * requests then went unanswered until REQUEST_TIMEOUT_MS. A trendbar request (answered in
+ * 0.2–1 s) still unanswered this late, with nothing else heard on the socket meanwhile, has it
+ * asked for cTrader's version (answered at once by a live server); still nothing heard
+ * PROBE_TIMEOUT_MS later, the connection is dropped and the request sent once more on a new one,
+ * without this check (a very slow line may just be slow: one needless reconnect at most).
+ */
+const PROBE_AFTER_MS = 2500;
+const PROBE_TIMEOUT_MS = 2500;
+/**
  * cTrader allows about 5 history requests a second (fewer in practice), so they go one at a
  * time, this far apart; when cTrader still says "too many", the request waits and goes again.
  */
@@ -25,6 +35,7 @@ const PAGE_SIZE = 1000;
 export const PT = {
   ERROR: 50,
   HEARTBEAT: 51,
+  VERSION_REQ: 2104,
   APP_AUTH_REQ: 2100,
   APP_AUTH_RES: 2101,
   ACCOUNT_AUTH_REQ: 2102,
@@ -165,6 +176,9 @@ interface Turn {
 /** An indicator alert's own bars: never dropped (the alert watches whatever the chart shows), behind the chart's. */
 const ALERT_TURN: Turn = { priority: 1, keep: () => true, dropped: '' };
 
+/** A forming bar that could not be fetched (as opposed to null: none yet). */
+const FAILED: unique symbol = Symbol('failed');
+
 interface LightSymbol {
   symbolId: number;
   symbolName?: string;
@@ -213,7 +227,14 @@ export class CTraderProvider implements DataProvider {
 
   private socket: WebSocket | null = null;
   private ready: Promise<void> | null = null;
-  private pending = new Map<string, { resolve: (p: Record<string, unknown>) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
+  private pending = new Map<
+    string,
+    { resolve: (p: Record<string, unknown>) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout>; probe?: ReturnType<typeof setTimeout> }
+  >();
+  /** When anything last came on the socket (ms): a live connection, whatever it was. */
+  private lastHeardAt = 0;
+  /** The socket being checked for life (see PROBE_AFTER_MS), if any. */
+  private probing: WebSocket | null = null;
   private msgSeq = 0;
   /**
    * Counts charts asked for, per chart panel: history requests of a panel's older chart are
@@ -228,6 +249,8 @@ export class CTraderProvider implements DataProvider {
   private lastHistoryAt = 0;
   /** The bar being made, as built for the chart's history ("symbol:timeframe"). */
   private formingCache = new Map<string, Candle>();
+  /** Where the broker's bars start within their length ("symbol:timeframe" → seconds), from the last load. */
+  private barOffsets = new Map<string, number>();
   private heartbeat: ReturnType<typeof setInterval> | undefined;
   private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   private reconnectDelay = 1000;
@@ -284,19 +307,24 @@ export class CTraderProvider implements DataProvider {
     // the last full minute: the chart opens with it, and the live prices only move it on from there.
     const now = Date.now() / 1000;
     const len = PERIOD_SECONDS[PERIODS[tf]];
-    // Bars of up to four hours start on the clock: ask for both at once.
-    const guess = tf !== '1m' && len <= 14_400 ? Math.floor(now / len) * len : null;
+    // Bars of up to four hours start on the clock (on the broker's own hours: its 4h bars may
+    // start at 02:00, 06:00… UTC, as its last load showed): ask for both at once.
+    const key = `${symbol}:${tf}`;
+    const offset = this.barOffsets.get(key) ?? 0;
+    const guess = tf !== '1m' && len <= 14_400 ? Math.floor((now - offset) / len) * len + offset : null;
     const [bars, guessed] = await Promise.all([
       this.bars(symbol, tf, Date.now(), turn),
-      guess === null ? Promise.resolve(null) : this.formingBar(symbol, tf, guess, turn).catch(() => null),
+      // null: no finished minutes in it yet (a quiet market), which asking again would not change.
+      guess === null ? Promise.resolve<typeof FAILED>(FAILED) : this.formingBar(symbol, tf, guess, turn).catch((): typeof FAILED => FAILED),
     ]);
     const last = bars.at(-1);
     let bar: Candle | null = null;
     if (last && tf !== '1m') {
+      this.barOffsets.set(key, ((last.time % len) + len) % len);
       // Where the broker's next bar starts, counted from its last one: days (and weeks, months)
       // often start at the broker's day change (e.g. 21:00 or 22:00 UTC), not at midnight.
       const start = nextBarStart(tf, last.time, now);
-      if (start !== null) bar = guessed && guessed.time === start ? guessed : await this.formingBar(symbol, tf, start, turn).catch(() => null);
+      if (start !== null) bar = guessed !== FAILED && start === guess ? guessed : await this.formingBar(symbol, tf, start, turn).catch(() => null);
     }
     if (bar && (!last || bar.time > last.time)) bars.push(bar);
     else if (bar && last && bar.time === last.time) bars[bars.length - 1] = bar; // fresher than the server's copy
@@ -685,6 +713,7 @@ export class CTraderProvider implements DataProvider {
     }
     for (const p of this.pending.values()) {
       clearTimeout(p.timer);
+      clearTimeout(p.probe);
       p.reject(new CTraderError('DISCONNECTED', t('providers.closed')));
     }
     this.pending.clear();
@@ -786,6 +815,7 @@ export class CTraderProvider implements DataProvider {
   }
 
   private onMessage(text: string): void {
+    this.lastHeardAt = Date.now();
     let msg: { payloadType?: number; payload?: Record<string, unknown>; clientMsgId?: string };
     try {
       msg = JSON.parse(text);
@@ -797,6 +827,7 @@ export class CTraderProvider implements DataProvider {
     if (waiting) {
       this.pending.delete(msg.clientMsgId!);
       clearTimeout(waiting.timer);
+      clearTimeout(waiting.probe);
       if (msg.payloadType === PT.OA_ERROR || msg.payloadType === PT.ERROR) {
         const code = String(payload.errorCode ?? 'ERROR');
         if (code === 'CH_ACCESS_TOKEN_INVALID' || code === 'OA_AUTH_TOKEN_EXPIRED' || code === 'ACCESS_DENIED') this.signedOut();
@@ -835,16 +866,39 @@ export class CTraderProvider implements DataProvider {
   }
 
   /** Sends a message on the open socket and waits for its answer. */
-  private send(payloadType: number, payload: object): Promise<Record<string, unknown>> {
+  private send(payloadType: number, payload: object, probe = false): Promise<Record<string, unknown>> {
     const clientMsgId = `cd${++this.msgSeq}`;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
+        const p = this.pending.get(clientMsgId);
+        if (p) clearTimeout(p.probe);
         this.pending.delete(clientMsgId);
         reject(new CTraderError('TIMEOUT', t('providers.timeout')));
       }, REQUEST_TIMEOUT_MS);
-      this.pending.set(clientMsgId, { resolve, reject, timer });
+      const sentAt = Date.now();
+      const socket = this.socket;
+      const check = probe
+        ? setTimeout(() => {
+            if (this.pending.has(clientMsgId) && this.lastHeardAt < sentAt && socket) this.checkAlive(socket);
+          }, PROBE_AFTER_MS)
+        : undefined;
+      this.pending.set(clientMsgId, { resolve, reject, timer, probe: check });
       this.raw({ clientMsgId, payloadType, payload });
     });
+  }
+
+  /** Asks a silent connection for cTrader's version; nothing heard back in time, it is dropped (see PROBE_AFTER_MS). */
+  private checkAlive(socket: WebSocket): void {
+    if (socket !== this.socket || this.probing === socket) return;
+    this.probing = socket;
+    const askedAt = Date.now();
+    this.raw({ clientMsgId: `probe${++this.msgSeq}`, payloadType: PT.VERSION_REQ, payload: {} });
+    setTimeout(() => {
+      if (this.probing === socket) this.probing = null;
+      if (socket !== this.socket || this.lastHeardAt >= askedAt) return;
+      // Dead: its requests fail with DISCONNECTED and request() sends them again on a new one.
+      this.onClose(socket);
+    }, PROBE_TIMEOUT_MS);
   }
 
   /**
@@ -890,7 +944,7 @@ export class CTraderProvider implements DataProvider {
       if (!turn.keep()) throw new CTraderError('STALE', turn.dropped);
       this.lastHistoryAt = Date.now();
       try {
-        return await this.request(PT.GET_TRENDBARS_REQ, payload);
+        return await this.request(PT.GET_TRENDBARS_REQ, payload, true);
       } catch (e) {
         if (attempt >= HISTORY_RETRIES || !isRateLimit(e)) throw e;
         this.lastHistoryAt = Date.now() + HISTORY_RETRY_MS - HISTORY_GAP_MS;
@@ -898,10 +952,21 @@ export class CTraderProvider implements DataProvider {
     }
   }
 
-  /** Like send, after connecting and signing in when needed. */
-  private async request(payloadType: number, payload: object): Promise<Record<string, unknown>> {
+  /**
+   * Like send, after connecting and signing in when needed. A connection that went away while
+   * waiting (found dead, or renewed after a wake) has the request sent once more on a new one.
+   * `probe`: a request answered quickly by a live server, so a late answer has the connection
+   * checked (see PROBE_AFTER_MS).
+   */
+  private async request(payloadType: number, payload: object, probe = false): Promise<Record<string, unknown>> {
     await this.ensureReady();
-    return this.send(payloadType, payload);
+    try {
+      return await this.send(payloadType, payload, probe);
+    } catch (e) {
+      if (!(e instanceof CTraderError) || e.code !== 'DISCONNECTED' || !this.stored()) throw e;
+      await this.ensureReady();
+      return this.send(payloadType, payload);
+    }
   }
 }
 

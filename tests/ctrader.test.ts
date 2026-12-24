@@ -85,7 +85,11 @@ class FakeSocket {
     }, 0);
   }
 
+  /** A connection that died without closing: what is sent goes nowhere, nothing comes back. */
+  dead = false;
+
   send(text: string): void {
+    if (this.dead) return;
     const msg = JSON.parse(text);
     setTimeout(() => this.server.answer(this, msg), 0);
   }
@@ -292,6 +296,41 @@ describe('cTrader provider', () => {
     const candles = await provider.getCandles('EURUSD', '1h');
     expect(candles).toHaveLength(3);
     expect(candles.at(-1)).toEqual({ time: hour * 60, open: 1.0911, high: 1.0914, low: 1.0905, close: 1.0911, volume: 5 });
+  });
+
+  it('asks once for the bar being made when the market is quiet (no finished minutes in it yet)', async () => {
+    vi.setSystemTime(new Date('2026-06-03T10:37:00Z'));
+    const { provider, server } = setup({ accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 30 * 86400_000, accountId: 77 });
+    const quarter = Math.floor(Date.now() / 900_000) * 15; // 10:30 UTC, in minutes
+    const bar = (minutes: number) => ({ utcTimestampInMinutes: minutes, low: 109_000, deltaOpen: 10, deltaHigh: 50, deltaClose: 20, volume: 9 });
+    // The last 15-minute bar ended an hour ago; no minute since.
+    server.barsOf.set('1:7', [bar(quarter - 90), bar(quarter - 75)]);
+    server.barsOf.set('1:1', [bar(quarter - 61)]);
+    const candles = await provider.getCandles('EURUSD', '15m');
+    expect(candles).toHaveLength(2);
+    const trendbars = server.sent.filter((m) => m.payloadType === PT.GET_TRENDBARS_REQ).map((m) => m.payload.period);
+    expect(trendbars).toEqual([PERIODS['15m'], PERIODS['1m']]);
+  });
+
+  it("asks for the bar being made on the broker's own 4-hour grid once one load has shown it", async () => {
+    const { provider, server } = setup({ accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 30 * 86400_000, accountId: 77 });
+    const now = Math.floor(Date.now() / 60_000); // 10:30 UTC, in minutes
+    const bar = (minutes: number) => ({ utcTimestampInMinutes: minutes, low: 109_000, deltaOpen: 10, deltaHigh: 50, deltaClose: 20, volume: 9 });
+    const day = Math.floor(now / 1440) * 1440;
+    // This broker's 4-hour bars start at 02:00, 06:00, 10:00… UTC: the one being made started at 10:00.
+    server.barsOf.set('1:10', [bar(day - 1440 + 22 * 60), bar(day + 120), bar(day + 360)]);
+    server.barsOf.set('1:1', [bar(day + 600), bar(day + 601), bar(now - 1)]);
+    const periods = () => server.sent.filter((m) => m.payloadType === PT.GET_TRENDBARS_REQ).map((m) => m.payload.period);
+
+    const first = await provider.getCandles('EURUSD', '4h');
+    expect(first.at(-1)!.time).toBe((day + 600) * 60);
+    // The first time the guess is on UTC's grid (08:00), wrong for this broker: asked again at 10:00.
+    expect(periods()).toEqual([PERIODS['4h'], PERIODS['1m'], PERIODS['1m']]);
+
+    server.sent.length = 0;
+    const again = await provider.getCandles('EURUSD', '4h');
+    expect(again.at(-1)).toEqual(first.at(-1));
+    expect(periods()).toEqual([PERIODS['4h'], PERIODS['1m']]);
   });
 
   it('moves the bar the chart got with its history while no live bar has come yet', async () => {
@@ -542,6 +581,42 @@ describe('cTrader provider', () => {
     expect(quotes[0]).toEqual({ symbol: 'XAUUSD', price: 3520, changePct: expect.closeTo(0.5714, 3), decimals: 2 });
     stop();
   });
+
+  it('finds a connection that died without closing and asks again on a new one, long before the 30 s timeout', async () => {
+    const { provider, server } = setup({ accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 30 * 86400_000, accountId: 77 });
+    const hour = Math.floor(Date.now() / 3_600_000) * 60;
+    server.barsOf.set('1:9', [{ utcTimestampInMinutes: hour - 60, low: 109_000, deltaOpen: 10, deltaHigh: 50, deltaClose: 20, volume: 9 }]);
+    await provider.getCandles('EURUSD', '1h');
+    expect(server.sockets).toHaveLength(1);
+    // The network changes: the socket stays "open" but nothing gets through any more.
+    server.sockets[0].dead = true;
+    vi.setSystemTime(Date.now() + 1000); // a second on (more would look like a wake from sleep)
+    const started = performance.now();
+    const candles = await provider.getCandles('EURUSD', '1h');
+    expect(candles[0].time).toBe((hour - 60) * 60);
+    expect(server.sockets).toHaveLength(2);
+    expect(server.sockets[0].readyState).toBe(3);
+    // Found dead in about 5 s (2.5 s unanswered, then 2.5 s for the check), not after 30.
+    expect(performance.now() - started).toBeLessThan(8000);
+  }, 10_000);
+
+  it('a slow answer on a live connection is waited for, the connection kept', async () => {
+    const { provider, server } = setup({ accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 30 * 86400_000, accountId: 77 });
+    const hour = Math.floor(Date.now() / 3_600_000) * 60;
+    server.barsOf.set('1:9', [{ utcTimestampInMinutes: hour - 60, low: 109_000, deltaOpen: 10, deltaHigh: 50, deltaClose: 20, volume: 9 }]);
+    await provider.getCandles('EURUSD', '1h');
+    vi.setSystemTime(Date.now() + 1000); // a second on (more would look like a wake from sleep)
+    // Trendbars take 3 s; the version check is answered at once.
+    const answer = server.answer.bind(server);
+    server.answer = (socket, msg) => {
+      if (msg.payloadType === PT.GET_TRENDBARS_REQ) setTimeout(() => answer(socket, msg), 3000);
+      else if (msg.payloadType === PT.VERSION_REQ) socket.receive({ clientMsgId: msg.clientMsgId, payloadType: 2105, payload: { version: '100' } });
+      else answer(socket, msg);
+    };
+    const candles = await provider.getCandles('EURUSD', '1h');
+    expect(candles[0].time).toBe((hour - 60) * 60);
+    expect(server.sockets).toHaveLength(1);
+  }, 15_000);
 
   it('forgets a sign-in cTrader no longer accepts', async () => {
     const { provider, server, storage } = setup({ accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 30 * 86400_000, accountId: 77 });

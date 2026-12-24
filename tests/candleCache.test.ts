@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CandleCache, cacheKey, MAX_BARS, meetsCache, pack, toEvict, unpack, type CacheEntry, type CacheStore } from '../src/providers/candleCache';
+import { CACHE_FRESH_MS, CandleCache, cacheKey, isFreshCache, MAX_BARS, MAX_BYTES, meetsCache, pack, toEvict, unpack, type CacheEntry, type CacheStore } from '../src/providers/candleCache';
 import type { Candle } from '../src/types';
 
 /** The cache's store as a Map, counting reads of bars. */
@@ -38,7 +38,7 @@ describe('candle cache', () => {
     const key = cacheKey('binance', 'BTCUSDT', '1h');
     expect(await cache.read(key)).toBeNull();
     await cache.write(key, bars(10));
-    expect(await cache.read(key)).toEqual(bars(10));
+    expect((await cache.read(key))?.candles).toEqual(bars(10));
     expect(await cache.read(cacheKey('binance', 'BTCUSDT', '4h'))).toBeNull();
     expect(await cache.usage()).toEqual({ bytes: 10 * 48, charts: 1 });
   });
@@ -47,7 +47,7 @@ describe('candle cache', () => {
     const store = memoryStore();
     const cache = new CandleCache(store);
     await cache.write('k', bars(MAX_BARS + 500));
-    const back = (await cache.read('k'))!;
+    const back = (await cache.read('k'))!.candles;
     expect(back).toHaveLength(MAX_BARS);
     expect(back[0].time).toBe(500 * 60);
     expect(back.at(-1)!.time).toBe((MAX_BARS + 499) * 60);
@@ -89,6 +89,37 @@ describe('candle cache', () => {
     expect(toEvict(entries, 80)).toEqual(['old']);
     expect(toEvict(entries, 40)).toEqual(['old', 'mid']);
     expect(toEvict(entries, 0, 'old')).toEqual(['mid', 'new']);
+  });
+
+  it('keeps when the bars were last known to be current, and reading them does not change it', async () => {
+    let now = 1_000_000;
+    const cache = new CandleCache(memoryStore(), MAX_BYTES, () => now);
+    await cache.write('a', bars(5), 900_000); // the last live price came at 900 000, saved at 1 000 000
+    await cache.write('b', bars(5)); // no time given: now
+    now = 5_000_000;
+    expect((await cache.read('a'))?.asOf).toBe(900_000);
+    expect((await cache.read('b'))?.asOf).toBe(1_000_000);
+    now = 9_000_000;
+    expect((await cache.read('a'))?.asOf).toBe(900_000);
+  });
+
+  it('an entry saved before its age was kept has an unknown age', async () => {
+    const store = memoryStore();
+    store.bars.set('old', pack(bars(3)));
+    store.entriesMap.set('old', { at: 1, bytes: 3 * 48 });
+    const cache = new CandleCache(store);
+    const back = await cache.read('old');
+    expect(back?.candles).toHaveLength(3);
+    expect(back?.asOf).toBeUndefined();
+  });
+
+  it('bars are shown as they are only while recent', () => {
+    const now = 10_000_000;
+    expect(isFreshCache(now - 30_000, now)).toBe(true);
+    expect(isFreshCache(now - CACHE_FRESH_MS, now)).toBe(true);
+    expect(isFreshCache(now - CACHE_FRESH_MS - 1, now)).toBe(false);
+    expect(isFreshCache(now - 3 * 3600_000, now)).toBe(false);
+    expect(isFreshCache(undefined, now)).toBe(false);
   });
 
   it('clears everything', async () => {
