@@ -207,6 +207,31 @@ test('a dragged chart stops where a slow drag lets go, and glides only a little 
   expect(await barAt(700)).toBe(rest);
 });
 
+test('the loading bar shows just below the glass top bar, in the chart\'s own text color, not blue', async ({ app, market }) => {
+  const bar = app.locator('.chart-panel.active .loading-bar');
+  await market.waitForStream('BTCUSDT', '1h');
+  await expect(bar).not.toHaveClass(/active/);
+  market.klineDelayMs = 3000;
+  await app.locator('#timeframes button', { hasText: /^4H$/ }).click();
+  await expect(bar).toHaveClass(/active/);
+  const look = await bar.evaluate((el) => {
+    const top = document.querySelector('#top')!.getBoundingClientRect().bottom;
+    const box = el.getBoundingClientRect();
+    const probe = document.createElement('div');
+    probe.style.color = 'var(--chart-text)';
+    document.body.append(probe);
+    const text = getComputedStyle(probe).color;
+    probe.remove();
+    return { top, barTop: box.top, height: box.height, fill: getComputedStyle(el, '::before').backgroundColor, text };
+  });
+  // Under the glass bar it was out of sight.
+  expect(look.barTop).toBeGreaterThanOrEqual(look.top - 1);
+  expect(look.height).toBeGreaterThan(0);
+  expect(look.fill).toBe(look.text);
+  await market.waitForStream('BTCUSDT', '4h');
+  await expect(bar).not.toHaveClass(/active/);
+});
+
 test('cached bars saved long ago are shown dimmed with their age until the source answers; recent ones as they are', async ({ page, market }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

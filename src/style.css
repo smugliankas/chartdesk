@@ -2070,15 +2070,18 @@ dialog[open]::backdrop {
   pointer-events: none;
 }
 
-/* Thin bar at the top of the chart while data loads. */
+/* Thin bar at the top of the chart while data loads: just below the glass top bar (at top 0 it
+   ran under it, out of sight). Not blue: the chart's own text color (the bar lies on the chart,
+   whose colors the theme leaves alone), like the selected toggles' inverted chip, on a faint track. */
 #chartWrap .loading-bar {
   position: absolute;
-  top: 0;
+  top: var(--inset-top, 0px);
   left: 0;
   right: 0;
   z-index: 6;
   height: 2px;
   overflow: hidden;
+  background: color-mix(in srgb, var(--chart-text, var(--text)) 10%, transparent);
   pointer-events: none;
   opacity: 0;
   transition: opacity 200ms ease;
@@ -2094,8 +2097,9 @@ dialog[open]::backdrop {
   top: 0;
   bottom: 0;
   left: 0;
-  width: 35%;
-  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  width: 30%;
+  border-radius: var(--r-pill);
+  background: var(--chart-text, var(--text));
 }
 
 /* Only while it shows: running all the time, it had the page repaint every frame (in Safari's
@@ -2108,9 +2112,9 @@ dialog[open]::backdrop {
   from {
     transform: translateX(-100%);
   }
-  /* The bar's full width: 100 / 35 of the slider's own. */
+  /* The bar's full width: 100 / 30 of the slider's own. */
   to {
-    transform: translateX(285.8%);
+    transform: translateX(333.4%);
   }
 }
 
