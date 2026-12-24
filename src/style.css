@@ -2105,16 +2105,24 @@ dialog[open]::backdrop {
 /* Only while it shows: running all the time, it had the page repaint every frame (in Safari's
    engine, the desktop app's, text in a dialog over it shimmered). A transform needs no layout. */
 #chartWrap .loading-bar.active::before {
-  animation: loading-slide 1s ease-in-out infinite;
+  /* Slow, eased, and faded in and out at the ends: at 1 s it vanished on the right and popped
+     back on the left (maintainer: "much smoother"). */
+  animation: loading-slide 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 @keyframes loading-slide {
-  from {
+  0% {
     transform: translateX(-100%);
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
   }
   /* The bar's full width: 100 / 30 of the slider's own. */
-  to {
+  100% {
     transform: translateX(333.4%);
+    opacity: 0;
   }
 }
 

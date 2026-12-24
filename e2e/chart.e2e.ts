@@ -222,12 +222,15 @@ test('the loading bar shows just below the glass top bar, in the chart\'s own te
     document.body.append(probe);
     const text = getComputedStyle(probe).color;
     probe.remove();
-    return { top, barTop: box.top, height: box.height, fill: getComputedStyle(el, '::before').backgroundColor, text };
+    const slider = getComputedStyle(el, '::before');
+    return { top, barTop: box.top, height: box.height, fill: slider.backgroundColor, text, duration: slider.animationDuration };
   });
   // Under the glass bar it was out of sight.
   expect(look.barTop).toBeGreaterThanOrEqual(look.top - 1);
   expect(look.height).toBeGreaterThan(0);
   expect(look.fill).toBe(look.text);
+  // A slow, eased slide that fades at the ends (a 1 s one vanished and popped back).
+  expect(look.duration).toBe('1.8s');
   await market.waitForStream('BTCUSDT', '4h');
   await expect(bar).not.toHaveClass(/active/);
 });
