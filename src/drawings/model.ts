@@ -256,6 +256,20 @@ export const TWO_POINT_TYPES: readonly TwoPointType[] = ['trend', 'ray', 'extend
 export type MultiPointDrawing = Pitchfork | FibTimeExtension | Triangle | RotatedRectangle | PatternDrawing;
 export type MultiPointType = MultiPointDrawing['type'];
 
+/**
+ * Drawings whose points mean a bar (where an average or profile starts, a count of bars, a
+ * trade's entry bar, a mark on a candle): their points snap to the nearest bar in time. Every
+ * other drawing's points stay right under the mouse, between bars too, unless the magnet is on.
+ */
+const BAR_BOUND: ReadonlySet<string> = new Set([
+  'vline', 'avwap', 'avprofile', 'vprofile', 'regression', 'dprange', 'long', 'short',
+  'arrowup', 'arrowdown', 'fibtime', 'fibtimeext', 'measure',
+]);
+
+export function snapsToBars(type: ToolId | 'measure'): boolean {
+  return BAR_BOUND.has(type);
+}
+
 /** How many points each of them takes. */
 export const POINT_COUNTS: Readonly<Record<MultiPointType, number>> = {
   pitchfork: 3,

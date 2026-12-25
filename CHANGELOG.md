@@ -24,6 +24,12 @@
     next to the parallel channel.
   - TradingView's "Inside" pitchfork is left out: its own documents describe it the same way as
     Modified Schiff.
+- While drawing and dragging, a drawing's points stay right under the mouse, between bars
+  too; before, they jumped to the nearest bar, so the end ran a little ahead of the mouse or
+  behind it. With the magnet on (or ⌘/Ctrl held) they still snap to a bar's
+  open/high/low/close. Tools whose points mean a bar still snap to one: the vertical line,
+  Anchored VWAP, the volume profiles, the regression trend, the date and price range, long and
+  short positions, the arrow marks, the Fibonacci time tools and the ruler.
 - The UI texts of every language are now a file of their own, so the app's main script stays
   small.
 

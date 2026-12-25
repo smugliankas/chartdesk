@@ -22,6 +22,7 @@ import {
   HIGHLIGHTER_WIDTH,
   isMultiPointType,
   POINT_COUNTS,
+  snapsToBars,
   type MultiPointDrawing,
   type MultiPointType,
   type FibChannel,
@@ -784,14 +785,20 @@ export class DrawingManager implements DrawingSource {
     return { x, y, inPane: x >= 0 && y >= 0 && x <= pane.width && y <= pane.height };
   }
 
-  /** Screen position → chart point, snapped to the nearest bar in time, and to its O/H/L/C when the magnet is on. */
-  private toPoint(x: number, y: number, useMagnet = true): Point | null {
+  /**
+   * Screen position → chart point for a drawing of `type`: right under the mouse, or snapped to
+   * the nearest bar in time for bar-bound types (snapsToBars), and to that bar's O/H/L/C when
+   * the magnet is on.
+   */
+  private toPoint(x: number, y: number, type: ToolId | 'measure', useMagnet = true): Point | null {
     const logicalRaw = this.cc.xToLogical(x);
     let price = this.cc.yToPrice(y);
     if (logicalRaw === null || price === null) return null;
+    const magnet = useMagnet && this.magnetActive;
+    if (!magnet && !snapsToBars(type)) return { time: this.cc.logicalToTime(logicalRaw), price };
     const logical = Math.round(logicalRaw);
 
-    if (useMagnet && this.magnetActive) {
+    if (magnet) {
       const c = this.cc.candleAt(logical);
       if (c) {
         const p = price;
@@ -821,29 +828,22 @@ export class DrawingManager implements DrawingSource {
    */
   private constrain(anchor: Point, x: number, y: number): Point | null {
     const a = this.xy(anchor);
-    if (!a) return this.toPoint(x, y, false);
+    if (!a) return this.toExactPoint(x, y);
     const dx = x - a.x;
     const dy = y - a.y;
     const angle = Math.abs(Math.atan2(dy, dx) * (180 / Math.PI)); // 0..180
     const fromHorizontal = Math.min(angle, 180 - angle);
     if (fromHorizontal < 22.5) {
-      const p = this.toPoint(x, a.y, false);
+      const p = this.toExactPoint(x, a.y);
       return p && { time: p.time, price: anchor.price };
     }
     if (fromHorizontal > 67.5) {
-      const p = this.toPoint(a.x, y, false);
+      const p = this.toExactPoint(a.x, y);
       return p && { time: anchor.time, price: p.price };
     }
-    // 45°: the end snaps to a bar in time, so take the bar first and then make the height match
-    // its exact distance. Snapping x while y followed the mouse made the slope wobble.
+    // 45°: as far across as up or down, whichever the mouse went further.
     const len = Math.max(Math.abs(dx), Math.abs(dy));
-    const logicalRaw = this.cc.xToLogical(a.x + Math.sign(dx) * len);
-    if (logicalRaw === null) return null;
-    const logical = Math.round(logicalRaw);
-    const bx = this.cc.logicalToX(logical);
-    if (bx === null) return null;
-    const price = this.cc.yToPrice(a.y + Math.sign(dy) * Math.abs(bx - a.x));
-    return price === null ? null : { time: this.cc.logicalToTime(logical), price };
+    return this.toExactPoint(a.x + Math.sign(dx) * len, a.y + Math.sign(dy) * len);
   }
 
   // --- creating drawings -------------------------------------------------------------
@@ -1057,7 +1057,7 @@ export class DrawingManager implements DrawingSource {
     const pts = this.pathPoints;
     if (!pts) return;
     const last = pts[pts.length - 1];
-    const pt = shift ? this.constrain(last, x, y) : this.toPoint(x, y);
+    const pt = shift ? this.constrain(last, x, y) : this.toPoint(x, y, 'path');
     this.preview = { ...this.makePath(pt ? [...pts, pt] : pts), id: 'preview' };
     this.redraw();
   }
@@ -1318,7 +1318,7 @@ export class DrawingManager implements DrawingSource {
     if (tool === 'measure') {
       e.stopPropagation();
       e.preventDefault();
-      const pt = this.toPoint(x, y, false);
+      const pt = this.toPoint(x, y, 'measure', false);
       if (!pt) return;
       if (!this.measuring) {
         if (this.tool !== 'measure') this.setTool('measure');
@@ -1345,7 +1345,7 @@ export class DrawingManager implements DrawingSource {
     if (tool !== 'cursor') {
       e.stopPropagation();
       e.preventDefault();
-      const pt = this.toPoint(x, y);
+      const pt = this.toPoint(x, y, tool);
       if (!pt) return;
 
       if (tool === 'hline') return this.add({ id: newId(), type: 'hline', ...this.styleFor('hline'), price: pt.price });
@@ -1483,7 +1483,7 @@ export class DrawingManager implements DrawingSource {
         part: group ? 'body' : hit.part,
         original: structuredClone(original),
         others: group ? this.drawings.filter((d) => d.id !== hit.id && this.sel.includes(d.id)) : undefined,
-        startLogical: Math.round(logical),
+        startLogical: logical,
         startPrice: price,
         before: this.snapshot(),
       };
@@ -1500,7 +1500,7 @@ export class DrawingManager implements DrawingSource {
     const { x, y } = this.local(e);
 
     if (this.measuring && this.measure) {
-      const pt = this.toPoint(x, y, false);
+      const pt = this.toPoint(x, y, 'measure', false);
       if (pt) {
         this.measure = { ...this.measure, p2: pt };
         this.redraw();
@@ -1512,7 +1512,7 @@ export class DrawingManager implements DrawingSource {
     if (channelTool && (this.pending || this.baseLine)) {
       if (this.baseLine) this.preview = this.makeChannel(this.baseLine, x, y, channelTool);
       else if (this.pending) {
-        const pt = e.shiftKey ? this.constrain(this.pending, x, y) : this.toPoint(x, y);
+        const pt = e.shiftKey ? this.constrain(this.pending, x, y) : this.toPoint(x, y, channelTool);
         if (pt) this.preview = { ...this.makeChannel({ p1: this.pending, p2: pt }, x, y, channelTool), id: 'preview', offset: 0 };
       }
       this.redraw();
@@ -1520,7 +1520,7 @@ export class DrawingManager implements DrawingSource {
     }
 
     if (this.clicks && isMultiPointType(this.tool)) {
-      const pt = this.toPoint(x, y);
+      const pt = this.toPoint(x, y, this.tool);
       if (pt) {
         this.preview = { ...this.makeMulti(this.tool, [...this.clicks, pt]), id: 'preview' };
         this.redraw();
@@ -1529,7 +1529,7 @@ export class DrawingManager implements DrawingSource {
     }
 
     if (this.tool === 'fibext' && (this.pending || this.baseLine)) {
-      const pt = this.toPoint(x, y);
+      const pt = this.toPoint(x, y, 'fibext');
       if (pt) {
         // Before the second click the move follows the mouse; after it, the third point does.
         this.preview = this.baseLine
@@ -1546,7 +1546,7 @@ export class DrawingManager implements DrawingSource {
     }
 
     if (this.pending && this.tool === 'callout') {
-      const pt = this.toPoint(x, y);
+      const pt = this.toPoint(x, y, 'callout');
       if (pt) {
         this.preview = { id: 'preview', type: 'callout', ...this.styleFor('callout'), p1: this.pending, p2: pt, text: '' };
         this.redraw();
@@ -1555,7 +1555,7 @@ export class DrawingManager implements DrawingSource {
     }
 
     if (this.pending && isTwoPointType(this.tool)) {
-      const pt = e.shiftKey && isStraightLineType(this.tool) ? this.constrain(this.pending, x, y) : this.toPoint(x, y);
+      const pt = e.shiftKey && isStraightLineType(this.tool) ? this.constrain(this.pending, x, y) : this.toPoint(x, y, this.tool);
       if (pt) {
         this.preview = this.makeTwoPoint(this.tool, this.pending, pt);
         this.redraw();
@@ -1603,7 +1603,9 @@ export class DrawingManager implements DrawingSource {
       const logicalRaw = this.cc.xToLogical(x);
       const price = this.cc.yToPrice(y);
       if (logicalRaw === null || price === null) return;
-      const dl = Math.round(logicalRaw) - drag.startLogical;
+      // By the mouse's own distance; by whole bars when a bar-bound drawing moves too.
+      const bars = [drag.original, ...(drag.others ?? [])].some((d) => snapsToBars(d.type));
+      const dl = bars ? Math.round(logicalRaw - drag.startLogical) : logicalRaw - drag.startLogical;
       const shiftTime = (t: number) => this.cc.logicalToTime(this.cc.timeToLogical(t) + dl);
       if (drag.others) {
         // Several drawings: all move by the same amount (locked ones stay).
@@ -1624,7 +1626,7 @@ export class DrawingManager implements DrawingSource {
             ? o.p2
             : o.p1
           : null;
-      const pt = anchor ? this.constrain(anchor, x, y) : this.toPoint(x, y);
+      const pt = anchor ? this.constrain(anchor, x, y) : this.toPoint(x, y, o.type);
       if (!pt) return;
       next = moveHandle(o, drag.part, pt);
     }

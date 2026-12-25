@@ -1234,3 +1234,55 @@ test('Elliott waves and harmonic patterns are clicked out point by point; Esc dr
   await showDrawingsList(app);
   await expect(app.locator('#drawingsList .dl-name')).toHaveCount(4);
 });
+
+/** The drawings saved for the chart on screen (the made-up BTCUSDT), from IndexedDB. */
+type Saved = { type: string; time?: number; p1?: { time: number }; p2?: { time: number }; points?: { time: number }[] };
+
+async function savedDrawings(app: Page): Promise<Saved[]> {
+  return app.evaluate(
+    () =>
+      new Promise<Saved[]>((resolve) => {
+        const r = indexedDB.open('chartdesk', 1);
+        r.onsuccess = () => {
+          const tx = r.result.transaction('drawings', 'readonly');
+          const all = tx.objectStore('drawings').getAll();
+          all.onsuccess = () => resolve((all.result as Saved[][]).flat());
+        };
+      }),
+  );
+}
+
+test('drawing points stay under the mouse between bars; bar-bound tools and the magnet snap to a bar', async ({ app }) => {
+  const area = await plotArea(app);
+  const at = (fx: number, fy: number) => [area.x + area.width * fx, area.y + area.height * fy] as const;
+  const onBar = (time: number) => time % 3600 === 0; // the made-up market's 1h bars
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
+
+  await pickFromGroup(app, 'patterns', 'ABCD pattern');
+  await clickAt(app, [0.301, 0.3], [0.413, 0.7], [0.527, 0.5], [0.639, 0.8]);
+  await app.keyboard.press('Alt+T');
+  await app.mouse.click(...at(0.211, 0.4));
+  await app.mouse.click(...at(0.287, 0.6));
+  await app.keyboard.press('Alt+V');
+  await app.mouse.click(...at(0.733, 0.5));
+  await expect.poll(async () => (await savedDrawings(app)).length).toBe(3);
+
+  const saved = await savedDrawings(app);
+  const abcd = saved.find((d) => d.type === 'abcd')!;
+  const trend = saved.find((d) => d.type === 'trend')!;
+  const vline = saved.find((d) => d.type === 'vline')!;
+  // The old code put every point on a bar's time, a jump of up to half a bar from the mouse.
+  expect(abcd.points!.filter((p) => onBar(p.time))).toEqual([]);
+  expect([trend.p1!.time, trend.p2!.time].filter(onBar)).toEqual([]);
+  expect(onBar(vline.time!)).toBe(true);
+
+  // With the magnet on, points go to a bar (its O/H/L/C) again.
+  await app.locator('#sidebar button[title^="Magnet"], #sidebar button[data-tip^="Magnet"]').click();
+  await app.keyboard.press('Alt+T');
+  await app.mouse.click(...at(0.351, 0.45));
+  await app.mouse.click(...at(0.447, 0.55));
+  await expect.poll(async () => (await savedDrawings(app)).length).toBe(4);
+  const trends = (await savedDrawings(app)).filter((d) => d.type === 'trend');
+  const snapped = trends.find((d) => d.p1!.time !== trend.p1!.time)!;
+  expect(onBar(snapped.p1!.time) && onBar(snapped.p2!.time)).toBe(true);
+});
