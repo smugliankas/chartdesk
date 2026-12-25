@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.18.0
+
+Thirteen more drawing tools, drawings that stay under the mouse, long/short prices on the scales and fading scale numbers.
 
 - More of TradingView's drawing tools (group 2):
   - **Pitchfork**: three clicks. The style bar picks the kind: Original (Andrews), Schiff or
