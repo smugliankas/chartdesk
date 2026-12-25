@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+- More of TradingView's drawing tools (group 2):
+  - **Pitchfork**: three clicks. The style bar picks the kind: Original (Andrews), Schiff or
+    Modified Schiff. Lines can be added at the usual levels (0.25 to 2; 0.5 and 1 shown at
+    first), and the outer ones are lightly filled.
+  - **Regression trend**: the least-squares line through the closes of the picked bars, with
+    lines two standard deviations above and below it. It is redrawn as the bars change.
+  - **Fibonacci channel**: placed like the parallel channel, with lines at the Fibonacci levels.
+  - **Fibonacci time zones**: vertical lines at 1, 2, 3, 5, 8, 13… times the first span.
+  - **Trend-based Fibonacci time**: three clicks; the first move's length is projected from the
+    third point.
+  - **Shapes**: circle, ellipse, triangle and rotated rectangle, filled like the rectangle and
+    grouped with it.
+  - **Patterns**, a new toolbar button: Elliott impulse (1-2-3-4-5), Elliott correction
+    (A-B-C), XABCD and ABCD.
+    - Each click places the next point; Esc drops a pattern that is not finished.
+    - The harmonics show their ratios (AB/XA, BC/AB, CD/BC, AD/XA) on dashed lines, and XABCD's
+      two triangles are lightly filled.
+  - Every new tool can be starred into the favorites bar and keeps its last-used look.
+  - The Fibonacci tools are in the Fibonacci group; the pitchfork and the regression trend sit
+    next to the parallel channel.
+  - TradingView's "Inside" pitchfork is left out: its own documents describe it the same way as
+    Modified Schiff.
+- The UI texts of every language are now a file of their own, so the app's main script stays
+  small.
+
 ## v0.17.0
 
 Favorite drawing tools, our own flag icons, and charts that no longer pass old prices off as live.

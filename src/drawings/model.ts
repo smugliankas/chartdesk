@@ -142,6 +142,39 @@ export type Note = Base & { type: 'note'; p: Point; text: string; fontSize?: num
 export type Callout = Base & { type: 'callout'; p1: Point; p2: Point; text: string; fontSize?: number };
 /** A label showing the price at `p`, standing above and right of it with a tail to it. */
 export type PriceLabel = Base & { type: 'pricelabel'; p: Point; fontSize?: number };
+/**
+ * Where a pitchfork's median line starts: at A (Andrews' original), halfway from A to B in price
+ * at A's time (Schiff), or halfway from A to B in time and price (modified Schiff).
+ */
+export type PitchforkVariant = 'original' | 'schiff' | 'modified';
+export const PITCHFORK_VARIANTS: readonly PitchforkVariant[] = ['original', 'schiff', 'modified'];
+/**
+ * Andrews' pitchfork: points A, B, C. The median line runs from its start (see PitchforkVariant)
+ * through the middle of B–C; each level k is a line parallel to it through the points k of the
+ * way from that middle to B and to C (level 1 through B and C themselves).
+ */
+export type Pitchfork = Base & { type: 'pitchfork'; points: Point[]; variant?: PitchforkVariant; levels?: number[]; fillColor?: string };
+/** Linear regression of the closes from p1's bar to p2's, with lines REGRESSION_DEVIATION standard deviations above and below. Only the times pick the bars. */
+export type RegressionTrend = Base & { type: 'regression'; p1: Point; p2: Point; fillColor?: string };
+/** Fibonacci channel: base line p1→p2 and lines parallel to it at the levels of `offset` (the price distance at p1 to level 1). */
+export type FibChannel = Base & { type: 'fibchannel'; p1: Point; p2: Point; offset: number; levels?: number[] };
+/** Fibonacci time zones: vertical lines from p1 at the levels (0, 1, 2, 3, 5, 8…) times the bars from p1 to p2. */
+export type FibTimeZone = Base & { type: 'fibtime'; p1: Point; p2: Point; levels?: number[]; trendLine?: boolean };
+/** Trend-based Fibonacci time: points [p1, p2, p3]; vertical lines from p3 at the levels times the bars from p1 to p2. */
+export type FibTimeExtension = Base & { type: 'fibtimeext'; points: Point[]; levels?: number[]; trendLine?: boolean };
+/** A circle around p1 through p2 (round on screen at any zoom). */
+export type Circle = Base & { type: 'circle'; p1: Point; p2: Point; fillColor?: string };
+/** An ellipse inside the box from p1 to p2. */
+export type Ellipse = Base & { type: 'ellipse'; p1: Point; p2: Point; fillColor?: string };
+/** A triangle through its three points. */
+export type Triangle = Base & { type: 'triangle'; points: Point[]; fillColor?: string };
+/** A rectangle at any angle: points [a, b, c]; a→b is one side, c sets how wide it is across. */
+export type RotatedRectangle = Base & { type: 'rotrect'; points: Point[]; fillColor?: string };
+/**
+ * Labelled waves and harmonic patterns, clicked point by point: an Elliott impulse (0, 1–5),
+ * an Elliott correction (0, A, B, C), XABCD and ABCD (with their legs' ratios).
+ */
+export type PatternDrawing = Base & { type: 'elliottimpulse' | 'elliottcorrection' | 'xabcd' | 'abcd'; points: Point[]; fontSize?: number };
 export type VerticalLine = Base & { type: 'vline'; time: number };
 export type TextNote = Base & { type: 'text'; p: Point; text: string; fontSize?: number };
 /** Long or short position: entry, take-profit and stop-loss prices, drawn from entry time to `endTime`. */
@@ -183,17 +216,72 @@ export type Drawing =
   | ArrowMark
   | Note
   | Callout
-  | PriceLabel;
+  | PriceLabel
+  | Pitchfork
+  | RegressionTrend
+  | FibChannel
+  | FibTimeZone
+  | FibTimeExtension
+  | Circle
+  | Ellipse
+  | Triangle
+  | RotatedRectangle
+  | PatternDrawing;
 
 export type DrawingType = Drawing['type'];
 /** Drawn with two clicks and reshaped by two handles, p1 and p2. */
-export type TwoPointDrawing = TrendLine | Ray | ExtendedLine | Arrow | Rectangle | FibRetracement | PriceRange | DateRange | DatePriceRange | VolumeProfileDrawing;
+export type TwoPointDrawing =
+  | TrendLine
+  | Ray
+  | ExtendedLine
+  | Arrow
+  | Rectangle
+  | FibRetracement
+  | PriceRange
+  | DateRange
+  | DatePriceRange
+  | VolumeProfileDrawing
+  | RegressionTrend
+  | FibTimeZone
+  | Circle
+  | Ellipse;
 export type TwoPointType = TwoPointDrawing['type'];
 
 /** `measure` is a temporary ruler; it is never saved. */
 export type ToolId = 'cursor' | 'measure' | DrawingType;
 
-export const TWO_POINT_TYPES: readonly TwoPointType[] = ['trend', 'ray', 'extended', 'arrow', 'rect', 'fib', 'pricerange', 'daterange', 'dprange', 'vprofile'];
+export const TWO_POINT_TYPES: readonly TwoPointType[] = ['trend', 'ray', 'extended', 'arrow', 'rect', 'fib', 'pricerange', 'daterange', 'dprange', 'vprofile', 'regression', 'fibtime', 'circle', 'ellipse'];
+
+/** Drawings clicked out point by point, a fixed number of them, kept in `points`. */
+export type MultiPointDrawing = Pitchfork | FibTimeExtension | Triangle | RotatedRectangle | PatternDrawing;
+export type MultiPointType = MultiPointDrawing['type'];
+
+/** How many points each of them takes. */
+export const POINT_COUNTS: Readonly<Record<MultiPointType, number>> = {
+  pitchfork: 3,
+  fibtimeext: 3,
+  triangle: 3,
+  rotrect: 3,
+  elliottimpulse: 6,
+  elliottcorrection: 4,
+  xabcd: 5,
+  abcd: 4,
+};
+
+export function isMultiPointType(t: ToolId): t is MultiPointType {
+  return t in POINT_COUNTS;
+}
+
+export function isMultiPoint(d: Drawing): d is MultiPointDrawing {
+  return isMultiPointType(d.type);
+}
+
+export function isPattern(d: Drawing): d is PatternDrawing {
+  return d.type === 'elliottimpulse' || d.type === 'elliottcorrection' || d.type === 'xabcd' || d.type === 'abcd';
+}
+
+/** Standard deviations between a regression trend's middle line and its outer lines. */
+export const REGRESSION_DEVIATION = 2;
 
 export function isTwoPointType(t: ToolId): t is TwoPointType {
   return (TWO_POINT_TYPES as readonly string[]).includes(t);
@@ -262,6 +350,19 @@ export const DEFAULT_COLORS: Record<DrawingType, string> = {
   note: '#f5a623',
   callout: '#4f8cff',
   pricelabel: '#4f8cff',
+  pitchfork: '#4f8cff',
+  regression: '#4f8cff',
+  fibchannel: '#2ecc71',
+  fibtime: '#2ecc71',
+  fibtimeext: '#2ecc71',
+  circle: '#b07cff',
+  ellipse: '#b07cff',
+  triangle: '#b07cff',
+  rotrect: '#b07cff',
+  elliottimpulse: '#4f8cff',
+  elliottcorrection: '#ef5350',
+  xabcd: '#4f8cff',
+  abcd: '#4f8cff',
 };
 
 /** A highlighter's widths (a brush's are LINE_WIDTHS), and a new one's. */
@@ -307,6 +408,8 @@ export interface DrawingStyle {
   arrowEnd?: boolean;
   /** Anchored VWAP: the bands' multipliers. */
   bands?: number[];
+  /** Pitchfork: where its median line starts. */
+  variant?: PitchforkVariant;
 }
 
 /** A named style for one kind of drawing (e.g. a dashed rectangle called "FVG"), kept for reuse. */
@@ -371,7 +474,23 @@ export function styleSupport(type: DrawingType): StyleSupport {
       return { color: true, line: true, font: false, zones: false, fill: false, fib: false, label: false, profile: false };
     case 'fib':
     case 'fibext':
+    case 'fibchannel':
+    case 'fibtime':
+    case 'fibtimeext':
       return { color: true, line: true, font: false, zones: false, fill: false, fib: true, label: false, profile: false };
+    case 'pitchfork':
+      return { color: true, line: true, font: false, zones: false, fill: true, fib: true, label: false, profile: false };
+    case 'regression':
+    case 'circle':
+    case 'ellipse':
+    case 'triangle':
+    case 'rotrect':
+      return { color: true, line: true, font: false, zones: false, fill: true, fib: false, label: false, profile: false };
+    case 'elliottimpulse':
+    case 'elliottcorrection':
+    case 'xabcd':
+    case 'abcd':
+      return { color: true, line: true, font: true, zones: false, fill: false, fib: false, label: false, profile: false };
     case 'pricerange':
     case 'daterange':
     case 'dprange':
@@ -398,27 +517,66 @@ export const FIB_EXT_LEVELS: readonly number[] = [0, 0.236, 0.382, 0.5, 0.618, 0
 /** The ones a new extension shows. */
 export const FIB_EXT_DEFAULT_LEVELS: readonly number[] = [0, 0.382, 0.618, 1, 1.272, 1.618, 2, 2.618];
 
+/** The ones a new Fibonacci channel shows. */
+export const FIB_CHANNEL_LEVELS: readonly number[] = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618, 2.618, 3.618, 4.236];
+export const FIB_CHANNEL_DEFAULT_LEVELS: readonly number[] = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618];
+/** Fibonacci time zones: the Fibonacci numbers. */
+export const FIB_TIME_LEVELS: readonly number[] = [0, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144];
+export const FIB_TIME_DEFAULT_LEVELS: readonly number[] = [0, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89];
+/** Trend-based Fibonacci time, as TradingView offers it. */
+export const FIB_TIME_EXT_LEVELS: readonly number[] = [0, 0.382, 0.5, 0.618, 1, 1.382, 1.618, 2, 2.382, 2.618, 3, 3.618, 4.236];
+export const FIB_TIME_EXT_DEFAULT_LEVELS: readonly number[] = [0, 0.382, 0.618, 1, 1.382, 1.618, 2, 2.618];
+/** A pitchfork's lines besides the median: 1 passes through B and C. */
+export const PITCHFORK_LEVELS: readonly number[] = [0.25, 0.382, 0.5, 0.618, 0.75, 1, 1.5, 1.75, 2];
+export const PITCHFORK_DEFAULT_LEVELS: readonly number[] = [0.5, 1];
+
+/** The price-based Fibonacci tools (their levels are prices: fibPrice). */
 export type FibDrawing = FibRetracement | FibExtension;
+/** Every drawing with a list of levels to pick from. */
+export type LeveledDrawing = FibDrawing | FibChannel | FibTimeZone | FibTimeExtension | Pitchfork;
 
 export function isFib(d: Drawing): d is FibDrawing {
   return d.type === 'fib' || d.type === 'fibext';
 }
 
-/** The levels a kind of Fibonacci drawing can show. */
-export function fibChoices(type: FibDrawing['type']): readonly number[] {
-  return type === 'fibext' ? FIB_EXT_LEVELS : FIB_LEVELS;
+export function hasLevels(d: Drawing): d is LeveledDrawing {
+  return isFib(d) || d.type === 'fibchannel' || d.type === 'fibtime' || d.type === 'fibtimeext' || d.type === 'pitchfork';
+}
+
+/** Whether the levels come with a dashed trend line through the drawing's points (an option). */
+export function hasTrendLineOption(type: DrawingType): boolean {
+  return type === 'fib' || type === 'fibext' || type === 'fibtime' || type === 'fibtimeext';
+}
+
+/** The levels a kind of drawing can show. */
+export function fibChoices(type: LeveledDrawing['type']): readonly number[] {
+  switch (type) {
+    case 'fibext': return FIB_EXT_LEVELS;
+    case 'fibchannel': return FIB_CHANNEL_LEVELS;
+    case 'fibtime': return FIB_TIME_LEVELS;
+    case 'fibtimeext': return FIB_TIME_EXT_LEVELS;
+    case 'pitchfork': return PITCHFORK_LEVELS;
+    default: return FIB_LEVELS;
+  }
 }
 
 /** The levels a new drawing of this kind shows. */
-export function fibDefaultLevels(type: FibDrawing['type']): readonly number[] {
-  return type === 'fibext' ? FIB_EXT_DEFAULT_LEVELS : FIB_LEVELS;
+export function fibDefaultLevels(type: LeveledDrawing['type']): readonly number[] {
+  switch (type) {
+    case 'fibext': return FIB_EXT_DEFAULT_LEVELS;
+    case 'fibchannel': return FIB_CHANNEL_DEFAULT_LEVELS;
+    case 'fibtime': return FIB_TIME_DEFAULT_LEVELS;
+    case 'fibtimeext': return FIB_TIME_EXT_DEFAULT_LEVELS;
+    case 'pitchfork': return PITCHFORK_DEFAULT_LEVELS;
+    default: return FIB_LEVELS;
+  }
 }
 
-export function fibLevelsOf(d: FibDrawing): readonly number[] {
+export function fibLevelsOf(d: LeveledDrawing): readonly number[] {
   return d.levels ?? fibDefaultLevels(d.type);
 }
 
-export function fibShowsTrendLine(d: FibDrawing): boolean {
+export function fibShowsTrendLine(d: FibDrawing | FibTimeZone | FibTimeExtension): boolean {
   return d.trendLine !== false;
 }
 

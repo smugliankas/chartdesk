@@ -46,6 +46,26 @@ export const ICONS = {
   callout: svg('<path d="M4 4.5h16v10.5H11l-5 4.5v-4.5H4z"/><path d="M8 8.5h8M8 11.5h5"/>'),
   // A tag pointing left, at a price.
   pricelabel: svg('<path d="M2.5 12l5-6.5h13.5v13H7.5z"/><path d="M11 10h7M11 14h5"/>'),
+  // Group 2 (our own): the median from its start, the prongs through B and C, and B–C.
+  pitchfork: svg('<path d="M3 17.3L21 8.3"/><path d="M8 8l13-6.5M13 19l8-4"/><path d="M8 8l5 11"/>'),
+  // The middle line and the dashed lines two deviations above and below.
+  regression: svg('<path d="M3 15L21 7"/><path d="M3 20L21 12M3 10L21 2" stroke-dasharray="2 2.2"/>'),
+  // Parallel lines at widening gaps.
+  fibchannel: svg('<path d="M3 21l18-7.2M3 17l18-7.2M3 14.5l18-7.2M3 10l18-7.2"/>'),
+  // Vertical lines at the Fibonacci numbers' spacing.
+  fibtime: svg('<path d="M3 4v16M5.5 4v16M8.5 4v16M13.5 4v16M21 4v16"/>'),
+  // The move (dashed), then the time lines measured from it.
+  fibtimeext: svg('<path d="M2.5 18l3.5-8 3 5" stroke-dasharray="2 2"/><path d="M12 4v16M15 4v16M17.5 4v16M21 4v16"/>'),
+  circle: svg('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="1.2"/>'),
+  ellipse: svg('<ellipse cx="12" cy="12" rx="9.5" ry="6.5"/>'),
+  triangle: svg('<path d="M4 19.5L12 5l8 14.5z"/>'),
+  rotrect: svg('<path d="M3.5 14L13 4.5l7.5 7.5-9.5 9.5z"/>'),
+  // Five waves up, three down.
+  elliottimpulse: svg('<path d="M2 20l4-7 3 3 5-11 3 5 5-6"/>'),
+  elliottcorrection: svg('<path d="M3 4l6 10 4-5 8 11"/>'),
+  // The legs, with the dashed lines their ratios are written on.
+  xabcd: svg('<path d="M2 18L7 5l5 9 4-6 6 12"/><path d="M2 18l10-4 10 6" stroke-dasharray="2 2"/>'),
+  abcd: svg('<path d="M3 5l6 12 5-7 7 11"/><path d="M3 5l11 5M9 17l12 4" stroke-dasharray="2 2"/>'),
   brush: svg('<path d="M20.5 3.5 11 13"/><path d="M11 13c-1.9-1.4-4.7-.6-5.4 1.6-.5 1.7-1.2 3.3-3.1 4.2 2.6 1.6 6.4 1.4 8.2-.6 1.2-1.4 1.3-3.6.3-5.2z"/>'),
   more: '<svg viewBox="0 0 6 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5L4.5 5l-3 3.5"/></svg>',
   vline: svg('<path d="M12 3v18"/><circle cx="12" cy="12" r="1.6"/>'),
@@ -116,8 +136,21 @@ export const TOOLS: readonly ToolDef[] = [
   { id: 'cross', title: t('drawings.toolCross'), key: 'KeyC' },
   { id: 'fib', title: t('drawings.toolFib'), key: 'KeyF' },
   { id: 'fibext', title: t('drawings.toolFibext') },
+  { id: 'fibchannel', title: t('drawings.toolFibchannel') },
+  { id: 'fibtime', title: t('drawings.toolFibtime') },
+  { id: 'fibtimeext', title: t('drawings.toolFibtimeext') },
   { id: 'channel', title: t('drawings.toolChannel') },
+  { id: 'regression', title: t('drawings.toolRegression') },
+  { id: 'pitchfork', title: t('drawings.toolPitchfork') },
+  { id: 'xabcd', title: t('drawings.toolXabcd') },
+  { id: 'abcd', title: t('drawings.toolAbcd') },
+  { id: 'elliottimpulse', title: t('drawings.toolElliottimpulse') },
+  { id: 'elliottcorrection', title: t('drawings.toolElliottcorrection') },
   { id: 'rect', title: t('drawings.toolRect'), key: 'KeyR' },
+  { id: 'rotrect', title: t('drawings.toolRotrect') },
+  { id: 'circle', title: t('drawings.toolCircle') },
+  { id: 'ellipse', title: t('drawings.toolEllipse') },
+  { id: 'triangle', title: t('drawings.toolTriangle') },
   { id: 'brush', title: t('drawings.toolBrush'), key: 'KeyB' },
   { id: 'highlighter', title: t('drawings.toolHighlighter') },
   { id: 'long', title: t('drawings.toolLong'), key: 'KeyL' },
@@ -148,8 +181,10 @@ export function toolDef(id: ToolId): ToolDef {
 export const TOOL_GROUPS: readonly (readonly ToolId[])[] = [
   ['cursor'],
   ['trend', 'ray', 'extended', 'arrow', 'path', 'hline', 'hray', 'vline', 'cross'],
-  ['fib', 'fibext', 'channel'],
-  ['rect'],
+  ['fib', 'fibext', 'fibchannel', 'fibtime', 'fibtimeext', 'channel', 'regression', 'pitchfork'],
+  // Patterns, after the Fibonacci tools as in TradingView.
+  ['xabcd', 'abcd', 'elliottimpulse', 'elliottcorrection'],
+  ['rect', 'rotrect', 'circle', 'ellipse', 'triangle'],
   ['brush', 'highlighter'],
   ['long', 'short', 'pricerange', 'daterange', 'dprange', 'vprofile', 'avprofile', 'avwap', 'measure'],
   ['text', 'note', 'callout', 'pricelabel', 'arrowup', 'arrowdown'],

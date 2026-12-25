@@ -1,5 +1,6 @@
 import type { ChartController } from '../chart/ChartController';
 import { firstBarFrom } from './anchoredVwap';
+import { regressionTrend, rotatedCorners } from './group2';
 import type { Drawing, Point } from './model';
 import type { Candle } from '../types';
 
@@ -38,6 +39,17 @@ export function handlesOf(
         { part: 'side4', point: { time: t, price: d.p2.price } },
       ];
     }
+    case 'ellipse': {
+      // On the ellipse: the middle of each side of its box.
+      const t = midTime(d.p1.time, d.p2.time);
+      const price = (d.p1.price + d.p2.price) / 2;
+      return [
+        { part: 'side1', point: { time: d.p1.time, price } },
+        { part: 'side2', point: { time: d.p2.time, price } },
+        { part: 'side3', point: { time: t, price: d.p1.price } },
+        { part: 'side4', point: { time: t, price: d.p2.price } },
+      ];
+    }
     case 'trend':
     case 'ray':
     case 'extended':
@@ -48,6 +60,9 @@ export function handlesOf(
     case 'dprange':
     case 'vprofile':
     case 'callout':
+    case 'regression':
+    case 'fibtime':
+    case 'circle':
       return [
         { part: 'p1', point: d.p1 },
         { part: 'p2', point: d.p2 },
@@ -62,7 +77,22 @@ export function handlesOf(
     case 'pricelabel':
       return [{ part: 'p', point: d.p }];
     case 'path':
+    case 'pitchfork':
+    case 'fibtimeext':
+    case 'triangle':
+    case 'rotrect':
+    case 'elliottimpulse':
+    case 'elliottcorrection':
+    case 'xabcd':
+    case 'abcd':
       return d.points.map((point, i) => ({ part: `n${i}` as const, point }));
+    case 'fibchannel':
+      return [
+        { part: 'p1', point: d.p1 },
+        { part: 'p2', point: d.p2 },
+        { part: 'c1', point: { time: d.p1.time, price: d.p1.price + d.offset } },
+        { part: 'c2', point: { time: d.p2.time, price: d.p2.price + d.offset } },
+      ];
     case 'fibext':
       return [
         { part: 'p1', point: d.p1 },
@@ -110,12 +140,42 @@ export function handlesOnScreen(
     const y = cc.priceToY(c ? (c.high + c.low + c.close) / 3 : d.p.price);
     return x === null || y === null ? [] : [{ part: 'p', x, y }];
   }
+  if (d.type === 'regression' && cc.candlesView) {
+    // On the line's ends, wherever the points' prices are.
+    const candles = cc.candlesView();
+    const r = regressionTrend(candles, d.p1.time, d.p2.time);
+    if (r) {
+      const first = d.p1.time <= d.p2.time;
+      const ends = [
+        { part: (first ? 'p1' : 'p2') as HandlePart, time: candles[r.from].time, price: r.start },
+        { part: (first ? 'p2' : 'p1') as HandlePart, time: candles[r.to].time, price: r.end },
+      ];
+      for (const e of ends) {
+        const x = cc.timeToX(e.time);
+        const y = cc.priceToY(e.price);
+        if (x !== null && y !== null) out.push({ part: e.part, x, y });
+      }
+      return out;
+    }
+  }
+  if (d.type === 'rotrect') {
+    // Its first side's ends, and the middle of the side across from it.
+    const [a, b, c] = d.points.map((p) => ({ x: cc.timeToX(p.time), y: cc.priceToY(p.price) }));
+    if (!a || !b || !c || [a, b, c].some((p) => p.x === null || p.y === null)) return out;
+    const A = a as { x: number; y: number };
+    const B = b as { x: number; y: number };
+    const corners = rotatedCorners(A, B, c as { x: number; y: number });
+    out.push({ part: 'n0', ...A }, { part: 'n1', ...B });
+    if (corners) out.push({ part: 'n2', x: (corners[2].x + corners[3].x) / 2, y: (corners[2].y + corners[3].y) / 2 });
+    return out;
+  }
   for (const h of handlesOf(d, (a, b) => cc.midTime(a, b))) {
     const x = cc.timeToX(h.point.time);
     const y = cc.priceToY(h.point.price);
     if (x !== null && y !== null) out.push({ part: h.part, x, y });
   }
-  if (d.type !== 'rect') return out;
+  if (d.type !== 'rect' && d.type !== 'ellipse') return out;
+  if (d.type === 'ellipse') return out;
   const corner = (part: HandlePart) => out.find((h) => h.part === part);
   const p1 = corner('p1');
   const p2 = corner('p2');
@@ -143,6 +203,14 @@ export function moveHandle(d: Drawing, part: HandlePart, pt: Point): Drawing {
         case 'side4': return { ...d, p2: { ...d.p2, price: pt.price } };
         default: return d;
       }
+    case 'ellipse':
+      switch (part) {
+        case 'side1': return { ...d, p1: { ...d.p1, time: pt.time } };
+        case 'side2': return { ...d, p2: { ...d.p2, time: pt.time } };
+        case 'side3': return { ...d, p1: { ...d.p1, price: pt.price } };
+        case 'side4': return { ...d, p2: { ...d.p2, price: pt.price } };
+        default: return d;
+      }
     case 'trend':
     case 'ray':
     case 'extended':
@@ -153,6 +221,9 @@ export function moveHandle(d: Drawing, part: HandlePart, pt: Point): Drawing {
     case 'dprange':
     case 'vprofile':
     case 'callout':
+    case 'regression':
+    case 'fibtime':
+    case 'circle':
       return part === 'p1' ? { ...d, p1: pt } : part === 'p2' ? { ...d, p2: pt } : d;
     case 'hray':
     case 'cross':
@@ -163,7 +234,15 @@ export function moveHandle(d: Drawing, part: HandlePart, pt: Point): Drawing {
     case 'note':
     case 'pricelabel':
       return part === 'p' ? { ...d, p: pt } : d;
-    case 'path': {
+    case 'path':
+    case 'pitchfork':
+    case 'fibtimeext':
+    case 'triangle':
+    case 'rotrect':
+    case 'elliottimpulse':
+    case 'elliottcorrection':
+    case 'xabcd':
+    case 'abcd': {
       const i = part.startsWith('n') ? Number(part.slice(1)) : -1;
       if (!(i >= 0 && i < d.points.length)) return d;
       return { ...d, points: d.points.map((p, k) => (k === i ? pt : p)) };
@@ -171,6 +250,7 @@ export function moveHandle(d: Drawing, part: HandlePart, pt: Point): Drawing {
     case 'fibext':
       return part === 'p1' ? { ...d, p1: pt } : part === 'p2' ? { ...d, p2: pt } : part === 'p3' ? { ...d, p3: pt } : d;
     case 'channel':
+    case 'fibchannel':
       // The base line's ends move freely; the parallel line's ends only change the width.
       if (part === 'p1') return { ...d, p1: pt };
       if (part === 'p2') return { ...d, p2: pt };
@@ -222,6 +302,11 @@ export function moveWhole(d: Drawing, shiftTime: (t: number) => number, dPrice: 
     case 'vprofile':
     case 'channel':
     case 'callout':
+    case 'regression':
+    case 'fibtime':
+    case 'circle':
+    case 'ellipse':
+    case 'fibchannel':
       return { ...d, p1: shift(d.p1), p2: shift(d.p2) };
     case 'avwap':
     case 'avprofile':
@@ -232,6 +317,14 @@ export function moveWhole(d: Drawing, shiftTime: (t: number) => number, dPrice: 
       return { ...d, p: shift(d.p) };
     case 'path':
     case 'highlighter':
+    case 'pitchfork':
+    case 'fibtimeext':
+    case 'triangle':
+    case 'rotrect':
+    case 'elliottimpulse':
+    case 'elliottcorrection':
+    case 'xabcd':
+    case 'abcd':
       return { ...d, points: d.points.map(shift) };
     case 'fibext':
       return { ...d, p1: shift(d.p1), p2: shift(d.p2), p3: shift(d.p3) };
@@ -309,6 +402,17 @@ export function insideChannel(
   if (px < Math.min(a.x, b.x) || px > Math.max(a.x, b.x)) return false;
   const base = a.x === b.x ? a.y : a.y + ((b.y - a.y) * (px - a.x)) / (b.x - a.x);
   return py >= Math.min(base, base + dy) && py <= Math.max(base, base + dy);
+}
+
+/** Whether (px, py) lies inside a polygon on screen (even-odd rule). */
+export function insidePolygon(px: number, py: number, pts: readonly { x: number; y: number }[]): boolean {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const a = pts[i];
+    const b = pts[j];
+    if (a.y > py !== b.y > py && px < ((b.x - a.x) * (py - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
 }
 
 /** Whether the segment (x1,y1)→(x2,y2) touches the rectangle (Liang–Barsky clipping). */

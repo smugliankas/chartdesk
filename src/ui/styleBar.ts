@@ -12,8 +12,15 @@ import {
   FIB_LEVELS,
   fibChoices,
   fibLevelsOf,
-  isFib,
+  hasLevels,
+  hasTrendLineOption,
   fibShowsTrendLine,
+  FIB_CHANNEL_LEVELS,
+  FIB_TIME_LEVELS,
+  FIB_TIME_EXT_LEVELS,
+  PITCHFORK_LEVELS,
+  PITCHFORK_VARIANTS,
+  type PitchforkVariant,
   FONT_SIZES,
   hasInfoOption,
   HIGHLIGHTER_WIDTH,
@@ -355,15 +362,16 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
   levelsMenu.className = 'levels-menu hidden';
   bar.append(levelsMenu);
 
-  // Every level either kind offers; only the drawing's own kind's show (an extension has more).
+  // Every level any kind offers; only the drawing's own kind's show (an extension has more).
   const levelChecks = new Map<number, { label: HTMLLabelElement; box: HTMLInputElement }>();
-  for (const level of [...new Set([...FIB_LEVELS, ...FIB_EXT_LEVELS])].sort((x, y) => x - y)) {
+  const allLevels = [...FIB_LEVELS, ...FIB_EXT_LEVELS, ...FIB_CHANNEL_LEVELS, ...FIB_TIME_LEVELS, ...FIB_TIME_EXT_LEVELS, ...PITCHFORK_LEVELS];
+  for (const level of [...new Set(allLevels)].sort((x, y) => x - y)) {
     const label = document.createElement('label');
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.addEventListener('change', () => {
       const d = drawings.styleTarget;
-      if (!d || !isFib(d)) return;
+      if (!d || !hasLevels(d)) return;
       const set = new Set(fibLevelsOf(d));
       if (box.checked) set.add(level);
       else set.delete(level);
@@ -501,7 +509,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
       // A small picture of the template: a box for boxes, a line for the rest, in its color
       // (or the text color when that color would vanish on the menu, e.g. black on dark).
       const sample = document.createElement('span');
-      const isBox = d.type === 'rect' || d.type === 'channel';
+      const isBox = fillOf(d) !== undefined || styleSupport(d.type).fill;
       sample.className = 'template-sample' + (isBox ? ' box' : '');
       const css = getComputedStyle(document.body);
       const color = readable(tpl.style.color ?? d.color, css.getPropertyValue('--panel').trim(), css.getPropertyValue('--text').trim());
@@ -605,6 +613,21 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
   fontSelect.addEventListener('change', () => drawings.setStyle({ fontSize: Number(fontSelect.value) }));
   fontGroup.append(fontSelect);
   enhanceSelect(fontSelect);
+
+  // --- pitchfork: where its median line starts ---------------------------------
+  const VARIANT_NAMES: Record<PitchforkVariant, string> = {
+    original: t('drawings.variantOriginal'),
+    schiff: t('drawings.variantSchiff'),
+    modified: t('drawings.variantModified'),
+  };
+  const variantGroup = group();
+  const variantSelect = document.createElement('select');
+  variantSelect.title = t('drawings.pitchforkStyle');
+  variantSelect.name = 'variant';
+  for (const v of PITCHFORK_VARIANTS) variantSelect.append(new Option(VARIANT_NAMES[v], v));
+  variantSelect.addEventListener('change', () => drawings.setStyle({ variant: variantSelect.value as PitchforkVariant }));
+  variantGroup.append(variantSelect);
+  enhanceSelect(variantSelect);
 
   // --- alert (horizontal and sloped lines) --------------------------------------
   const alertGroup = group();
@@ -710,6 +733,10 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     midButton.classList.toggle('active', rects.length > 0 && rects.every((t) => t.type === 'rect' && t.midLine));
     profileGroup.classList.toggle('hidden', !support.profile);
     if (!support.profile) profileMenu.classList.add('hidden');
+    const forks = targets.filter((x) => x.type === 'pitchfork');
+    variantGroup.classList.toggle('hidden', forks.length === 0);
+    const fork = forks[0];
+    if (fork && fork.type === 'pitchfork') variantSelect.value = fork.variant ?? 'original';
     fontGroup.classList.toggle('hidden', !support.font);
     labelGroup.classList.toggle('hidden', !support.label);
     if (!support.label) labelMenu.classList.add('hidden');
@@ -719,7 +746,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     lockButton.classList.toggle('active', allLocked);
     lockButton.dataset.tip = t(allLocked ? 'drawings.unlock' : many ? 'drawings.lockMany' : 'drawings.lockOne');
     lockButton.removeAttribute('title');
-    for (const g of [colorGroup, zoneGroup, profileGroup, widthGroup, thickGroup, lineStyleGroup, midGroup, infoGroup, arrowEndGroup, bandsGroup, fibGroup, tfGroup, fontGroup, labelGroup, templateGroup]) g.classList.toggle('locked', allLocked);
+    for (const g of [colorGroup, zoneGroup, profileGroup, widthGroup, thickGroup, lineStyleGroup, midGroup, infoGroup, arrowEndGroup, bandsGroup, fibGroup, variantGroup, tfGroup, fontGroup, labelGroup, templateGroup]) g.classList.toggle('locked', allLocked);
     if (!support.fib) levelsMenu.classList.add('hidden');
 
     const limited = !!d.timeframes;
@@ -787,19 +814,24 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     }
     syncMenuButtons();
     if (!templateMenu.classList.contains('hidden')) renderTemplates();
-    if (isFib(d)) {
+    if (hasLevels(d)) {
       const shown = new Set(fibLevelsOf(d));
       const choices = new Set(fibChoices(d.type));
       for (const [level, { label, box }] of levelChecks) {
         label.classList.toggle('hidden', !choices.has(level));
         box.checked = shown.has(level);
       }
-      trendBox.checked = fibShowsTrendLine(d);
+      // A channel or a pitchfork has no trend line to turn off.
+      const trend = hasTrendLineOption(d.type);
+      trendLabel.classList.toggle('hidden', !trend);
+      if (trend && d.type !== 'fibchannel' && d.type !== 'pitchfork') trendBox.checked = fibShowsTrendLine(d);
+      levelsButton.dataset.tip = t(trend ? 'drawings.levels' : 'drawings.levelsOnly');
+      levelsButton.removeAttribute('title');
     }
   };
 }
 
 /** The inside color a box has of its own, if any. */
 function fillOf(d: Drawing): string | undefined {
-  return d.type === 'rect' || d.type === 'channel' ? d.fillColor : undefined;
+  return styleSupport(d.type).fill && 'fillColor' in d ? d.fillColor : undefined;
 }

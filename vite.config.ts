@@ -40,10 +40,14 @@ export default defineConfig({
     assetsInlineLimit: (file) => (/(node_modules\/cryptocurrency-icons|src\/symbols\/flags)\//.test(file) ? false : undefined),
     // The chart library is its own file, next to the app's script: each stays under Vite's
     // 500 kB warning, and an app-only change leaves the library's file (and its cache) alone.
+    // So are the UI texts of every language (src/i18n/<language>/), which change apart from the code.
     rolldownOptions: {
       output: {
         codeSplitting: {
-          groups: [{ name: 'lightweight-charts', test: /node_modules[\\/](lightweight-charts|fancy-canvas)[\\/]/ }],
+          groups: [
+            { name: 'lightweight-charts', test: /node_modules[\\/](lightweight-charts|fancy-canvas)[\\/]/ },
+            { name: 'texts', test: /src[\\/]i18n[\\/][a-z]{2}[\\/]/ },
+          ],
         },
       },
     },

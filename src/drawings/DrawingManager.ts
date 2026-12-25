@@ -2,7 +2,7 @@ import { readable } from '../chart/appearance';
 import type { ChartController } from '../chart/ChartController';
 import { modifierHeld } from '../platform';
 import { DrawingsPrimitive, type DrawingSource } from './DrawingsPrimitive';
-import { distToPolyline, distToSegment, extendSegment, handlesOnScreen, insideChannel, moveHandle, moveWhole, segmentCrossesRect, simplify, type Part } from './geometry';
+import { distToPolyline, distToSegment, extendSegment, handlesOnScreen, insideChannel, insidePolygon, moveHandle, moveWhole, segmentCrossesRect, simplify, type Part } from './geometry';
 import {
   DEFAULT_COLORS,
   DEFAULT_FONT_SIZE,
@@ -17,7 +17,15 @@ import {
   fibPrice,
   fibShowsTrendLine,
   hasInfoOption,
+  hasLevels,
+  hasTrendLineOption,
   HIGHLIGHTER_WIDTH,
+  isMultiPointType,
+  POINT_COUNTS,
+  type MultiPointDrawing,
+  type MultiPointType,
+  type FibChannel,
+  type LeveledDrawing,
   isOnePointType,
   isStrokeType,
   isStraightLineType,
@@ -123,6 +131,8 @@ export class DrawingManager implements DrawingSource {
   private stroke: Point[] | null = null;
   /** A path being clicked out: its points so far (the last leg follows the mouse). */
   private pathPoints: Point[] | null = null;
+  /** A drawing of a fixed number of points (pitchfork, triangle, patterns…) being clicked out: its points so far. */
+  private clicks: Point[] | null = null;
   /** The stroke drawn last while the brush is on (nothing is selected then): delete removes it. */
   private lastStroke: string | null = null;
   private measuring = false;
@@ -238,7 +248,7 @@ export class DrawingManager implements DrawingSource {
     if (held === this.magnetHeld) return;
     this.magnetHeld = held;
     this.syncCrosshairMagnet();
-    if (this.pending || this.pathPoints || this.measuring || this.drag) this.redraw();
+    if (this.pending || this.pathPoints || this.clicks || this.measuring || this.drag) this.redraw();
   }
 
   private onModifierKey = (e: KeyboardEvent): void => {
@@ -410,6 +420,7 @@ export class DrawingManager implements DrawingSource {
     this.lastStroke = null;
     this.pending = null;
     this.pathPoints = null;
+    this.clicks = null;
     this.baseLine = null;
     this.preview = null;
     this.measuring = false;
@@ -440,6 +451,7 @@ export class DrawingManager implements DrawingSource {
       this.selectedId = null;
       this.pending = null;
       this.pathPoints = null;
+      this.clicks = null;
       this.baseLine = null;
       this.preview = null;
       this.measure = null;
@@ -477,7 +489,7 @@ export class DrawingManager implements DrawingSource {
    * no menu (its cover would catch the mouse and leave the preview stuck halfway).
    */
   get isBusy(): boolean {
-    return this.pending !== null || this.pathPoints !== null || this.baseLine !== null || this.stroke !== null || this.measuring || this.drag !== null;
+    return this.pending !== null || this.pathPoints !== null || this.clicks !== null || this.baseLine !== null || this.stroke !== null || this.measuring || this.drag !== null;
   }
 
   /** Whether Esc has something to cancel here: a tool in use, a selection, a ruler, text being edited. */
@@ -488,6 +500,7 @@ export class DrawingManager implements DrawingSource {
       this.measure !== null ||
       this.pending !== null ||
       this.pathPoints !== null ||
+      this.clicks !== null ||
       this.baseLine !== null ||
       this.stroke !== null ||
       this.textEditor !== null
@@ -839,8 +852,8 @@ export class DrawingManager implements DrawingSource {
     return { id: newId(), type, ...this.styleFor(type), p1, p2 };
   }
 
-  /** A channel on `base`, as wide as needed to pass through the point at (x, y). */
-  private makeChannel(base: { p1: Point; p2: Point }, x: number, y: number): ParallelChannel {
+  /** A channel (or Fibonacci channel) on `base`, as wide as needed to pass through the point at (x, y). */
+  private makeChannel(base: { p1: Point; p2: Point }, x: number, y: number, type: 'channel' | 'fibchannel' = 'channel'): ParallelChannel | FibChannel {
     let offset = 0;
     const a = this.xy(base.p1);
     const b = this.xy(base.p2);
@@ -850,7 +863,12 @@ export class DrawingManager implements DrawingSource {
       const basePrice = this.cc.yToPrice(baseY);
       if (basePrice !== null) offset = price - basePrice;
     }
-    return { id: newId(), type: 'channel', ...this.styleFor('channel'), p1: base.p1, p2: base.p2, offset };
+    return { id: newId(), type, ...this.styleFor(type), p1: base.p1, p2: base.p2, offset } as ParallelChannel | FibChannel;
+  }
+
+  /** A drawing of a fixed number of points from the points clicked so far (fewer while it is being drawn). */
+  private makeMulti(type: MultiPointType, points: Point[]): MultiPointDrawing {
+    return { id: newId(), type, ...this.styleFor(type), points } as MultiPointDrawing;
   }
 
   /** A Fibonacci extension of the move `base`, measured from `p3`. */
@@ -1142,6 +1160,35 @@ export class DrawingManager implements DrawingSource {
         const { width, height } = measureText(d.text, d.fontSize ?? DEFAULT_FONT_SIZE);
         return x >= p.x && x <= p.x + width && y >= p.y && y <= p.y + height;
       }
+      case 'pitchfork': {
+        const lines = this.primitive.forkScreen(d);
+        if (!lines) return distToPolyline(x, y, this.primitive.pointsOnScreen(d.points)) <= LINE_TOLERANCE;
+        if (lines.some((l) => distToSegment(x, y, l.x1, l.y1, l.x2, l.y2) <= LINE_TOLERANCE)) return true;
+        // Anywhere between its outermost lines, as a channel.
+        const outer = Math.max(...lines.map((l) => l.level));
+        const up = lines.find((l) => l.level === outer && l.side === 1);
+        const down = lines.find((l) => l.level === outer && l.side === -1);
+        return !!up && !!down && insidePolygon(x, y, [{ x: up.x1, y: up.y1 }, { x: up.x2, y: up.y2 }, { x: down.x2, y: down.y2 }, { x: down.x1, y: down.y1 }]);
+      }
+      case 'fibtimeext': {
+        const pts = this.primitive.pointsOnScreen(d.points);
+        if (fibShowsTrendLine(d) && distToPolyline(x, y, pts) <= LINE_TOLERANCE) return true;
+        return this.primitive.fibTimeScreen(d).some((l) => Math.abs(l.x - x) <= LINE_TOLERANCE);
+      }
+      case 'triangle':
+      case 'rotrect': {
+        const pts = d.type === 'rotrect' ? this.primitive.rotrectScreen(d.points) : this.primitive.pointsOnScreen(d.points);
+        if (!pts || pts.length < 3) return false;
+        return insidePolygon(x, y, pts) || distToPolyline(x, y, [...pts, pts[0]]) <= LINE_TOLERANCE;
+      }
+      case 'elliottimpulse':
+      case 'elliottcorrection':
+      case 'xabcd':
+      case 'abcd': {
+        const pts = this.primitive.pointsOnScreen(d.points);
+        // The legs, and the labels just above or below the points.
+        return distToPolyline(x, y, pts) <= LINE_TOLERANCE || pts.some((p) => Math.abs(p.x - x) <= 10 && Math.abs(p.y - y) <= 26);
+      }
       case 'long':
       case 'short': {
         const x1 = this.cc.timeToX(d.entry.time);
@@ -1161,6 +1208,35 @@ export class DrawingManager implements DrawingSource {
       case 'trend':
       case 'arrow':
         return distToSegment(x, y, a.x, a.y, b.x, b.y) <= LINE_TOLERANCE;
+      case 'regression': {
+        const g = this.primitive.regressionScreen(d);
+        if (!g) return distToSegment(x, y, a.x, a.y, b.x, b.y) <= LINE_TOLERANCE;
+        const near = [g.mid, g.up, g.down].some((l) => distToSegment(x, y, l[0], l[1], l[2], l[3]) <= LINE_TOLERANCE);
+        return near || insidePolygon(x, y, [{ x: g.up[0], y: g.up[1] }, { x: g.up[2], y: g.up[3] }, { x: g.down[2], y: g.down[3] }, { x: g.down[0], y: g.down[1] }]);
+      }
+      case 'fibtime':
+        if (fibShowsTrendLine(d) && distToSegment(x, y, a.x, a.y, b.x, b.y) <= LINE_TOLERANCE) return true;
+        return this.primitive.fibTimeScreen(d).some((l) => Math.abs(l.x - x) <= LINE_TOLERANCE);
+      case 'fibchannel': {
+        const lines = this.primitive.fibChannelScreen(d);
+        if (lines.some((l) => distToSegment(x, y, l.x1, l.y1, l.x2, l.y2) <= LINE_TOLERANCE)) return true;
+        // Between its first and last level, as a channel.
+        if (lines.length < 2) return false;
+        const lo = lines[0];
+        const hi = lines[lines.length - 1];
+        return insidePolygon(x, y, [{ x: lo.x1, y: lo.y1 }, { x: lo.x2, y: lo.y2 }, { x: hi.x2, y: hi.y2 }, { x: hi.x1, y: hi.y1 }]);
+      }
+      case 'circle': {
+        const r = Math.hypot(b.x - a.x, b.y - a.y);
+        return Math.hypot(x - a.x, y - a.y) <= r + LINE_TOLERANCE;
+      }
+      case 'ellipse': {
+        const rx = Math.abs(b.x - a.x) / 2 + LINE_TOLERANCE;
+        const ry = Math.abs(b.y - a.y) / 2 + LINE_TOLERANCE;
+        const cx = (a.x + b.x) / 2;
+        const cy = (a.y + b.y) / 2;
+        return ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
+      }
       case 'channel': {
         const top = this.cc.priceToY(d.p1.price + d.offset);
         const dy = top === null ? 0 : top - a.y;
@@ -1307,17 +1383,30 @@ export class DrawingManager implements DrawingSource {
         this.preview = { ...make(''), id: 'preview' };
         return this.openTextEditor(pt, undefined, make, { x: 2, y: 2 }, this.styleFor('callout'));
       }
-      if (tool === 'channel') {
-        if (this.baseLine) return this.add(this.makeChannel(this.baseLine, x, y));
+      if (tool === 'channel' || tool === 'fibchannel') {
+        if (this.baseLine) return this.add(this.makeChannel(this.baseLine, x, y, tool));
         if (!this.pending) {
           this.pending = pt;
-          this.preview = { id: 'preview', type: 'channel', ...this.styleFor('channel'), p1: pt, p2: pt, offset: 0 };
+          this.preview = { ...this.makeChannel({ p1: pt, p2: pt }, x, y, tool), id: 'preview', offset: 0 };
         } else {
           const end = e.shiftKey ? (this.constrain(this.pending, x, y) ?? pt) : pt;
           this.baseLine = { p1: this.pending, p2: end };
           this.pending = null;
-          this.preview = this.makeChannel(this.baseLine, x, y);
+          this.preview = this.makeChannel(this.baseLine, x, y, tool);
         }
+        this.redraw();
+        return;
+      }
+      if (isMultiPointType(tool)) {
+        // One click per point; the last one finishes it.
+        const pts = [...(this.clicks ?? []), pt];
+        if (pts.length >= POINT_COUNTS[tool]) {
+          this.clicks = null;
+          this.preview = null;
+          return this.add(this.makeMulti(tool, pts));
+        }
+        this.clicks = pts;
+        this.preview = { ...this.makeMulti(tool, [...pts, pt]), id: 'preview' };
         this.redraw();
         return;
       }
@@ -1419,13 +1508,23 @@ export class DrawingManager implements DrawingSource {
       return;
     }
 
-    if (this.tool === 'channel' && (this.pending || this.baseLine)) {
-      if (this.baseLine) this.preview = this.makeChannel(this.baseLine, x, y);
+    const channelTool = this.tool === 'channel' || this.tool === 'fibchannel' ? this.tool : null;
+    if (channelTool && (this.pending || this.baseLine)) {
+      if (this.baseLine) this.preview = this.makeChannel(this.baseLine, x, y, channelTool);
       else if (this.pending) {
         const pt = e.shiftKey ? this.constrain(this.pending, x, y) : this.toPoint(x, y);
-        if (pt) this.preview = { id: 'preview', type: 'channel', ...this.styleFor('channel'), p1: this.pending, p2: pt, offset: 0 };
+        if (pt) this.preview = { ...this.makeChannel({ p1: this.pending, p2: pt }, x, y, channelTool), id: 'preview', offset: 0 };
       }
       this.redraw();
+      return;
+    }
+
+    if (this.clicks && isMultiPointType(this.tool)) {
+      const pt = this.toPoint(x, y);
+      if (pt) {
+        this.preview = { ...this.makeMulti(this.tool, [...this.clicks, pt]), id: 'preview' };
+        this.redraw();
+      }
       return;
     }
 
@@ -1664,6 +1763,36 @@ export class DrawingManager implements DrawingSource {
         const size = measureText(d.text, d.fontSize ?? DEFAULT_FONT_SIZE);
         return boxOverlap(p.x, p.y, p.x + size.width, p.y + size.height);
       }
+      case 'pitchfork': {
+        const lines = this.primitive.forkScreen(d);
+        if (lines) return lines.some((l) => segmentCrossesRect(l.x1, l.y1, l.x2, l.y2, left, top, right, bottom));
+        const pts = this.primitive.pointsOnScreen(d.points);
+        return pts.some((p, i) => (i === 0 ? xIn(p.x) && yIn(p.y) : seg(pts[i - 1], p)));
+      }
+      case 'fibtime':
+      case 'fibtimeext':
+        return this.primitive.fibTimeScreen(d).some((l) => xIn(l.x));
+      case 'regression': {
+        const g = this.primitive.regressionScreen(d);
+        if (!g) return false;
+        return [g.mid, g.up, g.down].some((l) => segmentCrossesRect(l[0], l[1], l[2], l[3], left, top, right, bottom));
+      }
+      case 'fibchannel':
+        return this.primitive.fibChannelScreen(d).some((l) => segmentCrossesRect(l.x1, l.y1, l.x2, l.y2, left, top, right, bottom));
+      case 'circle': {
+        const c = this.primitive.circleScreen(d);
+        return !!c && boxOverlap(c.x - c.r, c.y - c.r, c.x + c.r, c.y + c.r);
+      }
+      case 'triangle':
+      case 'rotrect':
+      case 'elliottimpulse':
+      case 'elliottcorrection':
+      case 'xabcd':
+      case 'abcd': {
+        const pts = (d.type === 'rotrect' ? this.primitive.rotrectScreen(d.points) : null) ?? this.primitive.pointsOnScreen(d.points);
+        const closed = d.type === 'triangle' || d.type === 'rotrect' ? [...pts, pts[0]] : pts;
+        return closed.some((p, i) => (i === 0 ? xIn(p.x) && yIn(p.y) : seg(closed[i - 1], p)));
+      }
       case 'long':
       case 'short': {
         const x1 = X(d.entry.time);
@@ -1748,6 +1877,11 @@ function inBox(x: number, y: number, b: { left: number; top: number; right: numb
   return x >= b.left - margin && x <= b.right + margin && y >= b.top - margin && y <= b.bottom + margin;
 }
 
+/** Kinds of drawing with a list of levels to pick from. */
+function isLeveledType(type: DrawingType): type is LeveledDrawing['type'] {
+  return hasLevels({ type } as Drawing);
+}
+
 /** Every look setting a drawing of this type can have, at its default. */
 function lookDefaults(type: DrawingType, color: string): DrawingStyle {
   const s = styleSupport(type);
@@ -1756,7 +1890,9 @@ function lookDefaults(type: DrawingType, color: string): DrawingStyle {
     ...(s.font ? { fontSize: DEFAULT_FONT_SIZE } : {}),
     ...(s.zones ? { profitColor: DEFAULT_PROFIT_COLOR, lossColor: DEFAULT_LOSS_COLOR } : {}),
     ...(s.fill ? { fillColor: color } : {}),
-    ...(s.fib && (type === 'fib' || type === 'fibext') ? { levels: [...fibDefaultLevels(type)], trendLine: true } : {}),
+    ...(s.fib && isLeveledType(type) ? { levels: [...fibDefaultLevels(type)] } : {}),
+    ...(hasTrendLineOption(type) ? { trendLine: true } : {}),
+    ...(type === 'pitchfork' ? { variant: 'original' as const } : {}),
     ...(s.label ? { labelPos: DEFAULT_LABEL_POS, labelSize: DEFAULT_LABEL_SIZE } : {}),
     ...(s.profile ? { ...PROFILE_DEFAULTS } : {}),
     ...(type === 'rect' ? { midLine: false } : {}),
@@ -1769,7 +1905,7 @@ function lookDefaults(type: DrawingType, color: string): DrawingStyle {
 
 /** The style properties a drawing has set (what a template keeps). */
 function styleOf(d: Drawing): DrawingStyle {
-  const keys = ['color', 'width', 'lineStyle', 'fontSize', 'profitColor', 'lossColor', 'fillColor', 'levels', 'trendLine', 'midLine', 'label', 'labelPos', 'labelSize', 'rows', 'valueArea', 'widthPct', 'upColor', 'downColor', 'info', 'arrowEnd', 'bands'] as const;
+  const keys = ['color', 'width', 'lineStyle', 'fontSize', 'profitColor', 'lossColor', 'fillColor', 'levels', 'trendLine', 'midLine', 'label', 'labelPos', 'labelSize', 'rows', 'valueArea', 'widthPct', 'upColor', 'downColor', 'info', 'arrowEnd', 'bands', 'variant'] as const;
   const out: Record<string, unknown> = {};
   for (const k of keys) {
     const v = (d as unknown as Record<string, unknown>)[k];
@@ -1795,7 +1931,8 @@ function drawingStyleFor(d: Drawing, patch: DrawingStyle): DrawingStyle {
   if (support.fill && patch.fillColor) clean.fillColor = patch.fillColor;
   if (support.fill && clean.color && !patch.fillColor && !(d as { fillColor?: string }).fillColor) clean.fillColor = d.color;
   if (support.fib && patch.levels) clean.levels = [...patch.levels].sort((x, y) => x - y);
-  if (support.fib && patch.trendLine !== undefined) clean.trendLine = patch.trendLine;
+  if (hasTrendLineOption(d.type) && patch.trendLine !== undefined) clean.trendLine = patch.trendLine;
+  if (d.type === 'pitchfork' && patch.variant) clean.variant = patch.variant;
   if (d.type === 'rect' && patch.midLine !== undefined) clean.midLine = patch.midLine;
   if (hasInfoOption(d.type) && patch.info !== undefined) clean.info = patch.info;
   if (d.type === 'path' && patch.arrowEnd !== undefined) clean.arrowEnd = patch.arrowEnd;

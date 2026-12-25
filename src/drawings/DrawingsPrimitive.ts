@@ -12,6 +12,7 @@ import type { VolumeProfile } from '../indicators/volumeProfile';
 import type { Candle, Timeframe } from '../types';
 import { anchoredVwap, type VwapLine } from './anchoredVwap';
 import { extendSegment, handlesOnScreen, segmentCrossesRect } from './geometry';
+import { fibTimeIndexes, labelAbove, patternLabels, patternRatios, pitchforkLines, regressionTrend, rotatedCorners, type Regression, type XY } from './group2';
 import { positionPath } from './positionPath';
 import { barsBetween, profileSettings, profileTimes, rangeProfile } from './rangeProfile';
 import {
@@ -46,6 +47,14 @@ import {
   type Position,
   type PriceLabel,
   type ProfileDrawing,
+  type Pitchfork,
+  type RegressionTrend,
+  type FibChannel,
+  type FibTimeZone,
+  type FibTimeExtension,
+  type PatternDrawing,
+  type Circle,
+  REGRESSION_DEVIATION,
 } from './model';
 import { t } from '../i18n';
 
@@ -306,6 +315,102 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
     return { box: { left, top: bottom - h, right: left + w, bottom }, tip, text, fontSize };
   }
 
+  // --- group 2: where things are on screen (shared with hit testing) ------------------
+
+  /** A drawing's points on screen, those that have a place. */
+  pointsOnScreen(points: readonly Point[]): XY[] {
+    return points.map((p) => this.xy(p)).filter((p): p is XY => p !== null);
+  }
+
+  /**
+   * A pitchfork's lines on screen, each from its start along the median's way to well past the
+   * pane's edge. Null until it has its three points.
+   */
+  forkScreen(d: Pitchfork): { level: number; side: number; x1: number; y1: number; x2: number; y2: number }[] | null {
+    const pts = this.pointsOnScreen(d.points);
+    if (pts.length < 3) return null;
+    const lines = pitchforkLines(d.variant ?? 'original', pts[0], pts[1], pts[2], fibLevelsOf(d));
+    if (!lines) return null;
+    const pane = this.cc.paneSize();
+    const reach = (pane.width + pane.height) * 4;
+    return lines.map((l) => {
+      const len = Math.hypot(l.dir.x, l.dir.y);
+      return { level: l.level, side: l.side, x1: l.from.x, y1: l.from.y, x2: l.from.x + (l.dir.x / len) * reach, y2: l.from.y + (l.dir.y / len) * reach };
+    });
+  }
+
+  /** Regression trends by drawing id, worked out again only when their bars or times change. */
+  private regressions = new Map<string, { key: string; candles: readonly Candle[]; r: Regression | null }>();
+
+  regressionOf(d: RegressionTrend): Regression | null {
+    const candles = this.cc.candlesView();
+    const n = candles.length;
+    const c = candles[n - 1];
+    const key = `${d.p1.time}:${d.p2.time}:${n}:${c?.time}:${c?.close}`;
+    const hit = this.regressions.get(d.id);
+    if (hit && hit.key === key && hit.candles === candles) return hit.r;
+    const r = regressionTrend(candles, d.p1.time, d.p2.time);
+    this.regressions.set(d.id, { key, candles, r });
+    return r;
+  }
+
+  /** A regression trend's middle line and its lines above and below, on screen (each [x1, y1, x2, y2]). */
+  regressionScreen(d: RegressionTrend): { mid: number[]; up: number[]; down: number[] } | null {
+    const r = this.regressionOf(d);
+    if (!r) return null;
+    const candles = this.cc.candlesView();
+    const x1 = this.cc.timeToX(candles[r.from].time);
+    const x2 = this.cc.timeToX(candles[r.to].time);
+    if (x1 === null || x2 === null) return null;
+    const at = (k: number): number[] | null => {
+      const y1 = this.cc.priceToY(r.start + k * r.dev);
+      const y2 = this.cc.priceToY(r.end + k * r.dev);
+      return y1 === null || y2 === null ? null : [x1, y1, x2, y2];
+    };
+    const mid = at(0);
+    const up = at(REGRESSION_DEVIATION);
+    const down = at(-REGRESSION_DEVIATION);
+    return mid && up && down ? { mid, up, down } : null;
+  }
+
+  /** A Fibonacci channel's level lines on screen, from p1's time to p2's. */
+  fibChannelScreen(d: FibChannel): { level: number; x1: number; y1: number; x2: number; y2: number }[] {
+    const out: { level: number; x1: number; y1: number; x2: number; y2: number }[] = [];
+    for (const level of fibLevelsOf(d)) {
+      const a = this.xy({ time: d.p1.time, price: d.p1.price + level * d.offset });
+      const b = this.xy({ time: d.p2.time, price: d.p2.price + level * d.offset });
+      if (a && b) out.push({ level, x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+    }
+    return out;
+  }
+
+  /** Where a Fibonacci time drawing's vertical lines are on screen. Empty until it has its points. */
+  fibTimeScreen(d: FibTimeZone | FibTimeExtension): { level: number; x: number }[] {
+    const [p1, p2, p3] = d.type === 'fibtime' ? [d.p1, d.p2, d.p1] : d.points;
+    if (!p1 || !p2 || !p3) return [];
+    const L = (t: number) => this.cc.timeToLogical(t);
+    const span = L(p2.time) - L(p1.time);
+    const out: { level: number; x: number }[] = [];
+    for (const { level, index } of fibTimeIndexes(L(p3.time), span, fibLevelsOf(d))) {
+      const x = this.cc.logicalToX(index);
+      if (x !== null) out.push({ level, x });
+    }
+    return out;
+  }
+
+  /** A circle's middle and radius on screen. */
+  circleScreen(d: Circle): { x: number; y: number; r: number } | null {
+    const a = this.xy(d.p1);
+    const b = this.xy(d.p2);
+    return a && b ? { x: a.x, y: a.y, r: Math.hypot(b.x - a.x, b.y - a.y) } : null;
+  }
+
+  /** A rotated rectangle's corners on screen (null until it has its three points). */
+  rotrectScreen(points: readonly Point[]): [XY, XY, XY, XY] | null {
+    const pts = this.pointsOnScreen(points);
+    return pts.length < 3 ? null : rotatedCorners(pts[0], pts[1], pts[2]);
+  }
+
   /** Fixed range volume profiles by drawing id, worked out again only when their bars or settings change. */
   private profiles = new Map<string, ProfileEntry>();
 
@@ -479,6 +584,40 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
         const t2 = Math.max(d.p1.time, d.p2.time, span.to);
         return overlaps(L(t1), L(t2) + 30, w.from, w.to) && overlaps(Math.min(...prices), Math.max(...prices), w.low, w.high);
       }
+      case 'pitchfork':
+        // Its lines reach out to the right of its points.
+        return Math.min(...d.points.map((p) => L(p.time))) <= w.to;
+      case 'fibtime':
+        return L(Math.min(d.p1.time, d.p2.time)) <= w.to;
+      case 'fibtimeext':
+        return Math.min(...d.points.map((p) => L(p.time))) <= w.to;
+      case 'regression':
+        return overlaps(L(d.p1.time), L(d.p2.time), w.from, w.to);
+      case 'fibchannel': {
+        const ends = fibLevelsOf(d).flatMap((l) => [d.p1.price + l * d.offset, d.p2.price + l * d.offset]);
+        return overlaps(L(d.p1.time), L(d.p2.time), w.from, w.to) && overlaps(Math.min(...ends, d.p1.price, d.p2.price), Math.max(...ends, d.p1.price, d.p2.price), w.low, w.high);
+      }
+      case 'circle':
+        // Round on screen, so its reach in bars and prices depends on the zoom: when unsure, yes.
+        return true;
+      case 'triangle':
+      case 'rotrect':
+      case 'elliottimpulse':
+      case 'elliottcorrection':
+      case 'xabcd':
+      case 'abcd': {
+        let t1 = Infinity, t2 = -Infinity, p1 = Infinity, p2 = -Infinity;
+        for (const p of d.points) {
+          t1 = Math.min(t1, p.time);
+          t2 = Math.max(t2, p.time);
+          p1 = Math.min(p1, p.price);
+          p2 = Math.max(p2, p.price);
+        }
+        // A rotated rectangle's far side, and labels, stick out a little.
+        const dt = (L(t2) - L(t1)) * 0.5 + 2;
+        const dp = (p2 - p1) * 0.5;
+        return overlaps(L(t1) - dt, L(t2) + dt, w.from, w.to) && overlaps(p1 - dp, p2 + dp, w.low, w.high);
+      }
       case 'vprofile': {
         if (!overlaps(L(d.p1.time), L(d.p2.time), w.from - 1, w.to + 1)) return false;
         const p = this.profileOf(d);
@@ -506,7 +645,7 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
       const size = { w: mediaSize.width, h: mediaSize.height };
       const w = this.viewWindow();
       // Profiles and VWAPs of deleted drawings go.
-      for (const cache of [this.profiles, this.vwaps]) {
+      for (const cache of [this.profiles, this.vwaps, this.regressions]) {
         for (const id of cache.keys()) if (id !== preview?.id && !drawings.some((d) => d.id === id)) cache.delete(id);
       }
       if (!hidden) {
@@ -804,6 +943,122 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
         }
         break;
       }
+
+      case 'pitchfork':
+        this.drawPitchfork(ctx, d, color);
+        break;
+
+      case 'regression': {
+        const g = this.regressionScreen(d);
+        if (!g) {
+          // Fewer than two bars between its times: its ends, while it is being drawn or selected.
+          const a = this.xy(d.p1);
+          const b = this.xy(d.p2);
+          if (selected && a && b) {
+            ctx.setLineDash([4, 4]);
+            line(ctx, a.x, a.y, b.x, b.y);
+          }
+          break;
+        }
+        ctx.globalAlpha = 0.08;
+        if (d.fillColor) ctx.fillStyle = d.fillColor;
+        ctx.beginPath();
+        ctx.moveTo(g.up[0], g.up[1]);
+        ctx.lineTo(g.up[2], g.up[3]);
+        ctx.lineTo(g.down[2], g.down[3]);
+        ctx.lineTo(g.down[0], g.down[1]);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = color;
+        ctx.globalAlpha = 1;
+        line(ctx, g.mid[0], g.mid[1], g.mid[2], g.mid[3]);
+        ctx.globalAlpha = 0.75;
+        line(ctx, g.up[0], g.up[1], g.up[2], g.up[3]);
+        line(ctx, g.down[0], g.down[1], g.down[2], g.down[3]);
+        ctx.globalAlpha = 1;
+        break;
+      }
+
+      case 'fibchannel': {
+        const lines = this.fibChannelScreen(d);
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'right';
+        for (const l of lines) {
+          line(ctx, l.x1, l.y1, l.x2, l.y2);
+          // The level at the line's left end, outside it.
+          const left = l.x1 <= l.x2 ? [l.x1, l.y1] : [l.x2, l.y2];
+          ctx.fillText(String(l.level), left[0] - 6, left[1]);
+        }
+        break;
+      }
+
+      case 'fibtime':
+      case 'fibtimeext': {
+        const pts = d.type === 'fibtime' ? this.pointsOnScreen([d.p1, d.p2]) : this.pointsOnScreen(d.points);
+        if (fibShowsTrendLine(d) && pts.length > 1) {
+          ctx.save();
+          ctx.lineWidth = 1;
+          ctx.setLineDash([4, 4]);
+          polyline(ctx, pts);
+          ctx.restore();
+        }
+        // The lines only once every point is placed (a trend-based one being drawn has two).
+        if (d.type === 'fibtimeext' && d.points.length < 3) break;
+        ctx.textBaseline = 'bottom';
+        ctx.textAlign = 'left';
+        // Left to right; a level's number is left out where it would run into the one before.
+        let free = -Infinity;
+        for (const { level, x } of [...this.fibTimeScreen(d)].sort((p, q) => p.x - q.x)) {
+          if (x < -10 || x > size.w + 10) continue;
+          line(ctx, x, 0, x, size.h);
+          if (x + 4 < free) continue;
+          ctx.fillText(String(level), x + 4, size.h - 6);
+          free = x + 4 + ctx.measureText(String(level)).width + 4;
+        }
+        break;
+      }
+
+      case 'circle':
+      case 'ellipse':
+      case 'triangle':
+      case 'rotrect': {
+        ctx.beginPath();
+        if (d.type === 'circle') {
+          const c = this.circleScreen(d);
+          if (!c) break;
+          ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+        } else if (d.type === 'ellipse') {
+          const a = this.xy(d.p1);
+          const b = this.xy(d.p2);
+          if (!a || !b) break;
+          ctx.ellipse((a.x + b.x) / 2, (a.y + b.y) / 2, Math.abs(b.x - a.x) / 2, Math.abs(b.y - a.y) / 2, 0, 0, Math.PI * 2);
+        } else {
+          // Being drawn, with fewer points than it needs: the sides so far.
+          const pts = d.type === 'rotrect' ? (this.rotrectScreen(d.points) ?? this.pointsOnScreen(d.points)) : this.pointsOnScreen(d.points);
+          if (pts.length < 2) break;
+          if (pts.length < 3) {
+            polyline(ctx, pts);
+            break;
+          }
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (const p of pts.slice(1)) ctx.lineTo(p.x, p.y);
+          ctx.closePath();
+        }
+        ctx.globalAlpha = 0.15;
+        if (d.fillColor) ctx.fillStyle = d.fillColor;
+        ctx.fill();
+        ctx.fillStyle = color;
+        ctx.globalAlpha = 1;
+        ctx.stroke();
+        break;
+      }
+
+      case 'elliottimpulse':
+      case 'elliottcorrection':
+      case 'xabcd':
+      case 'abcd':
+        this.drawPattern(ctx, d, color);
+        break;
 
       case 'text': {
         const p = this.xy(d.p);
@@ -1215,6 +1470,108 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
     const lh = textLineHeight(fontSize);
     const offset = (lh - fontSize) / 2;
     d.text.split('\n').forEach((l, i) => ctx.fillText(l, box.left + 2 + TEXT_PADDING, box.top + 2 + TEXT_PADDING + i * lh + offset));
+  }
+
+  /**
+   * A pitchfork: B–C, the median line from its start, and each level's two lines, the space
+   * between the outermost ones lightly filled. Being drawn (fewer than three points): the
+   * points so far joined.
+   */
+  private drawPitchfork(ctx: CanvasRenderingContext2D, d: Pitchfork, color: string): void {
+    const pts = this.pointsOnScreen(d.points);
+    const lines = this.forkScreen(d);
+    if (!lines) {
+      polyline(ctx, pts);
+      return;
+    }
+    const outer = Math.max(...lines.map((l) => l.level));
+    const up = lines.find((l) => l.level === outer && l.side === 1);
+    const down = lines.find((l) => l.level === outer && l.side === -1);
+    if (up && down) {
+      ctx.globalAlpha = 0.08;
+      if (d.fillColor) ctx.fillStyle = d.fillColor;
+      ctx.beginPath();
+      ctx.moveTo(up.x1, up.y1);
+      ctx.lineTo(up.x2, up.y2);
+      ctx.lineTo(down.x2, down.y2);
+      ctx.lineTo(down.x1, down.y1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 1;
+    }
+    // B–C across the levels' starts.
+    if (up && down) line(ctx, up.x1, up.y1, down.x1, down.y1);
+    for (const l of lines) {
+      // The median and the prongs (level 1) full, the other levels quieter.
+      ctx.globalAlpha = l.level === 0 || l.level === 1 ? 1 : 0.6;
+      line(ctx, l.x1, l.y1, l.x2, l.y2);
+    }
+    ctx.globalAlpha = 1;
+    // The median's start (it may not be one of the points: Schiff), dashed to A.
+    const o = lines[0];
+    if (Math.hypot(o.x1 - pts[0].x, o.y1 - pts[0].y) > 1) {
+      ctx.save();
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      line(ctx, pts[0].x, pts[0].y, o.x1, o.y1);
+      ctx.restore();
+    }
+  }
+
+  /**
+   * Elliott waves and harmonic patterns: the legs through the points, each point's label above a
+   * top and below a bottom, and for XABCD and ABCD the ratios on dashed lines (XABCD's two
+   * triangles lightly filled).
+   */
+  private drawPattern(ctx: CanvasRenderingContext2D, d: PatternDrawing, color: string): void {
+    const pts = d.points.map((p) => this.xy(p));
+    if (pts.some((p) => p === null) || pts.length === 0) return;
+    const xy = pts as XY[];
+    const prices = d.points.map((p) => p.price);
+    if (d.type === 'xabcd') {
+      ctx.globalAlpha = 0.12;
+      for (const tri of [[0, 1, 2], [2, 3, 4]]) {
+        if (tri[2] >= xy.length) continue;
+        ctx.beginPath();
+        ctx.moveTo(xy[tri[0]].x, xy[tri[0]].y);
+        ctx.lineTo(xy[tri[1]].x, xy[tri[1]].y);
+        ctx.lineTo(xy[tri[2]].x, xy[tri[2]].y);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    ctx.lineJoin = 'round';
+    polyline(ctx, xy);
+    // Ratios on dashed lines between the legs' ends.
+    for (const r of patternRatios(d.type, prices)) {
+      const a = xy[r.from];
+      const b = xy[r.to];
+      ctx.save();
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = 0.8;
+      ctx.setLineDash([4, 4]);
+      line(ctx, a.x, a.y, b.x, b.y);
+      ctx.restore();
+      label(ctx, r.ratio.toFixed(3), (a.x + b.x) / 2, (a.y + b.y) / 2, 'center', color);
+    }
+    const names = patternLabels(d.type);
+    const fontSize = d.fontSize ?? DEFAULT_FONT_SIZE;
+    ctx.setLineDash([]);
+    xy.forEach((p, i) => {
+      const name = names[i];
+      if (name) this.pointLabel(ctx, name, p, labelAbove(prices, i), fontSize, color);
+    });
+  }
+
+  /** A pattern point's label, just above or below it. */
+  private pointLabel(ctx: CanvasRenderingContext2D, text: string, p: XY, above: boolean, fontSize: number, color: string): void {
+    ctx.font = `600 ${textFont(fontSize)}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = above ? 'bottom' : 'top';
+    ctx.fillStyle = color;
+    ctx.fillText(text, p.x, p.y + (above ? -6 : 6));
   }
 
   private drawPosition(ctx: CanvasRenderingContext2D, d: Position, showInfo: boolean): void {

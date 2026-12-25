@@ -28,6 +28,8 @@ function detailOf(d: Drawing, formatPrice: (p: number) => string): string {
     case 'long':
     case 'short':
       return t('drawings.entry', { price: formatPrice(d.entry.price) });
+    case 'pitchfork':
+      return t(d.variant === 'schiff' ? 'drawings.variantSchiff' : d.variant === 'modified' ? 'drawings.variantModified' : 'drawings.variantOriginal');
     case 'pricerange': {
       const diff = d.p2.price - d.p1.price;
       return `${diff >= 0 ? '+' : '−'}${formatPrice(Math.abs(diff))}`;

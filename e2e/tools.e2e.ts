@@ -801,10 +801,11 @@ test('indicator settings come in titled cards, with switches for on and off', as
 // --- group 1 of TradingView's drawing tools -----------------------------------------------
 
 /** Picks a tool from its group's menu; groups by their place in the toolbar (TOOL_GROUPS). */
-async function pickFromGroup(app: Page, group: 'brush' | 'measure' | 'notes', name: string): Promise<void> {
-  const index = { brush: 4, measure: 5, notes: 6 }[group];
+async function pickFromGroup(app: Page, group: 'fib' | 'patterns' | 'shapes' | 'brush' | 'measure' | 'notes', name: string): Promise<void> {
+  const index = { fib: 2, patterns: 3, shapes: 4, brush: 5, measure: 6, notes: 7 }[group];
   await app.locator('#sidebar .tool-group').nth(index).locator('.tool-more').click();
-  await app.locator('.context-menu .context-item', { hasText: name }).first().click();
+  // The name as the menu starts it ("Rectangle" is not "Rotated rectangle").
+  await app.locator('.context-menu .context-item', { hasText: new RegExp(`^${name}`) }).first().click();
 }
 
 /** A style bar button by its name (the tooltips move a title to data-tip once pointed at). */
@@ -1031,9 +1032,9 @@ test('a tool starred in its menu shows in the favorites bar, a click there picks
   await expect(bar).toBeVisible();
   await expect(bar.locator('.fav-tool')).toHaveCount(1);
 
-  // A tool alone in its group (the rectangle) is starred from its right-click menu.
-  await app.locator('#sidebar .tool-group').nth(3).click({ button: 'right' });
-  await app.locator('.context-row', { hasText: 'Rectangle' }).locator('.context-star').click();
+  // The shapes' group (the rectangle's) is starred from its right-click menu too.
+  await app.locator('#sidebar .tool-group').nth(4).click({ button: 'right' });
+  await app.locator('.context-row', { hasText: /^Rectangle/ }).locator('.context-star').click();
   await app.keyboard.press('Escape');
   // In the toolbar's order.
   await expect(bar.locator('.fav-tool')).toHaveCount(2);
@@ -1042,7 +1043,7 @@ test('a tool starred in its menu shows in the favorites bar, a click there picks
   // One click picks the tool (the toolbar's button too); a second goes back to the cursor.
   await favorite('rect').click();
   await expect(favorite('rect')).toHaveClass(/active/);
-  await expect(app.locator('#sidebar .tool-group').nth(3).locator('.tool')).toHaveClass(/active/);
+  await expect(app.locator('#sidebar .tool-group').nth(4).locator('.tool')).toHaveClass(/active/);
   const area = await plotArea(app);
   await app.mouse.click(area.x + area.width * 0.3, area.y + area.height * 0.3);
   await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * 0.5);
@@ -1078,4 +1079,158 @@ test('a tool starred in its menu shows in the favorites bar, a click there picks
   await app.locator('.context-row', { hasText: 'Horizontal line' }).locator('.context-star').click();
   await app.keyboard.press('Escape');
   await expect(bar).toBeHidden();
+});
+
+// --- drawing tools, group 2 ---------------------------------------------------------------
+
+/** Clicks at shares of the chart's plot area. */
+async function clickAt(app: Page, ...points: [number, number][]): Promise<void> {
+  const area = await plotArea(app);
+  for (const [fx, fy] of points) await app.mouse.click(area.x + area.width * fx, area.y + area.height * fy);
+}
+
+test('a pitchfork from three clicks: its style switched to Schiff and its levels picked, kept after a reload', async ({ app }) => {
+  await pickFromGroup(app, 'fib', 'Pitchfork');
+  await clickAt(app, [0.2, 0.7], [0.35, 0.3]);
+  await showDrawingsList(app);
+  const rows = app.locator('#drawingsList .dl-name');
+  await expect(rows).toHaveCount(0); // two clicks are not enough
+  await clickAt(app, [0.45, 0.6]);
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Pitchfork');
+  await expect(app.locator('#drawingsList .dl-row').first()).toContainText('Original (Andrews)');
+
+  // Selected once drawn: its style, and its levels (no trend line to turn off).
+  const style = app.locator('#styleBar .select-box:has(select[name="variant"]) .select-button');
+  await expect(style).toHaveText('Original (Andrews)');
+  await style.click();
+  await app.getByRole('option', { name: 'Schiff', exact: true }).click();
+  await expect(style).toHaveText('Schiff');
+  await expect(app.locator('#drawingsList .dl-row').first()).toContainText('Schiff');
+  await barButton(app, 'Levels').click();
+  const menu = app.locator('#styleBar .levels-menu');
+  const level = (v: string) => menu.locator('label:not(.hidden)', { hasText: new RegExp(`^${v.replace('.', '\\.')}$`) }).locator('input');
+  await expect(level('0.5')).toBeChecked();
+  await expect(level('1')).toBeChecked();
+  await expect(level('0.25')).not.toBeChecked();
+  await expect(menu.locator('.levels-trend')).toBeHidden();
+  await level('0.25').check();
+  await app.keyboard.press('Escape');
+
+  await app.reload();
+  await expect(app.locator('.chart-panel.active .legend')).toContainText('BTCUSDT');
+  await showDrawingsList(app);
+  await expect(app.locator('#drawingsList .dl-row').first()).toContainText('Schiff');
+  await app.locator('#drawingsList .dl-name').first().click();
+  await barButton(app, 'Levels').click();
+  await expect(level('0.25')).toBeChecked();
+});
+
+test('the regression trend, Fibonacci channel, time zones and trend-based time from the Fibonacci group', async ({ app }) => {
+  await pickFromGroup(app, 'fib', 'Regression trend');
+  await clickAt(app, [0.2, 0.5], [0.45, 0.5]);
+  await pickFromGroup(app, 'fib', 'Fibonacci channel');
+  await clickAt(app, [0.5, 0.7], [0.7, 0.6], [0.7, 0.4]);
+  await pickFromGroup(app, 'fib', 'Fibonacci time zones');
+  await clickAt(app, [0.1, 0.2], [0.14, 0.2]);
+  // Its levels are the Fibonacci numbers, with the trend line between its points.
+  await barButton(app, 'Levels and trend line').click();
+  const menu = app.locator('#styleBar .levels-menu');
+  await expect(menu.locator('label:not(.hidden)', { hasText: /^13$/ }).locator('input')).toBeChecked();
+  await expect(menu.locator('.levels-trend')).toBeVisible();
+  await app.keyboard.press('Escape');
+  await pickFromGroup(app, 'fib', 'Trend-based Fibonacci time');
+  await clickAt(app, [0.6, 0.2], [0.65, 0.1]);
+  await showDrawingsList(app);
+  const rows = app.locator('#drawingsList .dl-name');
+  await expect(rows).toHaveCount(3);
+  await clickAt(app, [0.68, 0.25]);
+  await expect(rows).toHaveCount(4);
+  expect(await rows.allTextContents()).toEqual(['Trend-based Fibonacci time', 'Fibonacci time zones', 'Fibonacci channel', 'Regression trend']);
+
+  // A Fibonacci channel's levels have no trend line; the regression trend has a fill.
+  await rows.nth(2).click();
+  await barButton(app, 'Levels').click();
+  await expect(menu.locator('label:not(.hidden)', { hasText: /^4\.236$/ })).toHaveCount(1);
+  await expect(menu.locator('.levels-trend')).toBeHidden();
+  await app.keyboard.press('Escape');
+  await rows.nth(3).click();
+  await expect(barButton(app, 'Fill color')).toBeVisible();
+});
+
+test('shapes from the rectangle group: rotated rectangle, circle, ellipse, triangle, each picked by a click inside', async ({ app }) => {
+  await pickFromGroup(app, 'shapes', 'Rotated rectangle');
+  await clickAt(app, [0.1, 0.6], [0.25, 0.3], [0.28, 0.38]);
+  await pickFromGroup(app, 'shapes', 'Circle');
+  await clickAt(app, [0.42, 0.5], [0.48, 0.5]);
+  await pickFromGroup(app, 'shapes', 'Ellipse');
+  await clickAt(app, [0.55, 0.3], [0.7, 0.6]);
+  await pickFromGroup(app, 'shapes', 'Triangle');
+  await clickAt(app, [0.75, 0.7], [0.85, 0.3]);
+  await showDrawingsList(app);
+  const rows = app.locator('#drawingsList .dl-name');
+  await expect(rows).toHaveCount(3); // the triangle needs a third click
+  await clickAt(app, [0.95, 0.7]);
+  await expect(rows).toHaveCount(4);
+  // The group's button shows the triangle now, for the next time.
+  await expect(app.locator('#sidebar .tool[data-tip^="Triangle"]')).toHaveCount(1);
+
+  // A click inside each selects it (its row lights up), with its border and fill colors.
+  const selected = app.locator('#drawingsList .dl-row.current .dl-name');
+  for (const [at, name] of [
+    [[0.2, 0.45], 'Rotated rectangle'],
+    [[0.44, 0.5], 'Circle'],
+    [[0.62, 0.45], 'Ellipse'],
+    [[0.85, 0.6], 'Triangle'],
+  ] as [[number, number], string][]) {
+    await app.keyboard.press('Escape');
+    await clickAt(app, at);
+    await expect(selected).toHaveText(name);
+    await expect(barButton(app, 'Fill color')).toBeVisible();
+  }
+  // Outside them, nothing.
+  await clickAt(app, [0.35, 0.9]);
+  await expect(selected).toHaveCount(0);
+});
+
+test('Elliott waves and harmonic patterns are clicked out point by point; Esc drops one half drawn', async ({ app }) => {
+  // Each has a star in its menu, for the favorites bar.
+  await app.locator('#sidebar .tool-group').nth(3).locator('.tool-more').click();
+  await expect(app.locator('.context-menu .context-star')).toHaveCount(4);
+  await app.keyboard.press('Escape');
+
+  await pickFromGroup(app, 'patterns', 'XABCD pattern');
+  await clickAt(app, [0.05, 0.8], [0.12, 0.3], [0.17, 0.6], [0.22, 0.4]);
+  await showDrawingsList(app);
+  const rows = app.locator('#drawingsList .dl-name');
+  await expect(rows).toHaveCount(0);
+  await clickAt(app, [0.28, 0.75]);
+  await expect(rows).toHaveCount(1);
+  await pickFromGroup(app, 'patterns', 'ABCD pattern');
+  await clickAt(app, [0.33, 0.3], [0.4, 0.7], [0.45, 0.5], [0.52, 0.85]);
+  await pickFromGroup(app, 'patterns', 'Elliott impulse wave');
+  await clickAt(app, [0.56, 0.85], [0.6, 0.6], [0.64, 0.72], [0.72, 0.25], [0.76, 0.45]);
+  await expect(rows).toHaveCount(2);
+  await clickAt(app, [0.82, 0.15]);
+  await expect(rows).toHaveCount(3);
+  // The labels' size is the style bar's font size.
+  await expect(app.locator('#styleBar .select-box:has(select[title="Font size"])')).toBeVisible();
+
+  await pickFromGroup(app, 'patterns', 'Elliott correction wave');
+  await clickAt(app, [0.82, 0.15], [0.88, 0.5]);
+  await app.keyboard.press('Escape');
+  await expect(rows).toHaveCount(3);
+  await pickFromGroup(app, 'patterns', 'Elliott correction wave');
+  await clickAt(app, [0.82, 0.15], [0.88, 0.5], [0.92, 0.35], [0.97, 0.7]);
+  await expect(rows).toHaveCount(4);
+  expect(await rows.allTextContents()).toEqual(['Elliott correction wave (A-B-C)', 'Elliott impulse wave (1-2-3-4-5)', 'ABCD pattern', 'XABCD pattern']);
+
+  // Picked again by a click on a leg, and kept after a reload.
+  await app.keyboard.press('Escape');
+  await clickAt(app, [0.085, 0.55]); // on X–A
+  await expect(app.locator('#drawingsList .dl-row.current .dl-name')).toHaveText('XABCD pattern');
+  await app.reload();
+  await expect(app.locator('.chart-panel.active .legend')).toContainText('BTCUSDT');
+  await showDrawingsList(app);
+  await expect(app.locator('#drawingsList .dl-name')).toHaveCount(4);
 });
