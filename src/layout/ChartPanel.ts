@@ -123,6 +123,8 @@ export class ChartPanel {
   private crosshairOnBar = false;
   /** Price under the mouse on the chart, for ⌥A; null off the chart. */
   crosshairPrice: number | null = null;
+  /** Where this panel's own mouse is on the chart (not an indicator pane), or null. */
+  private mouseY: number | null = null;
 
   constructor(
     readonly index: number,
@@ -231,8 +233,12 @@ export class ChartPanel {
       this.crosshairOnBar = !!bar;
       // Put there by another panel's mouse (see syncCrosshair): the legend follows, nothing else.
       const fromMouse = !!param.sourceEvent;
-      // Over an indicator pane there is no chart price (and no alert bell).
-      const y = fromMouse && param.point && !param.paneIndex ? param.point.y : null;
+      // Over an indicator pane there is no chart price (and no alert bell). The library also
+      // sends this with no mouse event after new prices, with the mouse still where it was:
+      // its place is kept then, and dropped only when it leaves (no point).
+      if (fromMouse) this.mouseY = param.point && !param.paneIndex ? param.point.y : null;
+      else if (!param.point) this.mouseY = null;
+      const y = this.mouseY;
       this.crosshairPrice = y === null ? null : this.cc.yToPrice(y);
       // The bell follows this panel's own mouse only (another panel's moves would keep it from hiding).
       if (!this.syncing) this.priceAlertButton.place(y);

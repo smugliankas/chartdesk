@@ -8,6 +8,7 @@ import type {
 } from 'lightweight-charts';
 import { APP_FONT, labelTextColor, readable, withAlpha } from '../chart/appearance';
 import type { ChartController } from '../chart/ChartController';
+import { formatDateTime } from '../format';
 import type { VolumeProfile } from '../indicators/volumeProfile';
 import type { Candle, Timeframe } from '../types';
 import { anchoredVwap, type VwapLine } from './anchoredVwap';
@@ -82,6 +83,9 @@ export interface DrawingSource {
 
 const LABEL_FONT = `11px ${APP_FONT}`;
 
+/** A selected drawing's span and times on the scales (TradingView's blue). */
+const SELECTION_COLOR = '#2962ff';
+
 /** The visible part of the chart in bar indexes and prices, with a margin around it. */
 export interface ViewWindow {
   from: number;
@@ -145,6 +149,11 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
   private requestUpdateFn: (() => void) | null = null;
   private readonly views: readonly IPrimitivePaneView[];
   private axisViews: ISeriesPrimitiveAxisView[] = [];
+  private timeViews: ISeriesPrimitiveAxisView[] = [];
+  /** A selected long/short's price and time span, shaded on the scales as TradingView does. */
+  private spans: { price: { top: number; bottom: number }[]; time: { left: number; right: number }[] } = { price: [], time: [] };
+  private readonly priceSpanViews: readonly IPrimitivePaneView[];
+  private readonly timeSpanViews: readonly IPrimitivePaneView[];
 
   constructor(
     private readonly source: DrawingSource,
@@ -158,6 +167,27 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
       { zOrder: () => 'normal', renderer: () => below },
       { zOrder: () => 'top', renderer: () => renderer },
     ];
+    // Shading on a scale: a band across it from `a` to `b` (pixels along it).
+    const span = (bands: () => { a: number; b: number }[], across: 'x' | 'y'): IPrimitivePaneView => ({
+      zOrder: () => 'bottom',
+      renderer: () => ({
+        draw: (target) =>
+          target.useBitmapCoordinateSpace(({ context, horizontalPixelRatio: hr, verticalPixelRatio: vr, bitmapSize }) => {
+            context.fillStyle = withAlpha(SELECTION_COLOR, 0.25);
+            for (const { a, b } of bands()) {
+              if (across === 'y') {
+                const t = Math.round(a * vr);
+                context.fillRect(0, t, bitmapSize.width, Math.max(Math.round(b * vr) - t, 1));
+              } else {
+                const l = Math.round(a * hr);
+                context.fillRect(l, 0, Math.max(Math.round(b * hr) - l, 1), bitmapSize.height);
+              }
+            }
+          }),
+      }),
+    });
+    this.priceSpanViews = [span(() => this.spans.price.map((p) => ({ a: p.top, b: p.bottom })), 'y')];
+    this.timeSpanViews = [span(() => this.spans.time.map((p) => ({ a: p.left, b: p.right })), 'x')];
   }
 
   attached(param: SeriesAttachedParameter<Time>): void {
@@ -193,9 +223,12 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
           visible: () => y !== null,
         };
       });
+    this.timeViews = [];
+    this.spans = { price: [], time: [] };
     // Each anchored VWAP's latest value, as TradingView labels it.
     const { drawings, hidden, timeframe, replayHidden } = this.source;
     if (hidden) return;
+    this.positionLabels(lo, hi);
     for (const d of drawings) {
       if (d.type !== 'avwap' || d.hidden || !shownOn(d, timeframe) || replayHidden?.has(d.id)) continue;
       const vwap = this.vwapOf(d);
@@ -211,6 +244,74 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
         visible: () => y !== null,
       });
     }
+  }
+
+  /**
+   * Long and short positions on screen, as in TradingView: their target, entry and stop prices
+   * on the price scale, in the target's, the entry line's and the stop's colors. A selected one
+   * (or one being drawn) also shades its span on both scales and labels its start and end times.
+   */
+  private positionLabels(lo: number, hi: number): void {
+    const { drawings, preview, selectedIds, timeframe, replayHidden } = this.source;
+    const pane = this.cc.paneSize();
+    const list = preview ? [...drawings, preview] : drawings;
+    for (const d of list) {
+      if ((d.type !== 'long' && d.type !== 'short') || d.hidden || !shownOn(d, timeframe) || replayHidden?.has(d.id)) continue;
+      const x1 = this.cc.timeToX(d.entry.time);
+      const x2 = this.cc.timeToX(d.endTime);
+      if (x1 === null || x2 === null || Math.max(x1, x2) < 0 || Math.min(x1, x2) > pane.width) continue;
+      const entryColor = this.cc.themeColors.text;
+      const levels: [number, string][] = [
+        [d.tp, d.profitColor ?? DEFAULT_PROFIT_COLOR],
+        [d.entry.price, entryColor],
+        [d.sl, d.lossColor ?? DEFAULT_LOSS_COLOR],
+      ];
+      for (const [price, color] of levels) {
+        if (price < lo || price > hi) continue;
+        const y = this.cc.priceToY(price);
+        const text = this.cc.formatPrice(price);
+        this.axisViews.push({
+          coordinate: () => y ?? -100,
+          text: () => text,
+          textColor: () => labelTextColor(color),
+          backColor: () => color,
+          visible: () => y !== null,
+        });
+      }
+      if (d !== preview && !selectedIds.includes(d.id)) continue;
+      const yT = this.cc.priceToY(d.tp);
+      const yS = this.cc.priceToY(d.sl);
+      if (yT !== null && yS !== null) this.spans.price.push({ top: Math.min(yT, yS), bottom: Math.max(yT, yS) });
+      const left = Math.min(x1, x2);
+      const right = Math.max(x1, x2);
+      this.spans.time.push({ left, right });
+      // Each time is centered on its edge; two that would overlap are pushed apart to touch.
+      const texts = [formatDateTime(d.entry.time), formatDateTime(d.endTime)];
+      const [wl, wr] = texts.map((tx) => this.scaleLabelWidth(tx));
+      const gap = (wl + wr) / 2 + 2 - (right - left);
+      const xs = gap > 0 ? [left - gap / 2, right + gap / 2] : [left, right];
+      const order = x1 <= x2 ? [0, 1] : [1, 0];
+      for (const [x, text] of order.map((i, k) => [xs[k], texts[i]] as const)) {
+        this.timeViews.push({
+          coordinate: () => x,
+          text: () => text,
+          textColor: () => '#ffffff',
+          backColor: () => SELECTION_COLOR,
+          visible: () => x >= 0 && x <= pane.width,
+        });
+      }
+    }
+  }
+
+  private measureCtx: CanvasRenderingContext2D | null = null;
+
+  /** How wide the library draws a label on the time scale (its text and padding). */
+  private scaleLabelWidth(text: string): number {
+    this.measureCtx ??= document.createElement('canvas').getContext('2d');
+    const ctx = this.measureCtx;
+    if (!ctx) return text.length * 7 + 16;
+    ctx.font = `${this.cc.appearance.fontSize}px ${APP_FONT}`;
+    return ctx.measureText(text).width + 18;
   }
 
   /** Anchored VWAPs by drawing id, worked out again only when their bars or anchor change. */
@@ -491,6 +592,18 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
 
   priceAxisViews(): readonly ISeriesPrimitiveAxisView[] {
     return this.axisViews;
+  }
+
+  timeAxisViews(): readonly ISeriesPrimitiveAxisView[] {
+    return this.timeViews;
+  }
+
+  priceAxisPaneViews(): readonly IPrimitivePaneView[] {
+    return this.spans.price.length ? this.priceSpanViews : [];
+  }
+
+  timeAxisPaneViews(): readonly IPrimitivePaneView[] {
+    return this.spans.time.length ? this.timeSpanViews : [];
   }
 
   // --- rendering ----------------------------------------------------------

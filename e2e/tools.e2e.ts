@@ -1286,3 +1286,72 @@ test('drawing points stay under the mouse between bars; bar-bound tools and the 
   const snapped = trends.find((d) => d.p1!.time !== trend.p1!.time)!;
   expect(onBar(snapped.p1!.time) && onBar(snapped.p2!.time)).toBe(true);
 });
+
+/** How many pixels of a color (within a little) the chart's canvases hold around a point on the page. */
+async function colorPixels(app: Page, at: { x: number; y: number }, rgb: [number, number, number]): Promise<number> {
+  return app.evaluate(
+    ({ at, rgb }) => {
+      let n = 0;
+      for (const c of document.querySelectorAll<HTMLCanvasElement>('.chart-panel.active .chart canvas')) {
+        const r = c.getBoundingClientRect();
+        if (at.x < r.left || at.x > r.right || at.y < r.top || at.y > r.bottom || !c.width || !c.height) continue;
+        const data = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+        for (let i = 0; i < data.length; i += 4) {
+          if (Math.abs(data[i] - rgb[0]) < 6 && Math.abs(data[i + 1] - rgb[1]) < 6 && Math.abs(data[i + 2] - rgb[2]) < 6 && data[i + 3] > 200) n++;
+        }
+      }
+      return n;
+    },
+    { at, rgb },
+  );
+}
+
+test('a long position shows its target, entry and stop on the price scale; selected, its span and times on the scales', async ({ app }) => {
+  const area = await plotArea(app);
+  const priceScale = { x: area.x + area.width + 20, y: area.y + area.height / 2 };
+  const timeScale = { x: area.x + area.width / 2, y: area.y + area.height + 12 };
+  const stopRed: [number, number, number] = [0xef, 0x53, 0x50];
+  const blue: [number, number, number] = [0x29, 0x62, 0xff];
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
+  const redBefore = await colorPixels(app, priceScale, stopRed);
+  expect(await colorPixels(app, timeScale, blue)).toBe(0);
+
+  await app.keyboard.press('Alt+L');
+  await app.mouse.click(area.x + area.width * 0.45, area.y + area.height * 0.55);
+  await app.mouse.move(area.x + area.width * 0.2, area.y + area.height * 0.2);
+  // Selected (as placed): the stop's label on the price scale, the start and end times in blue.
+  await expect.poll(() => colorPixels(app, priceScale, stopRed)).toBeGreaterThan(redBefore + 200);
+  await expect.poll(() => colorPixels(app, timeScale, blue)).toBeGreaterThan(500);
+
+  // Not selected: the prices stay, the times go.
+  await app.keyboard.press('Escape');
+  await app.mouse.click(area.x + area.width * 0.9, area.y + area.height * 0.95);
+  await app.mouse.move(area.x + area.width * 0.2, area.y + area.height * 0.2);
+  await expect.poll(() => colorPixels(app, timeScale, blue)).toBe(0);
+  expect(await colorPixels(app, priceScale, stopRed)).toBeGreaterThan(redBefore + 200);
+});
+
+test('a live price while the mouse rests on the chart keeps ⌥A and the bell at the mouse', async ({ app, market, browserName }) => {
+  // Headless WebKit passes Playwright's mouse to the library without crosshair moves, so no
+  // bell shows there at all (why "an alert line shows its price…" fails there too).
+  test.skip(browserName === 'webkit', 'no crosshair moves from the mouse in headless WebKit');
+  // The bell shows only once prices come live.
+  await market.waitForStream('BTCUSDT', '1h');
+  const area = await plotArea(app);
+  const x = area.x + area.width * 0.2;
+  const y = area.y + area.height * 0.3;
+  await app.mouse.move(x, y);
+  await app.mouse.move(x + 1, y);
+  const bell = app.locator('.chart-panel.active [aria-label^="Add alert at"]');
+  await expect(bell).toBeVisible();
+  const atMouse = (await bell.getAttribute('aria-label'))!.replace('Add alert at ', '');
+
+  // The library reports the crosshair again after a new price, with no mouse event: the old
+  // code took that as the mouse gone, so ⌥A set the alert at the last price instead.
+  market.sendPrice('BTCUSDT', '1h', 95_432.1);
+  await app.waitForTimeout(400);
+  await expect(bell).toBeVisible();
+  await app.keyboard.press('Alt+A');
+  await app.locator('#alerts').click();
+  await expect(app.locator('#alertsPanel .alert-row')).toContainText(atMouse);
+});

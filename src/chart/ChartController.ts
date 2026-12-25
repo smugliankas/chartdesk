@@ -16,6 +16,7 @@ import {
 } from 'lightweight-charts';
 import type { Candle } from '../types';
 import { LocalTimeScaleBehavior } from './localTicks';
+import { ScaleLabels } from './scaleLabels';
 import { SmoothMotion } from './smoothMotion';
 import { APP_FONT, contrastText, defaultAppearance, effectiveTextColor, THEMES, withAlpha, type Appearance, type ThemeColors } from './appearance';
 
@@ -41,6 +42,7 @@ export class ChartController {
   readonly volume: ISeriesApi<'Histogram'>;
   /** Smooth scrolling and zooming, and the price scale's eased auto-fit (Settings → Chart). */
   readonly motion: SmoothMotion;
+  private readonly scaleLabels: ScaleLabels;
 
   private data: Candle[] = [];
   private times: number[] = [];
@@ -73,6 +75,9 @@ export class ChartController {
     this.motion = new SmoothMotion(this.chart, container);
 
     this.candles = this.chart.addSeries(CandlestickSeries, { autoscaleInfoProvider: this.motion.autoscale() });
+    // The scales' numbers, fading in and out (the library's own are drawn clear: applyAppearance).
+    this.scaleLabels = new ScaleLabels(this, (time, type) => formatTick(time, type as TickMarkType));
+    this.candles.attachPrimitive(this.scaleLabels);
 
     this.volume = this.chart.addSeries(HistogramSeries, {
       priceFormat: { type: 'volume' },
@@ -106,10 +111,13 @@ export class ChartController {
   applyAppearance(a: Appearance): void {
     const volumeColorsChanged = a.upColor !== this.look.upColor || a.downColor !== this.look.downColor;
     this.look = a;
+    this.scaleLabels.reset();
     this.chart.applyOptions({
       layout: {
         background: { color: a.background },
-        textColor: effectiveTextColor(a),
+        // The scales' numbers are scaleLabels.ts's; the library's own are left clear. Indicator
+        // panes set their scale's color themselves (IndicatorManager.scaleText).
+        textColor: 'rgba(0, 0, 0, 0)',
         fontSize: a.fontSize,
         fontFamily: APP_FONT,
         // The border between the chart and an indicator pane: quiet, a bit clearer on hover (it can be dragged).
@@ -327,6 +335,7 @@ export class ChartController {
 
   private pushToSeries(): void {
     this.times = this.data.map((c) => c.time);
+    this.scaleLabels.reset();
     this.candles.setData(this.data.map(toCandleData));
     this.volume.setData(this.data.map((c) => this.toVolumeData(c)));
     for (const fn of this.dataListeners) fn('all');

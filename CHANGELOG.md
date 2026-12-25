@@ -30,6 +30,15 @@
   open/high/low/close. Tools whose points mean a bar still snap to one: the vertical line,
   Anchored VWAP, the volume profiles, the regression trend, the date and price range, long and
   short positions, the arrow marks, the Fibonacci time tools and the ruler.
+- Long and short positions show their target, entry and stop prices on the price scale, in
+  the target's, the entry line's and the stop's colors, as in TradingView. A selected position
+  also shades its span on the price and time scales and shows its start and end times there.
+- The numbers on the price and time scales fade in and out as the chart scrolls and zooms,
+  instead of popping in and vanishing at once. They stay exactly where they were, on the grid
+  lines.
+- With the mouse resting on the chart, a new live price no longer made the chart forget where
+  the mouse was. ⌥A set the alert at the last price instead of the price under the mouse, and
+  the bell beside the price scale hid for a moment.
 - The UI texts of every language are now a file of their own, so the app's main script stays
   small.
 

@@ -1,4 +1,4 @@
-import { expect, test } from './market';
+import { expect, plotArea, test } from './market';
 
 // The chart itself: loading, timeframes, symbols, the price scale and the right-click menu.
 
@@ -344,4 +344,43 @@ test('a chart opened before appears from the candle cache before its source answ
   await row.locator('button', { hasText: 'Clear' }).click();
   await expect(row).toContainText('0 charts');
   await expect(row.locator('button')).toBeDisabled();
+});
+
+test('the time scale numbers fade in after a zoom instead of appearing at once, and settle as the library places them', async ({ page, market, browserName }) => {
+  void market;
+  // Headless WebKit shows the scale's canvas unchanged while Playwright's clock is paused (the
+  // labels' fading there was checked by reading their alpha on a running clock).
+  test.skip(browserName === 'webkit', 'the paused clock freezes what WebKit shows');
+  // Zooming at once (no smooth scrolling), on Playwright's clock, so frames can be stepped.
+  await page.addInitScript(() => localStorage.setItem('chartdesk:appearance', JSON.stringify({ smoothScroll: false })));
+  await page.clock.install();
+  await page.goto('./');
+  await expect(page.locator('.chart-panel.active .legend')).toContainText('BTCUSDT');
+  const area = await plotArea(page);
+  const at = { x: area.x + area.width / 2, y: area.y + area.height + 12 };
+  /** How much text the time scale shows: the brightness over its background, added up. */
+  const ink = () =>
+    page.evaluate((at) => {
+      let n = 0;
+      for (const c of document.querySelectorAll<HTMLCanvasElement>('.chart-panel.active .chart canvas')) {
+        const r = c.getBoundingClientRect();
+        if (at.x < r.left || at.x > r.right || at.y < r.top || at.y > r.bottom || !c.width) continue;
+        const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+        for (let i = 0; i < d.length; i += 4) n += Math.max(0, Math.max(d[i], d[i + 1], d[i + 2]) - 40);
+      }
+      return n;
+    }, at);
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await page.clock.runFor(500);
+  await page.mouse.move(area.x + area.width * 0.7, area.y + area.height / 2);
+  await page.mouse.wheel(0, -400);
+  const frames: number[] = [];
+  for (let k = 0; k < 14; k++) {
+    await page.clock.runFor(20);
+    frames.push(await ink());
+  }
+  // New labels come in over a few frames (the old ones were there at once), then hold.
+  expect(new Set(frames.slice(0, 6)).size).toBeGreaterThan(3);
+  expect(frames[12]).toBe(frames[13]);
+  expect(frames[0]).not.toBe(frames[13]);
 });
