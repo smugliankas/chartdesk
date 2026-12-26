@@ -39,6 +39,7 @@ export default {
   sendToBack: 'Send to back',
   removeAlert: 'Remove alert',
   addAlertOnLine: 'Add alert on this line',
+  addAlertOnZone: 'Add alert on entering this zone',
   delete: 'Delete',
   addAlert: 'Add alert',
   addAlertAt: 'Add alert at {price}',

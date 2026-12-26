@@ -107,6 +107,7 @@ export default {
   andBelow: '{timeframe} and below',
   fontSize: 'Font size',
   alertOnLine: 'Alert when price crosses this line',
+  alertOnZone: 'Alert when price enters this zone',
   lock: 'Lock',
   unlock: 'Unlock',
   lockOne: 'Lock (stops it from being moved)',

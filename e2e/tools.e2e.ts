@@ -173,6 +173,64 @@ test('an alert fires when the live price crosses it', async ({ app, market }) =>
   await expect(app.locator('#alertsPanel .alert-row')).toContainText('Fired');
 });
 
+test('an alert on a rectangle fires when the price enters the zone, follows the rectangle, and goes with it', async ({ app, market }) => {
+  const area = await plotArea(app);
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
+  await app.keyboard.press('Alt+R');
+  // Above the latest price (the made-up BTCUSDT ends lower than its high early on the screen).
+  await app.mouse.click(area.x + area.width * 0.42, area.y + area.height * 0.06);
+  await app.mouse.click(area.x + area.width * 0.6, area.y + area.height * 0.14);
+  const bell = app.locator('#styleBar .sb-button[data-tip="Alert when price enters this zone"]');
+  await expect(bell).toBeVisible();
+  await bell.click();
+  await expect(bell).toHaveClass(/active/);
+
+  type Zone = { top: number; bottom: number };
+  const zoneAlert = () =>
+    app.evaluate(() => (JSON.parse(localStorage.getItem('chartdesk:alerts') ?? '[]') as { zone?: Zone; triggeredAt?: number }[]).find((a) => a.zone));
+  const first = (await zoneAlert())!;
+  expect(first.zone!.top).toBeGreaterThan(first.zone!.bottom);
+  // The legend shows the latest bar once the mouse is off the candles (here on the time scale).
+  await app.mouse.move(area.x + area.width / 2, area.y + area.height + 12);
+  const close = Number((await app.locator('.chart-panel.active .legend').textContent())!.match(/C ([\d.]+)/)![1]);
+  expect(close).toBeLessThan(first.zone!.bottom);
+
+  // Moved up by its body, the alert's zone moves with it.
+  const middle = { x: area.x + area.width * 0.51, y: area.y + area.height * 0.1 };
+  await app.mouse.move(middle.x, middle.y);
+  await app.mouse.down();
+  await app.mouse.move(middle.x, middle.y - 30, { steps: 5 });
+  await app.mouse.up();
+  await expect.poll(async () => (await zoneAlert())!.zone!.top).toBeGreaterThan(first.zone!.top);
+  const { zone } = (await zoneAlert())!;
+
+  await app.locator('#alerts').click();
+  const row = app.locator('#alertsPanel .alert-row');
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('Entering the zone');
+  await app.locator('#alerts').click();
+
+  // Up to just under the zone (nothing), then into it from below without reaching its top
+  // (an alert at a price level would wait for its top).
+  market.sendPrice('BTCUSDT', '1h', zone!.bottom - 50);
+  await app.mouse.move(area.x + area.width / 2, area.y + area.height + 12);
+  await expect(app.locator('.chart-panel.active .legend')).toContainText(`C ${(zone!.bottom - 50).toFixed(2)}`);
+  await expect(app.locator('.toast')).toHaveCount(0);
+  market.sendPrice('BTCUSDT', '1h', zone!.bottom + (zone!.top - zone!.bottom) * 0.25);
+  await expect(app.locator('.toast')).toContainText('BTCUSDT entered the zone');
+  await app.locator('#alerts').click();
+  await expect(row).toContainText('Fired');
+  await row.locator('button[title="Turn on again"]').click();
+  await expect(row).toContainText('Active');
+  await app.locator('#alerts').click();
+
+  // Deleting the rectangle deletes its alert.
+  await app.mouse.click(middle.x, middle.y - 30);
+  await expect(bell).toBeVisible();
+  await app.keyboard.press('Delete');
+  await expect.poll(zoneAlert).toBeUndefined();
+});
+
 test('adds RSI in a pane of its own and removes it', async ({ app }) => {
   await app.locator('#indicatorsButton').click();
   await app.locator('.indicator-item', { hasText: 'Relative Strength Index' }).click();

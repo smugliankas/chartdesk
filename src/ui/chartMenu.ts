@@ -43,7 +43,7 @@ export function setupChartMenu({ chartEl, cc, drawings, alerts, live, confirmCle
       ];
       if (ALERTABLE.includes(d.type)) {
         entries.push(null, {
-          label: t(alerts.hasActive(d.id) ? 'app.removeAlert' : 'app.addAlertOnLine'),
+          label: t(alerts.hasActive(d.id) ? 'app.removeAlert' : d.type === 'rect' ? 'app.addAlertOnZone' : 'app.addAlertOnLine'),
           disabled: !live(),
           action: () => alerts.toggleOnDrawing(d),
         });

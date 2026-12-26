@@ -177,7 +177,11 @@ export class ChartPanel {
     this.indicators = new IndicatorManager(this.cc, indicatorsKey(index));
     this.countdown = new BarCountdown(this.cc);
     this.cc.candles.attachPrimitive(this.countdown);
-    this.alertsPrimitive = new AlertsPrimitive(this.cc, () => host.alerts.forSymbol(this.chart.provider.id, this.chart.symbol));
+    this.alertsPrimitive = new AlertsPrimitive(
+      this.cc,
+      () => host.alerts.forSymbol(this.chart.provider.id, this.chart.symbol),
+      (id) => this.drawings.drawings.find((d) => d.id === id),
+    );
     this.cc.candles.attachPrimitive(this.alertsPrimitive);
 
     this.controls = setupChartControls(this.cc, this.el, () => this.toggleVolume?.());

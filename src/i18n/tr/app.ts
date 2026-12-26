@@ -38,6 +38,7 @@ export default {
   sendToBack: 'En arkaya gönder',
   removeAlert: 'Alarmı kaldır',
   addAlertOnLine: 'Bu çizgiye alarm ekle',
+  addAlertOnZone: 'Bölgeye girişe alarm ekle',
   delete: 'Sil',
   addAlert: 'Alarm ekle',
   addAlertAt: '{price} fiyatına alarm ekle',

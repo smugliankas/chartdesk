@@ -108,6 +108,7 @@ export default {
   andBelow: '{timeframe} ve altı',
   fontSize: 'Yazı boyutu',
   alertOnLine: 'Fiyat bu çizgiyi geçince alarm',
+  alertOnZone: 'Fiyat bu bölgeye girince alarm',
   lock: 'Kilitle',
   unlock: 'Kilidi aç',
   lockOne: 'Kilitle (taşınmasını önler)',

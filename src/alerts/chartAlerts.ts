@@ -3,7 +3,8 @@ import type { ChartController } from '../chart/ChartController';
 import type { DrawingManager } from '../drawings/DrawingManager';
 import type { Drawing } from '../drawings/model';
 import { getProvider } from '../providers';
-import { alertTarget, type AlertManager, type PriceAlert } from './AlertManager';
+import { alertTarget, zoneText, type AlertManager, type PriceAlert } from './AlertManager';
+import { insideZone, zoneOf, type AlertZone } from './zone';
 import { describeCondition, formatValue, operandName, type IndicatorAlertSpec } from './indicatorAlerts';
 import { flashTitle, playAlertSound, requestNotificationPermission, showBrowserNotification, showToast } from './notify';
 import { notifyTelegram } from './telegram';
@@ -11,7 +12,7 @@ import { formatNow } from '../format';
 import { t } from '../i18n';
 
 /** Drawings an alert can sit on. */
-export const ALERTABLE: readonly Drawing['type'][] = ['hline', 'hray', 'cross', 'trend', 'ray', 'extended', 'arrow'];
+export const ALERTABLE: readonly Drawing['type'][] = ['hline', 'hray', 'cross', 'trend', 'ray', 'extended', 'arrow', 'rect'];
 
 /** The fixed alert level of a horizontal drawing, if it is one. */
 export function levelOf(d: Drawing): number | null {
@@ -24,6 +25,13 @@ export function levelOf(d: Drawing): number | null {
 function slopedLine(d: Drawing): PriceAlert['line'] | null {
   if (d.type !== 'trend' && d.type !== 'ray' && d.type !== 'extended' && d.type !== 'arrow') return null;
   return { kind: d.type, p1: d.p1, p2: d.p2 };
+}
+
+/** The zone of a rectangle an alert waits for, if it is one. */
+function zoneOfDrawing(d: Drawing, format: (price: number) => string): AlertZone | null {
+  if (d.type !== 'rect') return null;
+  const { top, bottom } = zoneOf(d);
+  return { top, bottom, topText: format(top), bottomText: format(bottom) };
 }
 
 /** The data source's name without the part in brackets: "Bybit TradFi (forex…)" → "Bybit TradFi". */
@@ -98,10 +106,22 @@ export function setupChartAlerts({ alerts, cc, drawings, status, chart }: ChartA
     noteSet(a, t('alerts.setPrice', { symbol, price: a.priceText }));
   };
 
+  const addOnZone = (d: Drawing, zone: AlertZone): void => {
+    const { providerId, symbol } = chart();
+    const currentPrice = cc.lastCandle?.close;
+    const a = alerts.add({ providerId, symbol, price: zone.top, priceText: zone.topText, currentPrice, drawingId: d.id, zone });
+    void requestNotificationPermission();
+    // Price already in the zone: the alert waits for it to leave and come back (say so).
+    const inside = currentPrice !== undefined && insideZone(currentPrice, zone);
+    noteSet(a, t(inside ? 'alerts.setZoneInside' : 'alerts.setZone', { symbol, zone: zoneText(zone) }));
+  };
+
   const addOnDrawing = (d: Drawing): void => {
     if (!canAlert()) return;
     const level = levelOf(d);
     if (level !== null) return addAt(level, d.id);
+    const zone = zoneOfDrawing(d, (p) => cc.formatPrice(p));
+    if (zone) return addOnZone(d, zone);
     const line = slopedLine(d);
     if (!line) return;
     const { providerId, symbol } = chart();
@@ -147,6 +167,11 @@ export function setupChartAlerts({ alerts, cc, drawings, status, chart }: ChartA
         if (level !== a.price) alerts.update(a.id, { price: level, priceText: cc.formatPrice(level) });
         continue;
       }
+      const zone = zoneOfDrawing(d, (p) => cc.formatPrice(p));
+      if (zone) {
+        if (!a.zone || a.zone.top !== zone.top || a.zone.bottom !== zone.bottom) alerts.update(a.id, { price: zone.top, priceText: zone.topText, zone });
+        continue;
+      }
       const line = slopedLine(d);
       if (!line) continue;
       const l = a.line;
@@ -170,7 +195,11 @@ export function notifyOnTrigger(alerts: AlertManager): void {
       body = t('alerts.valueNow', { name: operandName(spec, spec.left), value: spec.left.kind === 'price' ? value.toFixed(spec.decimals) : formatValue(spec, value) });
     } else {
       const decimals = a.priceText.split('.')[1]?.length ?? 2;
-      title = a.line ? t('alerts.crossedLine', { symbol: a.symbol, line: alertTarget(a) }) : t('alerts.crossedPrice', { symbol: a.symbol, price: a.priceText });
+      title = a.zone
+        ? t('alerts.enteredZone', { symbol: a.symbol, zone: zoneText(a.zone) })
+        : a.line
+          ? t('alerts.crossedLine', { symbol: a.symbol, line: alertTarget(a) })
+          : t('alerts.crossedPrice', { symbol: a.symbol, price: a.priceText });
       body = t('alerts.priceNow', { price: value.toFixed(decimals) });
     }
     playAlertSound();

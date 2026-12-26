@@ -8,7 +8,9 @@ import type {
 } from 'lightweight-charts';
 import { labelTextColor, withAlpha } from '../chart/appearance';
 import type { ChartController } from '../chart/ChartController';
+import type { Drawing } from '../drawings/model';
 import { alertPriceAt, type PriceAlert } from './AlertManager';
+import { zoneOf } from './zone';
 
 type RenderTarget = Parameters<IPrimitivePaneRenderer['draw']>[0];
 
@@ -41,7 +43,7 @@ export function drawBellBadge(ctx: CanvasRenderingContext2D, x: number, y: numbe
 /**
  * Shows the current symbol's active alerts in the chart's own text color:
  * a dashed line (unless the alert sits on a drawing), a bell at the right edge,
- * and the level on the price scale.
+ * and the level on the price scale (a zone: its top and bottom, see drawZone).
  */
 export class AlertsPrimitive implements ISeriesPrimitive<Time> {
   private requestUpdateFn: (() => void) | null = null;
@@ -53,6 +55,8 @@ export class AlertsPrimitive implements ISeriesPrimitive<Time> {
   constructor(
     private readonly cc: ChartController,
     private readonly alerts: () => readonly PriceAlert[],
+    /** The drawing an alert sits on (a zone alert's rectangle gives the bell its place). */
+    private readonly drawingOf: (id: string) => Drawing | undefined = () => undefined,
   ) {
     const renderer: IPrimitivePaneRenderer = { draw: (target) => this.draw(target) };
     this.views = [{ zOrder: () => 'normal', renderer: () => renderer }];
@@ -89,7 +93,13 @@ export class AlertsPrimitive implements ISeriesPrimitive<Time> {
   updateAllViews(): void {
     const color = this.cc.themeColors.text;
     const text = labelTextColor(color);
-    this.axisViews = this.active().map(({ level }) => {
+    // A zone shows its top and bottom; any other alert its one level.
+    const levels = this.active().flatMap(({ alert, level }) => {
+      if (!alert.zone) return [level];
+      const { top, bottom } = this.zoneNow(alert);
+      return [top, bottom];
+    });
+    this.axisViews = levels.map((level) => {
       const y = this.cc.priceToY(level);
       const label = this.cc.formatPrice(level);
       return {
@@ -116,6 +126,10 @@ export class AlertsPrimitive implements ISeriesPrimitive<Time> {
     const { text: color, background } = this.cc.themeColors;
     target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
       for (const { alert, level } of items) {
+        if (alert.zone) {
+          this.drawZone(ctx, mediaSize.width, alert, color, background);
+          continue;
+        }
         const y = this.cc.priceToY(level);
         if (y === null) continue;
         const yy = Math.round(y) + 0.5;
@@ -135,5 +149,43 @@ export class AlertsPrimitive implements ISeriesPrimitive<Time> {
         drawBellBadge(ctx, mediaSize.width - 12, yy, withAlpha(color, 0.8), background);
       }
     });
+  }
+
+  /** A zone's top and bottom: its rectangle's while it is there (moved, it leads the saved alert). */
+  private zoneNow(alert: PriceAlert): { top: number; bottom: number; right: number | null } {
+    const d = alert.drawingId ? this.drawingOf(alert.drawingId) : undefined;
+    if (!d || d.type !== 'rect') return { ...alert.zone!, right: null };
+    const a = this.cc.timeToX(d.p1.time);
+    const b = this.cc.timeToX(d.p2.time);
+    return { ...zoneOf(d), right: a === null || b === null ? null : Math.max(a, b) };
+  }
+
+  /**
+   * A zone alert: its top and bottom run on from the rectangle's right side to the bell as
+   * faint dashes (the alert reaches past the box; maintainer's pick C, 2026-12-26), the bell at
+   * the right edge across from the zone's middle.
+   */
+  private drawZone(ctx: CanvasRenderingContext2D, width: number, alert: PriceAlert, color: string, background: string): void {
+    const zone = this.zoneNow(alert);
+    const top = this.cc.priceToY(zone.top);
+    const bottom = this.cc.priceToY(zone.bottom);
+    if (top === null || bottom === null) return;
+    const from = Math.max(zone.right ?? 0, 0);
+    const to = width - 22;
+    if (from < to) {
+      ctx.save();
+      ctx.strokeStyle = withAlpha(color, 0.35);
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      for (const y of [top, bottom]) {
+        const yy = Math.round(y) + 0.5;
+        ctx.moveTo(from, yy);
+        ctx.lineTo(to, yy);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    drawBellBadge(ctx, width - 12, Math.round((top + bottom) / 2) + 0.5, withAlpha(color, 0.8), background);
   }
 }

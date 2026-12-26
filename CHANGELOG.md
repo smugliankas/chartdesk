@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- **Zone alerts**: an alert on a rectangle (an FVG, an order block) that fires when the price
+  enters the zone, as TradingView's "Entering" alert does.
+  - Set it from the bell in the rectangle's style bar, or with "Add alert on entering this
+    zone" in its right-click menu.
+  - It fires once, the moment the price touches the zone from above or below (or jumps over it),
+    with the same sound, notification, Telegram message and tray watch as every other alert.
+    Turned on again from the Alerts panel, it waits for the next entry.
+  - Only the zone's top and bottom count: the zone reaches right past the end of the box,
+    shown by faint dashed lines from the box to a bell at the right edge, with the top and
+    bottom on the price scale.
+  - Set while the price is already inside, it waits for the price to leave and come back (the
+    status line says so).
+  - The alert moves with its rectangle when it is moved or resized, and goes when the rectangle
+    is deleted.
+
 ## v0.18.0
 
 Thirteen more drawing tools, drawings that stay under the mouse, long/short prices on the scales and fading scale numbers.

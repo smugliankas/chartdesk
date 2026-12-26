@@ -742,6 +742,8 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     if (!support.label) labelMenu.classList.add('hidden');
     alertGroup.classList.toggle('hidden', many || !alerts?.supports(d));
     alertButton.classList.toggle('active', !!alerts?.has(d.id));
+    alertButton.dataset.tip = t(d.type === 'rect' ? 'drawings.alertOnZone' : 'drawings.alertOnLine');
+    alertButton.removeAttribute('title');
     lockButton.innerHTML = allLocked ? ICONS.lock : ICONS.unlock;
     lockButton.classList.toggle('active', allLocked);
     lockButton.dataset.tip = t(allLocked ? 'drawings.unlock' : many ? 'drawings.lockMany' : 'drawings.lockOne');

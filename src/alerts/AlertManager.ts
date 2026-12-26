@@ -1,12 +1,14 @@
 import type { Point } from '../drawings/model';
 import { getProvider } from '../providers';
 import { describeCondition, type IndicatorAlertSpec } from './indicatorAlerts';
+import { entersZone, type AlertZone } from './zone';
 import { t, type Key } from '../i18n';
 
 /**
  * An alert. A price alert fires once, when the price crosses `price` in either direction. An
  * indicator alert (`indicator` set) fires once, when its condition is met; its price fields
- * are unused.
+ * are unused. A zone alert (`zone` set, on a rectangle) fires once, when the price enters the
+ * zone from outside; `price`/`priceText` are its top.
  */
 export interface PriceAlert {
   id: string;
@@ -24,6 +26,8 @@ export interface PriceAlert {
   line?: AlertLine;
   /** An alert on an indicator: its condition (checked by IndicatorAlertWatcher). */
   indicator?: IndicatorAlertSpec;
+  /** An alert on a rectangle: its top and bottom. */
+  zone?: AlertZone;
 }
 
 export type AlertLineKind = 'trend' | 'ray' | 'extended' | 'arrow';
@@ -49,9 +53,13 @@ export function alertTarget(a: PriceAlert): string {
   return a.line ? t(LINE_NAMES[a.line.kind]) : a.priceText;
 }
 
-/** What an alert waits for: "Crossing 92,000.00", "Crossing the trend line", "Price crossing up EMA 20 · 4H". */
+/** "92,000.00 – 92,500.00": a zone's bottom and top. */
+export const zoneText = (z: AlertZone) => `${z.bottomText} – ${z.topText}`;
+
+/** What an alert waits for: "Crossing 92,000.00", "Crossing the trend line", "Entering the zone 92,000.00 – 92,500.00", "Price crossing up EMA 20 · 4H". */
 export function alertDescription(a: PriceAlert): string {
   if (a.indicator) return describeCondition(a.indicator);
+  if (a.zone) return t('alerts.enteringZone', { zone: zoneText(a.zone) });
   return a.line ? t('alerts.crossingLine', { line: alertTarget(a) }) : t('alerts.crossingPrice', { price: a.priceText });
 }
 
@@ -65,6 +73,7 @@ export interface NewAlert {
   drawingId?: string;
   line?: AlertLine;
   indicator?: IndicatorAlertSpec;
+  zone?: AlertZone;
 }
 
 const KEY = 'chartdesk:alerts';
@@ -147,7 +156,7 @@ export class AlertManager {
   }
 
   /** Moves an alert (e.g. when its line is dragged). */
-  update(id: string, patch: Pick<PriceAlert, 'price' | 'priceText'> & { line?: AlertLine }): void {
+  update(id: string, patch: Pick<PriceAlert, 'price' | 'priceText'> & { line?: AlertLine; zone?: AlertZone }): void {
     this.alerts = this.alerts.map((a) => (a.id === id ? { ...a, ...patch } : a));
     this.changed();
   }
@@ -187,10 +196,13 @@ export class AlertManager {
     const now = Date.now() / 1000;
     for (const a of this.alerts) {
       if (a.triggeredAt || a.indicator || symbolKey(a.providerId, a.symbol) !== key) continue;
-      const level = alertPriceAt(a, now);
-      const crossedUp = prev < level && price >= level;
-      const crossedDown = prev > level && price <= level;
-      if (crossedUp || crossedDown) {
+      let hit: boolean;
+      if (a.zone) hit = entersZone(prev, price, a.zone);
+      else {
+        const level = alertPriceAt(a, now);
+        hit = (prev < level && price >= level) || (prev > level && price <= level);
+      }
+      if (hit) {
         a.triggeredAt = Date.now();
         fired = true;
         this.triggerListeners.forEach((fn) => fn(a, price));
