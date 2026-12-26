@@ -214,8 +214,8 @@ native full screen, a real "Save as" dialog, cTrader, and alerts that keep worki
 window closed. Installers are on the [Releases](https://github.com/smugliankas/chartdesk/releases/latest)
 page: a `.dmg` for macOS (Apple Silicon and Intel), an `.msi` or `.exe` for Windows.
 
-The builds are not signed yet (Windows signing through the SignPath Foundation is on its way,
-see [Code signing policy](#code-signing-policy)), so the system warns the first time you open them:
+The builds are not signed yet (see [Code signing policy](#code-signing-policy)), so the system
+warns the first time you open them:
 
 - **macOS:** open ChartDesk once and close the warning. Then go to **System Settings →
   Privacy & Security**, scroll down to "ChartDesk was blocked" and click **Open Anyway**.
@@ -300,9 +300,9 @@ fine.
 
 ## Code signing policy
 
-Windows releases are to be signed with free code signing provided by
-[SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org)
-(application in progress; until then the builds are unsigned).
+The macOS and Windows builds are not signed yet. Signing for Windows will be asked of the
+[SignPath Foundation](https://signpath.org) again once ChartDesk has more users; when it is
+signed, these rules apply:
 
 - Only the installers built by the [Desktop app](.github/workflows/desktop.yml) workflow on
   GitHub Actions, from this repository's own source code, are signed. Nothing built on a
