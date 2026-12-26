@@ -143,14 +143,7 @@ export class ChartPanel {
       <div class="crosshair-line vertical hidden"></div>
       <div class="crosshair-line horizontal hidden"></div>
       <button class="price-alert hidden"></button>
-      <div class="chart-controls">
-        <button class="icon to-latest hidden"></button>
-        <div class="scale-modes" role="group">
-          <button class="volume">vol</button>
-          <button class="log-scale">log</button>
-          <button class="auto-scale">auto</button>
-        </div>
-      </div>
+      <div class="chart-controls latest"><button class="icon to-latest hidden"></button></div>
       <div class="loading-bar"></div>
       <div class="stale-note hidden" role="status"></div>`;
     const part = <T extends HTMLElement>(selector: string) => this.el.querySelector<T>(selector)!;
@@ -160,9 +153,6 @@ export class ChartPanel {
     this.staleNote = part('.stale-note');
     part('.price-alert').setAttribute('aria-label', t('page.addAlert'));
     part('.to-latest').title = t('page.toLatest');
-    part('.volume').title = t('page.volume');
-    part('.log-scale').title = t('page.logScale');
-    part('.scale-modes').setAttribute('aria-label', t('page.priceScale'));
 
     const status = host.status;
     const mine = () => host.isActive(this);
@@ -188,7 +178,7 @@ export class ChartPanel {
     );
     this.cc.candles.attachPrimitive(this.alertsPrimitive);
 
-    this.controls = setupChartControls(this.cc, this.el, () => this.toggleVolume?.());
+    this.controls = setupChartControls(this.cc, this.el, () => this.controlsChanged?.());
     this.indicatorLegend = setupIndicatorLegend({
       host: this.el,
       legend: this.legendEl,
@@ -312,8 +302,8 @@ export class ChartPanel {
   /** True while that crosshair is being put or taken away (its events are not this panel's mouse). */
   private syncing = false;
 
-  /** Set by main.ts: volume on or off is part of the appearance, which every panel shares. */
-  toggleVolume?: () => void;
+  /** Set by main.ts: after this chart's buttons are synced (the top bar's vol / log / auto follow the active chart). */
+  controlsChanged?: () => void;
 
   get provider(): DataProvider {
     return this.chart.provider;

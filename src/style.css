@@ -1147,37 +1147,6 @@ body .window-close:hover:not(:disabled) {
   background: var(--selected-bg);
 }
 
-/* vol / log / auto: one segmented control on glass, the parts that are on inverted. */
-#chartWrap .chart-controls .scale-modes {
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: var(--r-pill);
-  background: var(--glass-menu);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  box-shadow: inset 0 0 0 1px var(--glass-line);
-}
-
-#chartWrap .chart-controls .scale-modes button:not(.icon) {
-  min-width: 28px;
-  height: 21px;
-  padding: 1px 8px 0;
-  background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-#chartWrap .chart-controls .scale-modes button:hover:not(:disabled):not(.active) {
-  border-color: transparent;
-  background: var(--hover);
-}
-
-#chartWrap .chart-controls .scale-modes button.active,
-#chartWrap .chart-controls .scale-modes button.active:hover:not(:disabled) {
-  background: var(--selected-bg);
-}
-
 /* The favorite drawing tools (favoritesBar.ts): a small upright glass bar at the charts' left
    edge, half way down (where it covers only the oldest bars), moved by its grip. */
 #favoritesBar {
@@ -2336,7 +2305,8 @@ body.light #tooltip {
 }
 
 /* Timeframes: one group with a thin dark outline. */
-#timeframes {
+#timeframes,
+#scaleModes {
   flex: 0 1 auto;
   min-width: 0;
   gap: 2px;
@@ -2346,6 +2316,11 @@ body.light #tooltip {
   /* In a narrow window the timeframes scroll sideways (wheel or trackpad) instead of wrapping. */
   overflow-x: auto;
   scrollbar-width: none;
+}
+
+/* vol / log / auto of the active chart, after the chart type (chartControls.ts setupScaleModes). */
+#scaleModes {
+  flex: none;
 }
 
 #timeframes::-webkit-scrollbar {
@@ -2367,7 +2342,8 @@ body.light #tooltip {
   padding-top: 1px;
 }
 
-#timeframes button {
+#timeframes button,
+#scaleModes button {
   height: 25px;
   padding: 1px 9px 0;
   border-color: transparent;
@@ -2375,12 +2351,15 @@ body.light #tooltip {
   border-radius: var(--r-pill);
 }
 
-#timeframes button:hover:not(:disabled) {
+#timeframes button:hover:not(:disabled),
+#scaleModes button:hover:not(:disabled) {
   background: var(--hover);
 }
 
 #timeframes button.active,
-#timeframes button.active:hover:not(:disabled) {
+#timeframes button.active:hover:not(:disabled),
+#scaleModes button.active,
+#scaleModes button.active:hover:not(:disabled) {
   background: var(--selected-bg);
   color: var(--selected-text);
 }
@@ -5077,7 +5056,8 @@ body.light .symbol-sheet-overlay {
   flex-shrink: 1;
 }
 
-@media (max-width: 1280px) {
+/* Steps for a narrower window: each comes about 150 px sooner since vol / log / auto joined the bar. */
+@media (max-width: 1470px) {
   .toolbar {
     gap: 8px 10px;
   }
@@ -5097,18 +5077,21 @@ body.light .symbol-sheet-overlay {
   }
 }
 
-@media (max-width: 1100px) {
-  #timeframes button {
+@media (max-width: 1300px) {
+  #timeframes button,
+  #scaleModes button {
     padding: 1px 7px 0;
   }
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 1160px) {
   .toolbar {
     gap: 6px;
     padding: 8px;
   }
+}
 
+@media (max-width: 1000px) {
   #symbol {
     width: 96px;
   }

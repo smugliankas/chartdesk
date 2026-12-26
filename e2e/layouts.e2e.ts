@@ -596,3 +596,35 @@ test('in a replay, a maximized panel that follows it gets the replay bar, and st
   await expect(shown(app).nth(0).locator('#replayBar')).toHaveCount(1);
   await expect(bar).toBeVisible();
 });
+
+test('vol / log / auto sit in the top bar, off the charts, and follow the active chart', async ({ app, browserName }) => {
+  // Nothing of theirs is on a chart any more, so the price alert bell never meets them.
+  await expect(app.locator('#chartWrap .volume, #chartWrap .log-scale, #chartWrap .auto-scale')).toHaveCount(0);
+  const group = app.locator('#top #scaleModes');
+  const [log, auto] = [group.locator('.log-scale'), group.locator('.auto-scale')];
+  await pickLayout(app, 'Two charts side by side');
+  await expect(shown(app)).toHaveCount(2);
+  // Log and auto-fit on for the first chart only.
+  await log.click();
+  await auto.click();
+  await expect(log).toHaveClass(/active/);
+  await expect(auto).toHaveClass(/active/);
+  // The second chart active: the group shows its own (off), and a click acts on it.
+  await shown(app).nth(1).locator('.chart').click({ position: { x: 150, y: 150 } });
+  await expect(shown(app).nth(1)).toHaveClass(/active/);
+  await expect(log).not.toHaveClass(/active/);
+  await expect(auto).not.toHaveClass(/active/);
+  await auto.click();
+  await expect(auto).toHaveClass(/active/);
+  // Back to the first: as it was left.
+  await shown(app).nth(0).locator('.chart').click({ position: { x: 150, y: 150 } });
+  await expect(log).toHaveClass(/active/);
+  await expect(auto).toHaveClass(/active/);
+  if (browserName === 'webkit') return; // the bell needs crosshair moves, which headless WebKit doesn't send
+  // The bell at the chart's bottom right, where vol / log / auto used to be: on nothing.
+  const area = await plotArea(app);
+  const bell = app.locator('.chart-panel.active [aria-label^="Add alert at"]');
+  await app.mouse.move(area.x + area.width / 4, area.y + area.height - 14);
+  await app.mouse.move(area.x + area.width / 4 + 1, area.y + area.height - 14);
+  await expect(bell).toBeVisible();
+});

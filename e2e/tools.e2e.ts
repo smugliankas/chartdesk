@@ -1505,7 +1505,7 @@ function crosshairLabelY(app: Page, plotRight: number): Promise<number | null> {
 test('with the magnet, a new price that moves the scale under a resting mouse takes the crosshair and its label along with the candle', async ({ app, market, browserName }) => {
   test.skip(browserName === 'webkit', 'headless WebKit gives the library no crosshair moves from Playwright’s mouse');
   // Auto-fit on: a new high far above moves every candle down the screen.
-  await app.locator('.chart-panel.active .auto-scale').click();
+  await app.locator('#scaleModes .auto-scale').click();
   await market.waitForStream('BTCUSDT', '1h');
   const area = await plotArea(app);
   await app.mouse.move(5, 5);
@@ -1532,26 +1532,4 @@ test('with the magnet, a new price that moves the scale under a resting mouse ta
   expect(line).toBe(fresh);
   expect(label).not.toBeNull();
   expect(Math.abs(label! - fresh)).toBeLessThanOrEqual(2);
-});
-
-test('the price alert bell stays away at the height of vol / log / auto, which never move', async ({ app, browserName }) => {
-  test.skip(browserName === 'webkit', 'no crosshair moves from the mouse in headless WebKit');
-  const controls = app.locator('.chart-panel.active .chart-controls');
-  const bell = app.locator('.chart-panel.active [aria-label^="Add alert at"]');
-  const home = (await controls.boundingBox())!;
-  const y = home.y + home.height / 2;
-  // Just above them: the bell shows as usual.
-  await app.mouse.move(home.x - 200, y - 40);
-  await app.mouse.move(home.x - 199, y - 40);
-  await expect(bell).toBeVisible();
-  // At their height, heading for them: no bell, and they stay where they are.
-  await app.mouse.move(home.x - 199, y);
-  await expect(bell).toBeHidden();
-  await app.mouse.move(home.x + 20, y, { steps: 8 });
-  await expect(bell).toBeHidden();
-  const now = (await controls.boundingBox())!;
-  expect(Math.abs(now.x - home.x)).toBeLessThan(1);
-  // The click lands on what the mouse went for.
-  await app.mouse.click(home.x + home.width - 15, y);
-  await expect(controls.locator('.auto-scale')).toHaveClass(/active/);
 });

@@ -17,8 +17,10 @@
   get a thin pill in the theme's color, no track or arrows, shown while the mouse is on the list
   or it scrolls, wider and clearer under the mouse. The Mac keeps its own scroll bars, which
   already look and behave this way.
-- The price alert bell no longer covers vol / log / auto: at their height it stays away, so they
-  are clicked as they are (`Alt+A` still sets an alert there).
+- **vol / log / auto moved to the top bar**, one group beside the timeframes and the chart type,
+  for the active chart (each chart keeps its own log scale and auto-fit). Nothing of theirs is on
+  the chart any more, so the price alert bell never covers them. "Back to the latest bar" stays
+  on the chart, left of where the bell passes.
 
 ## v0.19.0
 

@@ -47,20 +47,6 @@ export function setupPriceAlertButton(o: PriceAlertButtonOptions): PriceAlertBut
   /** While its menu is open, the bell stays where it was clicked. */
   const menuOpen = () => button.classList.contains('open');
 
-  /**
-   * vol / log / auto sit at the bell's right edge near the chart's bottom: at their height the
-   * bell stays away, so they are never covered and nothing moves under a mouse heading for them.
-   * (Sliding them aside for the bell was tried: they moved away as the mouse came.)
-   */
-  const controls = wrap.querySelector<HTMLElement>('.chart-controls');
-  const atControls = (y: number): boolean => {
-    if (!controls) return false;
-    const c = controls.getBoundingClientRect();
-    if (c.height === 0) return false;
-    const top = chartEl.getBoundingClientRect().top;
-    const half = (button.offsetHeight || 22) / 2;
-    return y - half < c.bottom - top + 2 && y + half > c.top - top - 2;
-  };
   const hide = (): void => {
     button.classList.add('hidden');
   };
@@ -91,7 +77,6 @@ export function setupPriceAlertButton(o: PriceAlertButtonOptions): PriceAlertBut
       hideSoon();
       return;
     }
-    if (atControls(y)) return hideNow();
     clearTimeout(hideTimer);
     price = at;
     button.style.top = `${Math.round(y) - 11}px`;

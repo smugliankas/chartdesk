@@ -62,6 +62,7 @@ import { installTabKeys } from './ui/tabKeys';
 import { symbolIcon } from './symbols/icon';
 import { createTimeframeBar } from './ui/timeframes';
 import { createChartTypeButton } from './ui/chartTypeButton';
+import { setupScaleModes } from './ui/chartControls';
 import { installTooltips } from './ui/tooltips';
 import { ICONS, MOD, TOOLS } from './ui/tools';
 import { setupUpdates } from './ui/updates';
@@ -267,10 +268,17 @@ window.addEventListener('keydown', (e) => {
 
 // --- appearance ---------------------------------------------------------------
 
-for (const p of panels) {
-  p.toggleVolume = () => {
-    applyAppearance({ ...p.cc.appearance, showVolume: !p.cc.appearance.showVolume });
+const syncScaleModes = setupScaleModes(
+  $<HTMLElement>('scaleModes'),
+  () => active,
+  () => {
+    applyAppearance({ ...active.cc.appearance, showVolume: !active.cc.appearance.showVolume });
     settingsDialog.sync();
+  },
+);
+for (const p of panels) {
+  p.controlsChanged = () => {
+    if (p === active) syncScaleModes();
   };
 }
 
@@ -832,6 +840,7 @@ function syncActiveUi(): void {
   syncProviderUi();
   syncTimeframeUi(active.timeframe);
   syncChartTypeUi();
+  syncScaleModes();
   watchlist.sync();
   requestAnimationFrame(keepFloatingBarsClear);
 }

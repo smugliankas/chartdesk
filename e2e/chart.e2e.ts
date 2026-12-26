@@ -62,7 +62,7 @@ test('a live price moves the last bar in the legend', async ({ app, market }) =>
 });
 
 test('auto-fit is off at first; Shift+A turns it on and that is remembered', async ({ app }) => {
-  const auto = app.locator('.chart-panel.active .auto-scale');
+  const auto = app.locator('#scaleModes .auto-scale');
   await expect(auto).not.toHaveClass(/active/);
   await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
   await app.keyboard.press('Shift+A');
@@ -74,11 +74,9 @@ test('auto-fit is off at first; Shift+A turns it on and that is remembered', asy
   await expect(auto).not.toHaveClass(/active/);
 });
 
-test('the chart control is one group of three: vol, log and auto; log leaves auto-fit as it was', async ({ app }) => {
-  const controls = app.locator('.chart-panel.active .chart-controls');
-  await expect(controls.locator('button:not(.to-latest)')).toHaveText(['vol', 'log', 'auto']);
-  const group = controls.locator('.scale-modes');
-  await expect(group.locator('button')).toHaveCount(3);
+test('the price scale control is one group of three in the top bar: vol, log and auto; log leaves auto-fit as it was', async ({ app }) => {
+  const group = app.locator('#top #scaleModes');
+  await expect(group.locator('button')).toHaveText(['vol', 'log', 'auto']);
   const [volume, log, auto] = [group.locator('.volume'), group.locator('.log-scale'), group.locator('.auto-scale')];
   await expect(volume).toHaveClass(/active/);
   await expect(auto).not.toHaveClass(/active/);
@@ -123,7 +121,7 @@ test('Settings: on/off settings are switches in titled cards; a click anywhere o
   await expect(volume).toBeChecked();
   await page.locator('.setting', { hasText: 'Show volume' }).locator('.setting-label').click();
   await expect(volume).not.toBeChecked();
-  await expect(app.locator('.chart-panel.active .chart-controls .volume')).not.toHaveClass(/active/);
+  await expect(app.locator('#scaleModes .volume')).not.toHaveClass(/active/);
   // Borders off: their colors can't be picked.
   await page.locator('input[data-field="borders"]').click();
   await expect(page.locator('input[data-field="borderUpColor"]')).toBeDisabled();
@@ -240,7 +238,7 @@ test('the wheel over the price scale scales the prices, not the bars, and turns 
     const spread = (await priceAt(y1)) - (await priceAt(y2));
     return { spread, bar: await legend.textContent() };
   };
-  const auto = app.locator('.chart-panel.active .auto-scale');
+  const auto = app.locator('#scaleModes .auto-scale');
   await app.keyboard.press('Shift+A');
   await expect(auto).toHaveClass(/active/);
   await app.waitForTimeout(400);
