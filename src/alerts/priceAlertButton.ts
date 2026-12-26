@@ -47,11 +47,38 @@ export function setupPriceAlertButton(o: PriceAlertButtonOptions): PriceAlertBut
   /** While its menu is open, the bell stays where it was clicked. */
   const menuOpen = () => button.classList.contains('open');
 
+  /**
+   * vol / log / auto sit at the bell's right edge near the chart's bottom: while the bell is at
+   * their height they slide left to make room for it (and stay there while the mouse is on them,
+   * so the button being aimed at doesn't move away under it).
+   */
+  const controls = wrap.querySelector<HTMLElement>('.chart-controls');
+  let overControls = false;
+  const syncRoom = (): void => {
+    if (!controls) return;
+    let room = false;
+    if (!button.classList.contains('hidden')) {
+      const b = button.getBoundingClientRect();
+      const c = controls.getBoundingClientRect();
+      room = b.top < c.bottom + 2 && b.bottom > c.top - 2;
+    }
+    if (room || !overControls) controls.classList.toggle('make-room', room);
+  };
+  controls?.addEventListener('pointerenter', () => (overControls = true));
+  controls?.addEventListener('pointerleave', () => {
+    overControls = false;
+    syncRoom();
+  });
+  const hide = (): void => {
+    button.classList.add('hidden');
+    syncRoom();
+  };
+
   const hideSoon = (): void => {
     if (menuOpen()) return;
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => {
-      if (!hover) button.classList.add('hidden');
+      if (!hover) hide();
     }, 400);
   };
 
@@ -59,7 +86,7 @@ export function setupPriceAlertButton(o: PriceAlertButtonOptions): PriceAlertBut
   const hideNow = (): void => {
     if (menuOpen()) return;
     clearTimeout(hideTimer);
-    button.classList.add('hidden');
+    hide();
   };
 
   const place = (y: number | null): void => {
@@ -79,6 +106,7 @@ export function setupPriceAlertButton(o: PriceAlertButtonOptions): PriceAlertBut
     button.style.right = `${cc.priceScaleWidth() + 4}px`;
     button.setAttribute('aria-label', t('alerts.addAlertAt', { price: cc.formatPrice(at) }));
     button.classList.remove('hidden');
+    syncRoom();
   };
 
   // The mouse passes through the bell (pointer-events: none in CSS), so the chart keeps getting
@@ -175,7 +203,7 @@ export function setupPriceAlertButton(o: PriceAlertButtonOptions): PriceAlertBut
     isCursor: () => drawings.currentTool === 'cursor',
     onHoverChange: (h) => {
       hoveringAlertLine = h;
-      if (h) button.classList.add('hidden');
+      if (h) hide();
       else place(lastY); // the crosshair may have moved before this ran
     },
   });

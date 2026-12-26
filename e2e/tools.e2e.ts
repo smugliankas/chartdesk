@@ -1533,3 +1533,32 @@ test('with the magnet, a new price that moves the scale under a resting mouse ta
   expect(label).not.toBeNull();
   expect(Math.abs(label! - fresh)).toBeLessThanOrEqual(2);
 });
+
+test('vol / log / auto step aside for the price alert bell at their height, and stay while the mouse is on them', async ({ app, browserName }) => {
+  test.skip(browserName === 'webkit', 'no crosshair moves from the mouse in headless WebKit');
+  const controls = app.locator('.chart-panel.active .chart-controls');
+  const bell = app.locator('.chart-panel.active [aria-label^="Add alert at"]');
+  const home = (await controls.boundingBox())!;
+  const y = home.y + home.height / 2;
+  const overlaps = async () => {
+    const [b, c] = [(await bell.boundingBox())!, (await controls.boundingBox())!];
+    return b.x < c.x + c.width && b.x + b.width > c.x && b.y < c.y + c.height && b.y + b.height > c.y;
+  };
+  // The mouse on the chart at their height: the bell shows, beside them, not on them.
+  await app.mouse.move(home.x - 200, y);
+  await app.mouse.move(home.x - 199, y);
+  await expect(bell).toBeVisible();
+  await expect(controls).toHaveClass(/make-room/);
+  await expect.poll(overlaps).toBe(false);
+  await app.waitForTimeout(300); // the slide ends
+  // On to them (the bell goes): they stay where they are, under the mouse.
+  const moved = (await controls.boundingBox())!;
+  await app.mouse.move(moved.x + moved.width - 15, y, { steps: 5 });
+  await app.waitForTimeout(700);
+  expect(Math.abs((await controls.boundingBox())!.x - moved.x)).toBeLessThan(1);
+  expect(moved.x).toBeLessThan(home.x - 20);
+  // The mouse away up the chart: back in their place.
+  await app.mouse.move(home.x - 200, y - 200, { steps: 5 });
+  await expect(controls).not.toHaveClass(/make-room/);
+  await expect.poll(async () => Math.abs((await controls.boundingBox())!.x - home.x)).toBeLessThan(1);
+});
