@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- **The wheel over the price scale scales the prices**, as dragging the scale does and as in
+  TradingView: up spreads the prices out, down packs them in, around the scale's middle. A
+  trackpad's swipe and pinch work too, with the same easing as the chart's own zoom (Settings →
+  Chart → Smooth scrolling). Auto-fit goes off, as with a drag; `Shift+A` or "auto" brings it
+  back. Over an indicator pane's scale it scales that pane. Over the chart and the time scale
+  the wheel moves and zooms the bars as before.
+- **Settings shows the chart**: on the Appearance and Chart pages, a preview of the chart sits
+  beside the settings (candles, background, grid, the scales' text, volume, the last price and
+  its countdown) and changes the moment a color, a size or a switch does. With the mouse on the
+  line and area color, the preview draws the line chart. The dialog is wider for it; other pages
+  give its room to their settings.
+- **Scroll bars like the Mac's on Windows**: the watchlist, menus, dialogs and every other list
+  get a thin pill in the theme's color, no track or arrows, shown while the mouse is on the list
+  or it scrolls, wider and clearer under the mouse. The Mac keeps its own scroll bars, which
+  already look and behave this way.
+
 ## v0.19.0
 
 Zone alerts on rectangles, chart types (Heikin Ashi, bars, line, area), a selected drawing's span on the scales, CSV files kept across restarts, and fixes from a general check-up.

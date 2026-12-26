@@ -116,7 +116,8 @@ function listen(): void {
   );
   window.addEventListener('blur', () => close());
   window.addEventListener('resize', () => close());
-  document.addEventListener('wheel', () => close(), { passive: true });
+  // Capture: the chart keeps a wheel over its price scale to itself (priceWheel.ts).
+  document.addEventListener('wheel', () => close(), { capture: true, passive: true });
 }
 
 interface MenuOptions {

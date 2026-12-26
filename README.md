@@ -103,7 +103,7 @@ gaps, liquidity), and it follows TradingView's habits, so it feels familiar from
   in it).
 - Chart images: download as PNG or copy to paste anywhere (a split layout as one image).
 - Dark and light themes; candle, background, grid and text colors; text size; a countdown to the
-  bar's close.
+  bar's close. Settings shows a preview of the chart beside them, changing as you pick.
 - In English or Turkish (Settings → Appearance → Language); the first start follows your
   computer's language.
 
@@ -167,6 +167,7 @@ Press `?` in the app for the list.
 | `⇧F` / `Shift` + `F` | Full screen |
 | `Alt/⌥` + `Enter` | Maximize the chart in a split layout, and back |
 | `⇧A` / `Shift` + `A` | Auto-fit the price scale on / off |
+| Wheel over the price scale | Scale the prices (as dragging it does; auto-fit goes off) |
 | `Space` | Replay: play / pause |
 | `⇧→` / `Shift` + `→` | Replay: next bar |
 | `Del` / `Backspace` | Delete the selected drawings |

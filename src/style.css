@@ -5155,7 +5155,7 @@ dialog.shortcuts-dialog {
 /* --- Settings: tabs on the left, one page at a time ----------------------------------- */
 
 #settingsDialog {
-  width: 680px;
+  /* As wide as the preview beside the settings needs (at the end of this file). */
   max-width: calc(100vw - 32px);
 }
 
@@ -5730,3 +5730,113 @@ dialog {
   border-color: var(--glass-line);
 }
 
+
+/* --- Settings: the chart preview (settingsPreview.ts) ----------------------------------
+   Beside the Appearance and Chart pages, a column of its own between the tabs and the settings;
+   the other pages take its room. */
+
+#settingsDialog {
+  width: 1000px;
+}
+
+.settings-body.staged {
+  grid-template-columns: 140px 360px 1fr;
+}
+
+.settings-body:not(.staged) .settings-stage {
+  display: none;
+}
+
+.settings-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.settings-preview {
+  position: relative;
+  height: 340px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  corner-shape: var(--corner);
+}
+
+.settings-preview canvas {
+  display: block;
+}
+
+.settings-preview-caption {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* A narrow window: no room for the preview beside the settings. */
+@media (max-width: 1000px) {
+  .settings-body.staged {
+    grid-template-columns: 140px 1fr;
+  }
+
+  .settings-body .settings-stage {
+    display: none;
+  }
+}
+
+/* --- Scroll bars (ui/scrollbars.ts) ---------------------------------------------------
+   Off the Mac only (the Mac's own overlay bars already look and behave like this): a thin pill
+   in the theme's color, no track or arrows, shown while the mouse is over the list or it
+   scrolls (`scroll-shown`), wider and clearer under the mouse. Lists with `scrollbar-width:
+   none` keep no bar (the standard property wins over these in Chromium). */
+
+:root {
+  --scroll-thumb: rgba(255, 255, 255, 0.26);
+  --scroll-thumb-hover: rgba(255, 255, 255, 0.42);
+  --scroll-thumb-active: rgba(255, 255, 255, 0.55);
+}
+
+body.light {
+  --scroll-thumb: rgba(0, 0, 0, 0.24);
+  --scroll-thumb-hover: rgba(0, 0, 0, 0.4);
+  --scroll-thumb-active: rgba(0, 0, 0, 0.52);
+}
+
+.custom-scrollbars ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.custom-scrollbars ::-webkit-scrollbar-track,
+.custom-scrollbars ::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.custom-scrollbars ::-webkit-scrollbar-button {
+  display: none;
+}
+
+/* 6 px wide in a 10 px bar: the transparent border keeps it off the edges. */
+.custom-scrollbars ::-webkit-scrollbar-thumb {
+  min-height: 32px;
+  min-width: 32px;
+  border: 2px solid transparent;
+  border-radius: var(--r-pill);
+  background-clip: padding-box;
+  background-color: transparent;
+}
+
+.custom-scrollbars .scroll-shown::-webkit-scrollbar-thumb {
+  background-color: var(--scroll-thumb);
+}
+
+/* Under the mouse it shows even before the list did (that :hover repaints). */
+.custom-scrollbars ::-webkit-scrollbar-thumb:hover {
+  border-width: 1px;
+  background-color: var(--scroll-thumb-hover);
+}
+
+.custom-scrollbars ::-webkit-scrollbar-thumb:active {
+  border-width: 1px;
+  background-color: var(--scroll-thumb-active);
+}

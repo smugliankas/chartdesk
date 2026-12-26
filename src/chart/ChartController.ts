@@ -28,8 +28,9 @@ import { HeikinAshiSeries, type HeikinAshiData, type HeikinAshiOptions } from '.
 type HeikinAshiApi = ISeriesApi<'Custom', Time, HeikinAshiData | WhitespaceData<Time>, HeikinAshiOptions, SeriesPartialOptions<HeikinAshiOptions>>;
 import { LocalTimeScaleBehavior } from './localTicks';
 import { ScaleLabels } from './scaleLabels';
+import { PriceWheel } from './priceWheel';
 import { SmoothMotion } from './smoothMotion';
-import { APP_FONT, contrastText, defaultAppearance, effectiveTextColor, THEMES, withAlpha, type Appearance, type ThemeColors } from './appearance';
+import { APP_FONT, VOLUME_ALPHA, contrastText, defaultAppearance, effectiveTextColor, THEMES, withAlpha, type Appearance, type ThemeColors } from './appearance';
 
 /**
  * Owns the chart, the candle and volume series, and the mapping between
@@ -40,7 +41,6 @@ import { APP_FONT, contrastText, defaultAppearance, effectiveTextColor, THEMES, 
  */
 /** Volume bars: the bottom share of the chart they may fill, and how see-through they are (quiet, behind the candles). */
 const VOLUME_HEIGHT = 0.15;
-const VOLUME_ALPHA = 0.24;
 
 /** Smallest width of the price scale in pixels (TradingView's is about this wide). */
 const PRICE_SCALE_MIN_WIDTH = 76;
@@ -62,6 +62,8 @@ export class ChartController {
   readonly volume: ISeriesApi<'Histogram'>;
   /** Smooth scrolling and zooming, and the price scale's eased auto-fit (Settings → Chart). */
   readonly motion: SmoothMotion;
+  /** The wheel over a price scale scales its prices (priceWheel.ts). */
+  private readonly priceWheel: PriceWheel;
   private readonly scaleLabels: ScaleLabels;
 
   private data: Candle[] = [];
@@ -100,6 +102,7 @@ export class ChartController {
       },
     }) as IChartApi;
     this.motion = new SmoothMotion(this.chart, container);
+    this.priceWheel = new PriceWheel(this.chart, container, () => this.motion.enabled);
 
     const eased = this.motion.autoscale();
     this.candles = this.chart.addSeries(CandlestickSeries, { autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => this.candlesAutoscale(original, eased) });
@@ -222,6 +225,7 @@ export class ChartController {
     this.candles.applyOptions({ priceFormat: this.priceFormat() });
     this.shown?.applyOptions({ priceFormat: this.priceFormat() });
     this.motion.reset();
+    this.priceWheel.stop();
     this.pushToSeries();
 
     const n = this.data.length;
@@ -693,6 +697,7 @@ export class ChartController {
 
   /** Turning auto-scale off keeps the current price range where it is. */
   setAutoScale(on: boolean): void {
+    this.priceWheel.stop();
     this.candles.priceScale().setAutoScale(on);
   }
 

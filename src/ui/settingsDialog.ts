@@ -1,5 +1,6 @@
 import { enhanceSelect } from './selectMenu';
 import { group, row, stackRow, toggle } from './settingsRows';
+import { createSettingsPreview } from './settingsPreview';
 import { defaultAppearance, FONT_SIZES, withTheme, type Appearance, type Theme } from '../chart/appearance';
 import { t, plural, language, LANGUAGES, saveLanguage, type Language } from '../i18n';
 import { formatAmount } from '../format';
@@ -30,7 +31,7 @@ export function createSettingsDialog(
       <div class="settings-body">
         <nav class="settings-tabs" role="tablist"></nav>
         <div class="settings-pages">
-          <section class="settings-page" data-title="${t('settings.appearance')}">
+          <section class="settings-page" data-preview data-title="${t('settings.appearance')}">
             ${group(
               t('settings.general'),
               row(
@@ -56,7 +57,7 @@ export function createSettingsDialog(
             )}
           </section>
 
-          <section class="settings-page" data-title="${t('settings.chart')}">
+          <section class="settings-page" data-preview data-title="${t('settings.chart')}">
             ${group(
               t('settings.candles'),
               row('', `<span class="col-head">${t('settings.up')}</span><span class="col-head">${t('settings.down')}</span><span class="switch-space"></span>`, { cls: 'candle candle-head' }) +
@@ -158,8 +159,21 @@ export function createSettingsDialog(
     tabsEl.append(tab);
     return tab;
   });
+  // The chart's preview, in a column of its own beside the pages that change the chart's look.
+  const preview = createSettingsPreview(get, t('settings.previewLabel'));
+  const bodyEl = dialog.querySelector<HTMLElement>('.settings-body')!;
+  const stage = document.createElement('div');
+  stage.className = 'settings-stage';
+  const caption = document.createElement('span');
+  caption.className = 'settings-preview-caption';
+  caption.textContent = t('settings.previewCaption');
+  stage.append(preview.el, caption);
+  bodyEl.insertBefore(stage, pagesEl);
   function showPage(i: number): void {
     current = i;
+    const staged = pages[i].dataset.preview !== undefined;
+    bodyEl.classList.toggle('staged', staged);
+    if (staged) preview.draw();
     pages.forEach((p, k) => p.classList.toggle('hidden', k !== i));
     tabs.forEach((t, k) => {
       t.classList.toggle('current', k === i);
@@ -174,6 +188,7 @@ export function createSettingsDialog(
 
   const sync = () => {
     const a = get();
+    preview.draw();
     for (const input of inputs) {
       const value = a[input.dataset.field as keyof Appearance];
       if (input instanceof HTMLInputElement && input.type === 'checkbox') input.checked = Boolean(value);
@@ -199,6 +214,7 @@ export function createSettingsDialog(
             : input.value;
       onChange({ ...get(), [field]: value });
       if (typeof value === 'boolean') sync();
+      preview.draw();
     };
     input.addEventListener(input.type === 'color' ? 'input' : 'change', apply);
   }
@@ -206,12 +222,23 @@ export function createSettingsDialog(
     b.addEventListener('click', () => {
       onChange(withTheme(get(), b.value as Theme));
       sync();
+      preview.draw();
     });
   }
   dialog.querySelector('#settingsReset')!.addEventListener('click', () => {
     onChange(defaultAppearance(get().theme));
     sync();
+    preview.draw();
   });
+  // The line color's row shows the line chart type in the preview while the mouse or focus is on it.
+  const lineInput = dialog.querySelector<HTMLInputElement>('[data-field="lineColor"]')!;
+  const lineRow = lineInput.closest<HTMLElement>('.setting')!;
+  let lineHover = false;
+  const lineMode = () => preview.setMode(lineHover || document.activeElement === lineInput ? 'line' : 'candles');
+  lineRow.addEventListener('pointerenter', () => ((lineHover = true), lineMode()));
+  lineRow.addEventListener('pointerleave', () => ((lineHover = false), lineMode()));
+  lineInput.addEventListener('focus', lineMode);
+  lineInput.addEventListener('blur', lineMode);
   // The language: saved at once, applied after a restart (the UI is built once).
   const languageSelect = dialog.querySelector<HTMLSelectElement>('[data-language]')!;
   const restart = dialog.querySelector<HTMLButtonElement>('[data-restart]')!;
@@ -253,6 +280,7 @@ export function createSettingsDialog(
       sync();
       void syncChartData();
       dialog.showModal();
+      preview.draw();
       // The dialog itself takes the focus: showModal gives it to the first tab, and WebKit
       // draws a focus ring around it though it was opened with the mouse. Tab still goes in.
       dialog.focus();

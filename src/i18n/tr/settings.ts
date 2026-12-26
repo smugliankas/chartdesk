@@ -22,6 +22,8 @@ export default {
   chart: 'Grafik',
   candles: 'Mumlar',
   lineAndArea: 'Çizgi ve alan',
+  previewLabel: 'Bu ayarlarla grafiğin önizlemesi',
+  previewCaption: 'Değişiklikler burada hemen görünür',
   lineAndAreaHint: 'Çizgi ve alan grafik tiplerinin rengi.',
   up: 'Yükselen',
   down: 'Düşen',

@@ -131,6 +131,50 @@ test('Settings: on/off settings are switches in titled cards; a click anywhere o
   await expect(page.locator('input[data-field="borderUpColor"]')).toBeEnabled();
 });
 
+test('Settings: a preview of the chart beside the look settings shows each change at once', async ({ app }) => {
+  await app.locator('#settings').click();
+  const dialog = app.locator('#settingsDialog');
+  const preview = dialog.locator('.settings-preview');
+  await expect(preview).toBeVisible(); // Appearance
+  await expect(preview).toHaveAttribute('aria-label', 'A preview of the chart with these settings');
+  /** How many of the preview's pixels are (nearly) this color. */
+  const pixels = (hex: string) =>
+    preview.locator('canvas').evaluate((canvas: HTMLCanvasElement, color) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+      const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+      let n = 0;
+      for (let i = 0; i < data.length; i += 4) if (Math.abs(data[i] - r) + Math.abs(data[i + 1] - g) + Math.abs(data[i + 2] - b) < 12) n++;
+      return n;
+    }, hex);
+  const setColor = (field: string, hex: string) =>
+    dialog.locator(`input[data-field="${field}"]`).evaluate((input: HTMLInputElement, v) => {
+      input.value = v;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }, hex);
+
+  await dialog.locator('.settings-tab', { hasText: 'Chart' }).click();
+  await expect(preview).toBeVisible();
+  // The up candles' bodies take the new color right away.
+  expect(await pixels('#ff00ff')).toBe(0);
+  await setColor('upColor', '#ff00ff');
+  await setColor('borderUpColor', '#ff00ff');
+  await expect.poll(() => pixels('#ff00ff')).toBeGreaterThan(200);
+  // The background too.
+  await setColor('background', '#203040');
+  await expect.poll(() => pixels('#203040')).toBeGreaterThan(20_000);
+  // The line color's row: the preview draws the line chart type while the mouse is on it.
+  await setColor('lineColor', '#00ff00');
+  expect(await pixels('#00ff00')).toBe(0);
+  await dialog.locator('.setting', { has: app.locator('input[data-field="lineColor"]') }).hover();
+  await expect.poll(() => pixels('#00ff00')).toBeGreaterThan(100);
+  expect(await pixels('#ff00ff')).toBe(0);
+  await dialog.locator('.setting', { hasText: 'Show volume' }).hover();
+  await expect.poll(() => pixels('#ff00ff')).toBeGreaterThan(200);
+  // Pages that don't change the look give the preview's room to their settings.
+  await dialog.locator('.settings-tab', { hasText: 'Backup' }).click();
+  await expect(preview).toBeHidden();
+});
+
 test('smooth scrolling is on in Settings; the wheel and trackpad still move and zoom the chart, with it on or off', async ({ app }) => {
   await app.locator('#settings').click();
   await app.locator('.settings-tab', { hasText: 'Chart' }).click();
@@ -172,6 +216,103 @@ test('smooth scrolling is on in Settings; the wheel and trackpad still move and 
   const off = await barUnderMouse();
   for (let i = 0; i < 20; i++) await app.mouse.wheel(-15, 0);
   await expect.poll(barUnderMouse).not.toBe(off);
+});
+
+test('the wheel over the price scale scales the prices, not the bars, and turns auto-fit off; Shift+A brings it back', async ({ app, market, browserName }) => {
+  // The prices at the mouse come from the bell, which needs the library's crosshair moves:
+  // headless WebKit sends none for Playwright's mouse.
+  test.skip(browserName === 'webkit', 'no crosshair moves from the mouse in headless WebKit');
+  await market.waitForStream('BTCUSDT', '1h');
+  const area = await plotArea(app);
+  const box = (await app.locator('.chart-panel.active .chart').boundingBox())!;
+  const legend = app.locator('.chart-panel.active .legend');
+  const bell = app.locator('.chart-panel.active [aria-label^="Add alert at"]');
+  const x = area.x + area.width * 0.5;
+  const [y1, y2] = [area.y + area.height * 0.3, area.y + area.height * 0.7];
+  const priceAt = async (y: number) => {
+    await app.mouse.move(x, y);
+    await app.mouse.move(x + 1, y);
+    await expect(bell).toBeVisible();
+    return Number((await bell.getAttribute('aria-label'))!.replace('Add alert at ', '').replace(/,/g, ''));
+  };
+  /** The prices between the two heights, and the bar under the mouse. */
+  const read = async () => {
+    const spread = (await priceAt(y1)) - (await priceAt(y2));
+    return { spread, bar: await legend.textContent() };
+  };
+  const auto = app.locator('.chart-panel.active .auto-scale');
+  await app.keyboard.press('Shift+A');
+  await expect(auto).toHaveClass(/active/);
+  await app.waitForTimeout(400);
+  const fitted = await read();
+  expect(fitted.spread).toBeGreaterThan(0);
+
+  const overScale = async (dy: number, times: number) => {
+    await app.mouse.move(box.x + box.width - 30, (y1 + y2) / 2);
+    for (let i = 0; i < times; i++) await app.mouse.wheel(0, dy);
+    await app.waitForTimeout(700); // the easing comes to rest
+  };
+  // Up: the prices spread out, the bars stay where they were.
+  await overScale(-100, 3);
+  await expect(auto).not.toHaveClass(/active/);
+  const closer = await read();
+  expect(closer.spread).toBeLessThan(fitted.spread * 0.8);
+  expect(closer.bar).toBe(fitted.bar);
+  // Down, a trackpad's small steps: packed in again, further than auto-fit had them.
+  await overScale(30, 6);
+  const further = await read();
+  expect(further.spread).toBeGreaterThan(fitted.spread * 1.2);
+  expect(further.bar).toBe(fitted.bar);
+
+  // Auto-fit back: the prices as they were.
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
+  await app.keyboard.press('Shift+A');
+  await expect(auto).toHaveClass(/active/);
+  await app.waitForTimeout(600);
+  expect(Math.abs((await read()).spread / fitted.spread - 1)).toBeLessThan(0.02);
+
+  // With smooth scrolling off too (the library's own wheel would zoom the bars there).
+  await app.locator('#settings').click();
+  await app.locator('.settings-tab', { hasText: 'Chart' }).click();
+  await app.locator('input[data-field="smoothScroll"]').uncheck();
+  await app.keyboard.press('Escape');
+  await overScale(-100, 2);
+  const direct = await read();
+  expect(direct.spread).toBeLessThan(fitted.spread * 0.85);
+  expect(direct.bar).toBe(fitted.bar);
+});
+
+test('the wheel over an indicator pane scales that pane only', async ({ app, market, browserName }) => {
+  test.skip(browserName === 'webkit', 'no crosshair moves from the mouse in headless WebKit');
+  await market.waitForStream('BTCUSDT', '1h');
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
+  await app.keyboard.press('/');
+  await app.keyboard.type('RSI');
+  await app.keyboard.press('Enter');
+  await app.keyboard.press('Escape');
+  await expect(app.locator('.chart-panel.active .indicator-title')).toHaveText(['RSI 14 close']);
+  const area = await plotArea(app);
+  const box = (await app.locator('.chart-panel.active .chart').boundingBox())!;
+  const bell = app.locator('.chart-panel.active [aria-label^="Add alert at"]');
+  const legend = app.locator('.chart-panel.active .legend');
+  const priceAt = async (y: number) => {
+    await app.mouse.move(area.x + 300, y);
+    await app.mouse.move(area.x + 301, y);
+    await expect(bell).toBeVisible();
+    return (await bell.getAttribute('aria-label'))! + (await legend.textContent());
+  };
+  const y = area.y + 120;
+  const before = await priceAt(y);
+  // Near the bottom of the chart: the RSI pane's scale, just above the time scale.
+  const rsiScale = { x: box.x + box.width - 70, y: box.y + box.height - 130, width: 70, height: 100 };
+  const numbersBefore = await app.screenshot({ clip: rsiScale });
+  await app.mouse.move(box.x + box.width - 30, box.y + box.height - 60);
+  for (let i = 0; i < 3; i++) await app.mouse.wheel(0, -100);
+  await app.waitForTimeout(700);
+  // Its numbers moved apart; the candles' prices and bars are as they were.
+  await app.mouse.move(area.x + 300, y);
+  expect((await app.screenshot({ clip: rsiScale })).equals(numbersBefore)).toBe(false);
+  expect(await priceAt(y)).toBe(before);
 });
 
 test('a dragged chart stops where a slow drag lets go, and glides only a little after a fast one', async ({ app }) => {

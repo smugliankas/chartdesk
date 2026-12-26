@@ -67,6 +67,7 @@ import { ICONS, MOD, TOOLS } from './ui/tools';
 import { setupUpdates } from './ui/updates';
 import { createWatchlist } from './ui/watchlist';
 import { setupGlassTop } from './layout/glassTop';
+import { setupScrollbars } from './ui/scrollbars';
 
 // This file puts the app together: the chart panels (src/layout/ChartPanel.ts: one chart each,
 // with its drawings, indicators and loading), the top bar that shows the active panel, the tabs
@@ -76,6 +77,8 @@ import { setupGlassTop } from './layout/glassTop';
 
 // index.html's texts in the UI's language, before anything reads them.
 translatePage();
+// Windows: scroll bars drawn like the Mac's (the Mac keeps its own).
+setupScrollbars();
 
 const providerSelect = $<HTMLSelectElement>('provider');
 const symbolInput = $<HTMLInputElement>('symbol');

@@ -20,6 +20,8 @@ export default {
   chart: 'Chart',
   candles: 'Candles',
   lineAndArea: 'Line and area',
+  previewLabel: 'A preview of the chart with these settings',
+  previewCaption: 'Changes show here at once',
   lineAndAreaHint: 'The color of the line and area chart types.',
   up: 'Up',
   down: 'Down',

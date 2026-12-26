@@ -55,7 +55,8 @@ export function setupChartControls(cc: ChartController, wrap: HTMLElement, toggl
   // Dragging or wheeling the price scale turns auto-scale off; refresh the button afterwards.
   const syncSoon = () => requestAnimationFrame(sync);
   wrap.addEventListener('mouseup', syncSoon);
-  wrap.addEventListener('wheel', syncSoon, { passive: true });
+  // Capture: a wheel over a price scale goes no further than the chart (priceWheel.ts).
+  wrap.addEventListener('wheel', syncSoon, { capture: true, passive: true });
   new ResizeObserver(syncSoon).observe(wrap);
 
   return { sync, toggleAutoScale };

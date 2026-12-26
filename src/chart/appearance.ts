@@ -31,6 +31,9 @@ export interface Appearance {
   smoothScroll: boolean;
 }
 
+/** How strongly the volume bars show their candle's color. */
+export const VOLUME_ALPHA = 0.24;
+
 export const FONT_SIZES: readonly number[] = [10, 11, 12, 13, 14, 16];
 
 /** Colors that come with a theme (not user-editable on their own). */
