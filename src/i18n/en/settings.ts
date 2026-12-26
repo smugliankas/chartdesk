@@ -19,6 +19,8 @@ export default {
   textHint: 'Price and time scales, and the symbol name on the chart.',
   chart: 'Chart',
   candles: 'Candles',
+  lineAndArea: 'Line and area',
+  lineAndAreaHint: 'The color of the line and area chart types.',
   up: 'Up',
   down: 'Down',
   body: 'Body',

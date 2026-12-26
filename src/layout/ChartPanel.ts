@@ -7,6 +7,7 @@ import { settings } from '../app/settings';
 import type { StatusLine } from '../app/status';
 import { ChartController } from '../chart/ChartController';
 import { BarCountdown } from '../chart/countdown';
+import { loadChartType, saveChartType, type ChartType } from '../chart/chartType';
 import { DrawingManager } from '../drawings/DrawingManager';
 import type { Drawing } from '../drawings/model';
 import { formatAge } from '../format';
@@ -173,6 +174,7 @@ export class ChartPanel {
     };
 
     this.cc = new ChartController(this.chartEl);
+    this.cc.setChartType(loadChartType(index));
     this.drawings = new DrawingManager(this.cc, this.chartEl);
     this.indicators = new IndicatorManager(this.cc, indicatorsKey(index));
     this.countdown = new BarCountdown(this.cc);
@@ -368,6 +370,17 @@ export class ChartPanel {
   }
 
   /** How much of the panel's top the glass top bar covers (layout/glassTop.ts). */
+  /** How this panel draws its bars (candles, Heikin Ashi, bars, line, area). */
+  get chartType(): ChartType {
+    return this.cc.chartType;
+  }
+
+  /** Draws this panel's bars another way, kept for its place (like its indicators). */
+  setChartType(type: ChartType): void {
+    this.cc.setChartType(type);
+    saveChartType(this.index, type);
+  }
+
   setTopInset(px: number): void {
     this.el.style.setProperty('--inset-top', `${px}px`);
     this.cc.setTopInset(px);

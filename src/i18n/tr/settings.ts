@@ -21,6 +21,8 @@ export default {
   textHint: 'Fiyat ve zaman ölçekleri, grafikteki sembol adı.',
   chart: 'Grafik',
   candles: 'Mumlar',
+  lineAndArea: 'Çizgi ve alan',
+  lineAndAreaHint: 'Çizgi ve alan grafik tiplerinin rengi.',
   up: 'Yükselen',
   down: 'Düşen',
   body: 'Gövde',

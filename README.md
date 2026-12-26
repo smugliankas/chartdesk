@@ -37,6 +37,8 @@ gaps, liquidity), and it follows TradingView's habits, so it feels familiar from
 - **Top gainers and losers** over the last hour, 4 hours, day or week, across every source
   (cTrader included, filled in quietly in the background without slowing your charts).
 - Timeframes from 1 minute to 1 month; older history loads as you scroll left.
+- Candles, Heikin Ashi, bars, a line or an area, per chart. Only the drawing changes: prices,
+  indicators, alerts and replay trades stay on the real bars.
 - Charts you opened before appear at once, from a small store of their latest bars on your
   computer (at most 40 MB, see Settings → Backup); the newest bars follow a moment later.
 - Chart tabs, and a watchlist with live prices and 24h change, in sections of your own.

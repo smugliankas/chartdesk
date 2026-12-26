@@ -116,7 +116,7 @@ test('Settings: on/off settings are switches in titled cards; a click anywhere o
   // No plain check boxes left: every one is a switch.
   await expect(page.locator('input[type="checkbox"]:not([role="switch"])')).toHaveCount(0);
   await expect(page.locator('input[role="switch"]')).toHaveCount(8);
-  await expect(page.locator('.settings-group')).toHaveCount(6);
+  await expect(page.locator('.settings-group')).toHaveCount(7); // Candles, Line and area, Background, Grid, Price scale, Volume, Motion
 
   // The row's name flips the switch, and the chart follows (the volume pane goes).
   const volume = page.locator('input[data-field="showVolume"]');
@@ -383,4 +383,80 @@ test('the time scale numbers fade in after a zoom instead of appearing at once, 
   expect(new Set(frames.slice(0, 6)).size).toBeGreaterThan(3);
   expect(frames[12]).toBe(frames[13]);
   expect(frames[0]).not.toBe(frames[13]);
+});
+
+/** A picture of the chart's bars (below the legend, left of the price scale), once it has stopped moving. */
+async function settledBars(app: import('@playwright/test').Page): Promise<Awaited<ReturnType<import('@playwright/test').Page['screenshot']>>> {
+  const area = await plotArea(app);
+  const clip = { x: area.x + 10, y: area.y + 70, width: area.width - 20, height: area.height - 80 };
+  let before = await app.screenshot({ clip });
+  for (let i = 0; i < 40; i++) {
+    await app.waitForTimeout(100);
+    const now = await app.screenshot({ clip });
+    if (now.equals(before)) return now;
+    before = now;
+  }
+  throw new Error('the chart kept moving');
+}
+
+async function pickChartType(app: import('@playwright/test').Page, name: string): Promise<void> {
+  await app.locator('#chartTypeButton').click();
+  await app.locator('.context-menu .context-item', { hasText: name }).click();
+  await app.mouse.move(5, 5); // off the chart: no crosshair, and the legend shows the last bar
+}
+
+test('chart types: Heikin Ashi, bars, line and area from the top bar, kept through live prices, a replay and a reload', async ({ app, market }) => {
+  const button = app.locator('#chartTypeButton');
+  await expect(button).toHaveAttribute('data-type', 'candles');
+  await market.waitForStream('BTCUSDT', '1h');
+  const area = await plotArea(app);
+  // The mouse off the chart: no crosshair in the pictures.
+  await app.mouse.move(5, 5);
+  const candles = await settledBars(app);
+
+  // Each type draws the bars its own way.
+  const seen = [candles];
+  for (const [name, type] of [['Heikin Ashi', 'heikinashi'], ['Bars', 'bars'], ['Line', 'line'], ['Area', 'area']] as const) {
+    await pickChartType(app, name);
+    await expect(button).toHaveAttribute('data-type', type);
+    const picture = await settledBars(app);
+    for (const other of seen) expect(picture.equals(other), `${name} looks like another type`).toBe(false);
+    seen.push(picture);
+  }
+
+  // Heikin Ashi through live prices: the last HA bar worked out price by price draws the same
+  // as all bars worked out again (switching back and forth).
+  await pickChartType(app, 'Heikin Ashi');
+  const last = Number(await app.locator('.chart-panel.active .legend span').last().textContent());
+  market.sendPrice('BTCUSDT', '1h', last * 1.004);
+  market.sendPrice('BTCUSDT', '1h', last * 1.008);
+  await expect(app.locator('.chart-panel.active .legend span').last()).toHaveText((last * 1.008).toFixed(2));
+  const live = await settledBars(app);
+  await pickChartType(app, 'Candles');
+  await settledBars(app);
+  await pickChartType(app, 'Heikin Ashi');
+  expect((await settledBars(app)).equals(live)).toBe(true);
+  // The menu marks the type on the chart.
+  await button.click();
+  await expect(app.locator('.context-menu .context-item.checked')).toHaveText('Heikin Ashi');
+  await app.keyboard.press('Escape');
+
+  // Kept after a reload, and still drawn as Heikin Ashi (not as candles).
+  await app.reload();
+  await expect(button).toHaveAttribute('data-type', 'heikinashi');
+  await app.mouse.move(5, 5);
+  const reloaded = await settledBars(app);
+  await pickChartType(app, 'Candles');
+  expect((await settledBars(app)).equals(reloaded)).toBe(false);
+  await pickChartType(app, 'Heikin Ashi');
+
+  // In a replay too.
+  await app.locator('#replay').click();
+  await app.mouse.click(area.x + area.width * 0.5, area.y + area.height * 0.5);
+  await expect(app.locator('#replayBar')).toBeVisible();
+  await app.mouse.move(5, 5);
+  await expect(button).toHaveAttribute('data-type', 'heikinashi');
+  const replayHa = await settledBars(app);
+  await pickChartType(app, 'Candles');
+  expect((await settledBars(app)).equals(replayHa)).toBe(false);
 });

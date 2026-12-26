@@ -12,6 +12,8 @@ export interface Appearance {
   wicks: boolean;
   wickUpColor: string;
   wickDownColor: string;
+  /** The line and area chart types' color. */
+  lineColor: string;
   background: string;
   gridVert: boolean;
   gridHorz: boolean;
@@ -69,6 +71,7 @@ export function defaultAppearance(theme: Theme = 'dark'): Appearance {
     wicks: true,
     wickUpColor: '#26a69a',
     wickDownColor: '#ef5350',
+    lineColor: '#2962ff',
     background: THEMES[theme].background,
     gridVert: true,
     gridHorz: true,

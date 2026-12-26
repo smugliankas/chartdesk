@@ -110,6 +110,12 @@ export const ICONS = {
   layout2v: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15"/>'),
   layout2h: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 12h17"/>'),
   layout4: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15M3.5 12h17"/>'),
+  // Chart types (our own): candles, Heikin Ashi (a calmer, stepping run), bars, a line, an area.
+  chartCandles: svg('<path d="M8 3.5v3.5M8 15v5.5M16 5.5v3M16 16v3"/><rect x="5.5" y="7" width="5" height="8" rx="1"/><rect x="13.5" y="8.5" width="5" height="7.5" rx="1"/>'),
+  chartHeikinAshi: svg('<path d="M5.5 13v-1.5M5.5 19v1M12 9V7.5M12 15.5v1.5M18.5 5V3.5M18.5 11.5V13"/><rect x="3.5" y="11.5" width="4" height="7.5" rx=".9"/><rect x="10" y="7.5" width="4" height="8" rx=".9"/><rect x="16.5" y="5" width="4" height="6.5" rx=".9"/>'),
+  chartBars: svg('<path d="M8 4v16M5 8h3M8 16h3M16 6v13M13 14h3M16 9h3"/>'),
+  chartLine: svg('<path d="M3 17l5-6 4 3.5 5-8 4 4.5"/>'),
+  chartArea: svg('<path d="M3 17l5-6 4 3.5 5-8 4 4.5V20H3z" fill="currentColor" fill-opacity=".22" stroke="none"/><path d="M3 17l5-6 4 3.5 5-8 4 4.5"/>'),
   camera: remix(["M9.82843 5L7.82843 7H4V19H20V7H16.1716L14.1716 5H9.82843ZM9 3H15L17 5H21C21.5523 5 22 5.44772 22 6V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V6C2 5.44772 2.44772 5 3 5H7L9 3ZM12 18C8.96243 18 6.5 15.5376 6.5 12.5C6.5 9.46243 8.96243 7 12 7C15.0376 7 17.5 9.46243 17.5 12.5C17.5 15.5376 15.0376 18 12 18ZM12 16C13.933 16 15.5 14.433 15.5 12.5C15.5 10.567 13.933 9 12 9C10.067 9 8.5 10.567 8.5 12.5C8.5 14.433 10.067 16 12 16Z"]),
   toLatest: remix(["M19.1642 12L12.9571 5.79291L11.5429 7.20712L16.3358 12L11.5429 16.7929L12.9571 18.2071L19.1642 12ZM13.5143 12L7.30722 5.79291L5.89301 7.20712L10.6859 12L5.89301 16.7929L7.30722 18.2071L13.5143 12Z"]),
 };

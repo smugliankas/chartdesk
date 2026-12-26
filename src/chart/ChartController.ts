@@ -1,20 +1,31 @@
 import { formatDateTime, MONTHS } from '../format';
 import {
+  AreaSeries,
+  BarSeries,
   CandlestickSeries,
   createChartEx,
   CrosshairMode,
   HistogramSeries,
+  LineSeries,
   LineStyle,
   PriceScaleMode,
   TickMarkType,
+  type AutoscaleInfo,
   type CandlestickData,
   type IChartApi,
   type ISeriesApi,
   type Logical,
   type Time,
   type UTCTimestamp,
+  type SeriesPartialOptions,
+  type WhitespaceData,
 } from 'lightweight-charts';
 import type { Candle } from '../types';
+import type { ChartType } from './chartType';
+import { heikinAshi, nextHeikinAshi, type HeikinAshiBar } from './heikinAshi';
+import { HeikinAshiSeries, type HeikinAshiData, type HeikinAshiOptions } from './HeikinAshiSeries';
+
+type HeikinAshiApi = ISeriesApi<'Custom', Time, HeikinAshiData | WhitespaceData<Time>, HeikinAshiOptions, SeriesPartialOptions<HeikinAshiOptions>>;
 import { LocalTimeScaleBehavior } from './localTicks';
 import { ScaleLabels } from './scaleLabels';
 import { SmoothMotion } from './smoothMotion';
@@ -35,9 +46,18 @@ const VOLUME_ALPHA = 0.24;
 const PRICE_SCALE_MIN_WIDTH = 76;
 /** How many bars a freshly loaded chart shows. */
 const DEFAULT_BARS_IN_VIEW = 150;
+/** Candles drawn clear: in the other chart types the candles series stays, holding the real bars. */
+const CLEAR = 'rgba(0, 0, 0, 0)';
+/** The line and area chart types' line width, TradingView's. */
+const LINE_WIDTH = 2;
 
 export class ChartController {
   readonly chart: IChartApi;
+  /**
+   * The real bars. Drawings, alerts, the countdown and the scale numbers hang on it, and the
+   * chart reads its prices (the magnet, the legend). In the other chart types it is drawn clear
+   * and `shown` draws the bars instead (see setChartType).
+   */
   readonly candles: ISeriesApi<'Candlestick'>;
   readonly volume: ISeriesApi<'Histogram'>;
   /** Smooth scrolling and zooming, and the price scale's eased auto-fit (Settings → Chart). */
@@ -50,6 +70,13 @@ export class ChartController {
   private precision = 2;
   private look: Appearance = defaultAppearance();
   private dataListeners: ((change: 'all' | 'last') => void)[] = [];
+  private type: ChartType = 'candles';
+  /** What draws the bars in a chart type other than candles, under the candles' own drawings. */
+  private shown: ISeriesApi<'Bar'> | ISeriesApi<'Line'> | ISeriesApi<'Area'> | HeikinAshiApi | null = null;
+  /** The Heikin Ashi bars, while that type is on. */
+  private ha: HeikinAshiBar[] = [];
+  /** The countdown draws the last price itself (countdown.ts): no series shows its own then. */
+  private ownPriceLabel = false;
 
   constructor(container: HTMLElement) {
     // Labels on the time scale are placed by local time (a day's at local midnight): see localTicks.ts.
@@ -74,7 +101,8 @@ export class ChartController {
     }) as IChartApi;
     this.motion = new SmoothMotion(this.chart, container);
 
-    this.candles = this.chart.addSeries(CandlestickSeries, { autoscaleInfoProvider: this.motion.autoscale() });
+    const eased = this.motion.autoscale();
+    this.candles = this.chart.addSeries(CandlestickSeries, { autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => this.candlesAutoscale(original, eased) });
     // The scales' numbers, fading in and out (the library's own are drawn clear: applyAppearance).
     this.scaleLabels = new ScaleLabels(this, (time, type) => formatTick(time, type as TickMarkType));
     this.candles.attachPrimitive(this.scaleLabels);
@@ -137,16 +165,7 @@ export class ChartController {
       rightPriceScale: { borderVisible: false },
       timeScale: { borderVisible: false },
     });
-    this.candles.applyOptions({
-      upColor: a.upColor,
-      downColor: a.downColor,
-      borderVisible: a.borders,
-      borderUpColor: a.borderUpColor,
-      borderDownColor: a.borderDownColor,
-      wickVisible: a.wicks,
-      wickUpColor: a.wickUpColor,
-      wickDownColor: a.wickDownColor,
-    });
+    this.styleSeries();
     this.volume.applyOptions({ visible: a.showVolume });
     if (a.smoothScroll !== this.motion.enabled) this.motion.setEnabled(a.smoothScroll);
     if (volumeColorsChanged && this.data.length) this.volume.setData(this.data.map((c) => this.toVolumeData(c)));
@@ -187,9 +206,8 @@ export class ChartController {
     this.data = candles.slice();
     this.interval = intervalSeconds;
     this.precision = detectPrecision(this.data);
-    this.candles.applyOptions({
-      priceFormat: { type: 'price', precision: this.precision, minMove: 10 ** -this.precision },
-    });
+    this.candles.applyOptions({ priceFormat: this.priceFormat() });
+    this.shown?.applyOptions({ priceFormat: this.priceFormat() });
     this.motion.reset();
     this.pushToSeries();
 
@@ -337,8 +355,168 @@ export class ChartController {
     this.times = this.data.map((c) => c.time);
     this.scaleLabels.reset();
     this.candles.setData(this.data.map(toCandleData));
+    this.fillShown();
     this.volume.setData(this.data.map((c) => this.toVolumeData(c)));
     for (const fn of this.dataListeners) fn('all');
+  }
+
+  // --- chart type -------------------------------------------------------------
+
+  get chartType(): ChartType {
+    return this.type;
+  }
+
+  /**
+   * Draws the bars as candles, Heikin Ashi, bars, a line or an area. Only the drawing changes:
+   * the candles series keeps the real bars (drawn clear), so everything that reads prices reads
+   * real ones; the other type's series lies under the candles' own drawings.
+   */
+  setChartType(type: ChartType): void {
+    if (type === this.type) return;
+    this.type = type;
+    if (this.shown) this.chart.removeSeries(this.shown);
+    this.shown = null;
+    this.ha = [];
+    const common = { priceFormat: this.priceFormat(), lastValueVisible: !this.ownPriceLabel };
+    if (type === 'heikinashi') {
+      // The main series' autoscale covers the HA bars (candlesAutoscale); this one adds nothing.
+      this.shown = this.chart.addCustomSeries(new HeikinAshiSeries(), { ...common, autoscaleInfoProvider: () => null });
+    } else if (type === 'bars') {
+      this.shown = this.chart.addSeries(BarSeries, { ...common, thinBars: true, autoscaleInfoProvider: this.motion.autoscale() });
+    } else if (type === 'line') {
+      this.shown = this.chart.addSeries(LineSeries, { ...common, lineWidth: LINE_WIDTH, autoscaleInfoProvider: this.motion.autoscale() });
+    } else if (type === 'area') {
+      this.shown = this.chart.addSeries(AreaSeries, { ...common, lineWidth: LINE_WIDTH, autoscaleInfoProvider: this.motion.autoscale() });
+    }
+    // First in the pane: drawn under the clear candles, so drawings and levels stay on top.
+    this.shown?.setSeriesOrder(0);
+    this.styleSeries();
+    this.fillShown();
+  }
+
+  /** The countdown's two-line label replaces the series' own last-price label while it counts. */
+  setOwnPriceLabel(own: boolean): void {
+    this.ownPriceLabel = own;
+    this.styleSeries();
+  }
+
+  /** The color of the last-price label: the last bar's as drawn (a line's own color). */
+  lastPriceColor(): string {
+    const a = this.look;
+    if (this.type === 'line' || this.type === 'area') return a.lineColor;
+    const last = this.type === 'heikinashi' ? this.ha[this.ha.length - 1] : this.lastCandle;
+    return !last || last.close >= last.open ? a.upColor : a.downColor;
+  }
+
+  private priceFormat() {
+    return { type: 'price' as const, precision: this.precision, minMove: 10 ** -this.precision };
+  }
+
+  /** Colors and labels of the candles and of the series drawing another chart type. */
+  private styleSeries(): void {
+    const a = this.look;
+    const own = this.type === 'candles';
+    this.candles.applyOptions({
+      upColor: own ? a.upColor : CLEAR,
+      downColor: own ? a.downColor : CLEAR,
+      borderVisible: own && a.borders,
+      borderUpColor: own ? a.borderUpColor : CLEAR,
+      borderDownColor: own ? a.borderDownColor : CLEAR,
+      wickVisible: own && a.wicks,
+      wickUpColor: own ? a.wickUpColor : CLEAR,
+      wickDownColor: own ? a.wickDownColor : CLEAR,
+      lastValueVisible: own && !this.ownPriceLabel,
+      priceLineVisible: own,
+    });
+    const s = this.shown;
+    if (!s) return;
+    s.applyOptions({ lastValueVisible: !this.ownPriceLabel });
+    if (this.type === 'heikinashi') {
+      (s as HeikinAshiApi).applyOptions({
+        upColor: a.upColor,
+        downColor: a.downColor,
+        borderVisible: a.borders,
+        borderUpColor: a.borderUpColor,
+        borderDownColor: a.borderDownColor,
+        wickVisible: a.wicks,
+        wickUpColor: a.wickUpColor,
+        wickDownColor: a.wickDownColor,
+      });
+      // The last-price label's color comes with each bar.
+      this.fillShown();
+    } else if (this.type === 'bars') {
+      (s as ISeriesApi<'Bar'>).applyOptions({ upColor: a.upColor, downColor: a.downColor });
+    } else if (this.type === 'line') {
+      (s as ISeriesApi<'Line'>).applyOptions({ color: a.lineColor });
+    } else if (this.type === 'area') {
+      (s as ISeriesApi<'Area'>).applyOptions({ lineColor: a.lineColor, topColor: withAlpha(a.lineColor, 0.28), bottomColor: withAlpha(a.lineColor, 0.05) });
+    }
+  }
+
+  /** Puts all bars into the series drawing another chart type. */
+  private fillShown(): void {
+    const s = this.shown;
+    if (!s) return;
+    if (this.type === 'heikinashi') {
+      this.ha = heikinAshi(this.data);
+      (s as HeikinAshiApi).setData(this.ha.map((h, i) => this.toHeikinAshiData(h, this.data[i])));
+    } else if (this.type === 'bars') {
+      (s as ISeriesApi<'Bar'>).setData(this.data.map(toCandleData));
+    } else {
+      (s as ISeriesApi<'Line'>).setData(this.data.map(toLineData));
+    }
+  }
+
+  /** A live update of the last bar (or a new one) in the series drawing another chart type. */
+  private updateShown(candle: Candle, added: boolean): void {
+    const s = this.shown;
+    if (!s) return;
+    if (this.type === 'heikinashi') {
+      const n = this.ha.length;
+      const prev = added ? this.ha[n - 1] : this.ha[n - 2];
+      const bar = nextHeikinAshi(prev, candle);
+      if (added || n === 0) this.ha.push(bar);
+      else this.ha[n - 1] = bar;
+      (s as HeikinAshiApi).update(this.toHeikinAshiData(bar, candle));
+    } else if (this.type === 'bars') {
+      (s as ISeriesApi<'Bar'>).update(toCandleData(candle));
+    } else {
+      (s as ISeriesApi<'Line'>).update(toLineData(candle));
+    }
+  }
+
+  private toHeikinAshiData(h: HeikinAshiBar, real: Candle): HeikinAshiData {
+    return {
+      time: h.time as UTCTimestamp,
+      open: h.open,
+      high: h.high,
+      low: h.low,
+      close: h.close,
+      real: real.close,
+      color: h.close >= h.open ? this.look.upColor : this.look.downColor,
+    };
+  }
+
+  /**
+   * The candles' price range for auto-fit: the real bars', eased. A line or an area fits its
+   * closes alone (its own series does that), as TradingView's; Heikin Ashi bars can reach past the
+   * real ones (their open is the last HA bar's middle), so their highs and lows count too.
+   */
+  private candlesAutoscale(original: () => AutoscaleInfo | null, eased: (original: () => AutoscaleInfo | null) => AutoscaleInfo | null): AutoscaleInfo | null {
+    if (this.type === 'line' || this.type === 'area') return null;
+    if (this.type !== 'heikinashi') return eased(original);
+    return eased(() => {
+      const info = original();
+      const range = this.chart.timeScale().getVisibleLogicalRange();
+      if (!info?.priceRange || !range || this.ha.length === 0) return info;
+      let { minValue, maxValue } = info.priceRange;
+      const to = Math.min(this.ha.length - 1, Math.ceil(range.to));
+      for (let i = Math.max(0, Math.floor(range.from)); i <= to; i++) {
+        minValue = Math.min(minValue, this.ha[i].low);
+        maxValue = Math.max(maxValue, this.ha[i].high);
+      }
+      return { ...info, priceRange: { minValue, maxValue } };
+    });
   }
 
   get firstTime(): number | undefined {
@@ -468,6 +646,7 @@ export class ChartController {
       this.times.push(candle.time);
     }
     this.candles.update(toCandleData(candle));
+    this.updateShown(candle, candle.time !== last.time);
     this.volume.update(this.toVolumeData(candle));
     for (const fn of this.dataListeners) fn('last');
   }
@@ -614,6 +793,10 @@ export class ChartController {
 
 function toCandleData(c: Candle): CandlestickData<Time> {
   return { time: c.time as UTCTimestamp, open: c.open, high: c.high, low: c.low, close: c.close };
+}
+
+function toLineData(c: Candle) {
+  return { time: c.time as UTCTimestamp, value: c.close };
 }
 
 

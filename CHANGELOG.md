@@ -16,6 +16,15 @@
     status line says so).
   - The alert moves with its rectangle when it is moved or resized, and goes when the rectangle
     is deleted.
+- **Chart types**, as in TradingView: candles, **Heikin Ashi**, **bars** (OHLC), a **line**
+  and an **area** of the closes, picked from the new button next to the timeframes.
+  - Only the bars' drawing changes. The price scale's last price, the legend's OHLC, the
+    magnet, indicators, alerts and trading in bar replay all keep reading the real prices
+    (TradingView too fills orders at real prices).
+  - Each chart of a split layout has its own type (Heikin Ashi on 15m next to candles on 4h),
+    remembered for its place like its indicators, and kept through live prices, replays and
+    restarts.
+  - The line and the area have their own color in Settings → Chart → Line and area.
 
 ## v0.18.0
 

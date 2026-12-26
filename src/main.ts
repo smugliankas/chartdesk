@@ -61,6 +61,7 @@ import { createTabStrip } from './ui/tabStrip';
 import { installTabKeys } from './ui/tabKeys';
 import { symbolIcon } from './symbols/icon';
 import { createTimeframeBar } from './ui/timeframes';
+import { createChartTypeButton } from './ui/chartTypeButton';
 import { installTooltips } from './ui/tooltips';
 import { ICONS, MOD, TOOLS } from './ui/tools';
 import { setupUpdates } from './ui/updates';
@@ -351,6 +352,12 @@ const syncTimeframeUi = createTimeframeBar($('timeframes'), (tf) => {
   void active.load();
   if (layout.links.interval) followLinks({ timeframe: tf });
 });
+
+const syncChartTypeUi = createChartTypeButton(
+  $<HTMLButtonElement>('chartTypeButton'),
+  () => active.chartType,
+  (type) => active.setChartType(type),
+);
 
 undoButton.innerHTML = ICONS.undo;
 undoButton.title = t('app.undo', { key: `${MOD}Z` });
@@ -812,6 +819,7 @@ function syncActiveUi(): void {
   saveSettings();
   syncProviderUi();
   syncTimeframeUi(active.timeframe);
+  syncChartTypeUi();
   watchlist.sync();
   requestAnimationFrame(keepFloatingBarsClear);
 }

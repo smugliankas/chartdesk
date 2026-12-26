@@ -499,3 +499,27 @@ test('the favorites bar keeps clear of every chart’s legend and picks the tool
   await expect(rect).not.toHaveClass(/active/);
   await expect(shown(app).nth(2)).toHaveClass(/active/);
 });
+
+test('each panel has its own chart type, kept after a reload; the top bar shows the active panel’s', async ({ app }) => {
+  const button = app.locator('#chartTypeButton');
+  await pickLayout(app, 'Two charts side by side');
+  await expect(shown(app)).toHaveCount(2);
+  await button.click();
+  await app.locator('.context-menu .context-item', { hasText: 'Heikin Ashi' }).click();
+  await expect(button).toHaveAttribute('data-type', 'heikinashi');
+
+  // The second panel is still candles; its own pick leaves the first alone.
+  await shown(app).nth(1).locator('.chart').click({ position: { x: 150, y: 150 } });
+  await expect(shown(app).nth(1)).toHaveClass(/active/);
+  await expect(button).toHaveAttribute('data-type', 'candles');
+  await button.click();
+  await app.locator('.context-menu .context-item', { hasText: 'Line' }).click();
+  await expect(button).toHaveAttribute('data-type', 'line');
+
+  await app.reload();
+  await expect(shown(app)).toHaveCount(2);
+  await expect(shown(app).nth(1)).toHaveClass(/active/);
+  await expect(button).toHaveAttribute('data-type', 'line');
+  await shown(app).nth(0).locator('.chart').click({ position: { x: 150, y: 150 } });
+  await expect(button).toHaveAttribute('data-type', 'heikinashi');
+});

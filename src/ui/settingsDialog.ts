@@ -83,6 +83,11 @@ export function createSettingsDialog(
                 ),
             )}
             ${group(
+              t('settings.lineAndArea'),
+              row(t('settings.color'), '<input type="color" data-field="lineColor" />', { label: true }),
+              t('settings.lineAndAreaHint'),
+            )}
+            ${group(
               t('settings.background'),
               row(t('settings.color'), '<input type="color" data-field="background" />', { label: true }),
             )}

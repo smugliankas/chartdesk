@@ -51,7 +51,7 @@ export class BarCountdown implements ISeriesPrimitive<Time> {
     clearInterval(this.timer);
     if (tf) this.timer = setInterval(() => this.requestUpdateFn?.(), 1000);
     // Our combined label replaces the library's own last-price label while counting.
-    this.cc.candles.applyOptions({ lastValueVisible: tf === null });
+    this.cc.setOwnPriceLabel(tf !== null);
     this.requestUpdateFn?.();
   }
 
@@ -63,13 +63,13 @@ export class BarCountdown implements ISeriesPrimitive<Time> {
     if (y === null) return;
 
     const remaining = barCloseTime(last.time, this.timeframe) - Date.now() / 1000;
-    const { upColor, downColor } = this.cc.appearance;
     this.state = {
       y,
       price: this.cc.formatPrice(last.close),
       // No countdown once the bar's time is up but no new bar has arrived (e.g. market closed).
       countdown: remaining > 0 ? formatRemaining(remaining) : null,
-      color: last.close >= last.open ? upColor : downColor,
+      // As the series' own label would be: the last bar's color as drawn (Heikin Ashi's, a line's).
+      color: this.cc.lastPriceColor(),
     };
   }
 
