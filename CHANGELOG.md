@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.19.0
+
+Zone alerts on rectangles, chart types (Heikin Ashi, bars, line, area), a selected drawing's span on the scales, CSV files kept across restarts, and fixes from a general check-up.
 
 - **Zone alerts**: an alert on a rectangle (an FVG, an order block) that fires when the price
   enters the zone, as TradingView's "Entering" alert does.
