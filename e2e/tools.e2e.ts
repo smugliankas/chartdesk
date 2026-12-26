@@ -1389,6 +1389,31 @@ test('a long position shows its target, entry and stop on the price scale; selec
   expect(await colorPixels(app, priceScale, stopRed)).toBeGreaterThan(redBefore + 200);
 });
 
+test('a selected rectangle shows its top and bottom on the price scale and its start and end on the time scale, in blue', async ({ app }) => {
+  const area = await plotArea(app);
+  const priceScale = { x: area.x + area.width + 20, y: area.y + area.height / 2 };
+  const timeScale = { x: area.x + area.width / 2, y: area.y + area.height + 12 };
+  const blue: [number, number, number] = [0x29, 0x62, 0xff];
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
+  expect(await colorPixels(app, priceScale, blue)).toBe(0);
+  expect(await colorPixels(app, timeScale, blue)).toBe(0);
+
+  await app.keyboard.press('Alt+R');
+  await app.mouse.click(area.x + area.width * 0.45, area.y + area.height * 0.35);
+  await app.mouse.click(area.x + area.width * 0.6, area.y + area.height * 0.5);
+  await app.mouse.move(area.x + area.width * 0.2, area.y + area.height * 0.8);
+  // Selected (as placed): two price labels and two time labels in the selection's blue.
+  await expect.poll(() => colorPixels(app, priceScale, blue)).toBeGreaterThan(1000);
+  await expect.poll(() => colorPixels(app, timeScale, blue)).toBeGreaterThan(500);
+
+  // Not selected: nothing on the scales (its prices are not levels like a horizontal line's).
+  await app.keyboard.press('Escape');
+  await app.mouse.click(area.x + area.width * 0.9, area.y + area.height * 0.95);
+  await app.mouse.move(area.x + area.width * 0.2, area.y + area.height * 0.8);
+  await expect.poll(() => colorPixels(app, priceScale, blue)).toBe(0);
+  await expect.poll(() => colorPixels(app, timeScale, blue)).toBe(0);
+});
+
 test('a live price while the mouse rests on the chart keeps ⌥A and the bell at the mouse', async ({ app, market, browserName }) => {
   // Headless WebKit passes Playwright's mouse to the library without crosshair moves, so no
   // bell shows there at all (why "an alert line shows its price…" fails there too).

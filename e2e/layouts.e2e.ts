@@ -559,3 +559,40 @@ test('leaving a replay by a tab switch loads each of the new tab’s charts once
   // The old code loaded the second chart twice: once following the replay, again when it ended.
   expect(market.klineRequests.sort()).toEqual(['ETHUSDT 1h', 'SOLUSDT 4h']);
 });
+
+test('in a replay, a maximized panel that follows it gets the replay bar, and steps from there move it', async ({ app }) => {
+  await app.evaluate(() => {
+    const panels = [
+      { provider: 'binance', symbol: 'BTCUSDT', timeframe: '1h' },
+      { provider: 'binance', symbol: 'BTCUSDT', timeframe: '4h' },
+    ];
+    localStorage.setItem('chartdesk:tabs', JSON.stringify({ tabs: [{ id: 'a', provider: 'binance', symbol: 'BTCUSDT', timeframe: '1h', layout: { kind: '2v', active: 0, panels } }], active: 'a' }));
+  });
+  await app.reload();
+  await expect(shown(app)).toHaveCount(2);
+  await expect(shown(app).nth(1).locator('.legend')).toContainText('BTCUSDT · 4H');
+  await app.locator('#replay').click();
+  await shown(app).nth(0).locator('.chart').click({ position: { x: 400, y: 300 } });
+  const bar = app.locator('#replayBar');
+  await expect(bar).toBeVisible();
+
+  // The 4h panel maximized: the replay's own panel is hidden, its bar comes along.
+  const follower = shown(app).nth(1);
+  await follower.locator('.chart').click({ position: { x: 200, y: 300 } });
+  await app.keyboard.press('Alt+Enter');
+  await expect(shown(app).nth(0)).toBeHidden();
+  await expect(bar).toBeVisible();
+  await expect(follower.locator('#replayBar')).toHaveCount(1);
+  // Four steps of an hour move the 4h chart's forming bar on.
+  const legend = follower.locator('.legend');
+  const before = await legend.textContent();
+  const step = bar.locator('button').nth(2);
+  for (let i = 0; i < 4; i++) await step.click();
+  await expect.poll(() => legend.textContent()).not.toBe(before);
+
+  // Back to the layout: the bar is on the replay's panel again.
+  await app.keyboard.press('Alt+Enter');
+  await expect(shown(app).nth(0)).toBeVisible();
+  await expect(shown(app).nth(0).locator('#replayBar')).toHaveCount(1);
+  await expect(bar).toBeVisible();
+});

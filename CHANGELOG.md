@@ -41,6 +41,13 @@
   in the browser's own storage, never in backups.
 - The replay button on an empty chart (no CSV file opened, an account not connected) did
   nothing; it now says that a replay needs a chart.
+- In a bar replay on a split layout, maximizing a chart that follows the replay (⌥Enter) hid
+  the replay bar. The bar now comes along onto the maximized chart, and goes back when the
+  layout does.
+- A selected rectangle shows its top and bottom on the price scale and its start and end on
+  the time scale, with the span shaded on both, in blue, as TradingView does and as a selected
+  long or short already did. The same for Fibonacci retracements, price, date and date-and-price
+  ranges, fixed range volume profiles, trend lines and parallel channels.
 
 ## v0.18.0
 
