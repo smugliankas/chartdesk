@@ -290,6 +290,14 @@ In short: you can use, study, change and share it. If you share a modified versi
 as a website or service for other people, you must make your source code available under the
 same license. ChartDesk stays free, and so does every version built on it.
 
+### The name and the logo
+
+The license covers the code, not the name: "ChartDesk" and its logo stay smugliankas's
+(AGPL section 7, terms c and e). A modified version you share or run for others goes under a
+name and logo of its own and does not present itself as ChartDesk; it says it is based on
+ChartDesk and keeps the copyright notice. Using ChartDesk unchanged, and saying so, is always
+fine.
+
 ## Code signing policy
 
 Windows releases are to be signed with free code signing provided by
