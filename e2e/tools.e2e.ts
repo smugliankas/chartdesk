@@ -1413,3 +1413,58 @@ test('a live price while the mouse rests on the chart keeps ⌥A and the bell at
   await app.locator('#alerts').click();
   await expect(app.locator('#alertsPanel .alert-row')).toContainText(atMouse);
 });
+
+test('with the magnet the price label on the scale snaps where the crosshair line does: onto the candle, never onto an indicator line', async ({ app, browserName }) => {
+  test.skip(browserName === 'webkit', 'headless WebKit gives the library no crosshair moves from Playwright’s mouse');
+  // Moving averages on the chart: the library's own magnet also snapped its label to their lines.
+  await app.locator('.chart-panel.active .chart').click({ position: { x: 300, y: 300 } });
+  await app.keyboard.press('/');
+  await app.keyboard.type('moving averages');
+  await app.keyboard.press('Enter');
+  await app.keyboard.press('Escape');
+  await expect(app.locator('.chart-panel.active .indicator-row')).toHaveCount(1);
+  await app.keyboard.press('Alt+T');
+  await app.keyboard.down('ControlOrMeta');
+
+  const area = await plotArea(app);
+  const chart = app.locator('.chart-panel.active .chart');
+  const chartTop = await chart.evaluate((el) => el.getBoundingClientRect().top);
+  const lineY = () => app.locator('.chart-panel.active .crosshair-line.horizontal').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
+  /** The middle of the crosshair's price label (the library's, #131722) on the price scale, from the chart's top. */
+  const labelY = () =>
+    chart.evaluate(async (el, plotRight) => {
+      // The library draws at its next frame.
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+      const top = el.getBoundingClientRect().top;
+      const rows: number[] = [];
+      for (const c of el.querySelectorAll('canvas')) {
+        const r = c.getBoundingClientRect();
+        // The price scale's canvases: right of the plot, narrow.
+        if (r.left < plotRight - 20 || r.width > 200 || !c.width) continue;
+        const k = c.width / r.width;
+        const x = Math.round(6 * k);
+        const d = c.getContext('2d')!.getImageData(x, 0, 1, c.height).data;
+        for (let i = 0; i < c.height; i++) {
+          const [red, g, b] = [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]];
+          if (Math.abs(red - 0x13) <= 3 && Math.abs(g - 0x17) <= 3 && Math.abs(b - 0x22) <= 3 && d[i * 4 + 3] > 200) rows.push(r.top - top + i / k);
+        }
+      }
+      return rows.length ? (rows[0] + rows[rows.length - 1]) / 2 : null;
+    }, area.x + area.width);
+
+  const off: string[] = [];
+  let compared = 0;
+  for (const share of [0.35, 0.7]) {
+    const x = area.x + area.width * share;
+    for (let y = area.y + 20; y < area.y + area.height - 20; y += 7) {
+      await app.mouse.move(x, y);
+      const [line, label] = [await lineY(), await labelY()];
+      if (label === null) continue;
+      compared++;
+      if (Math.abs(line - label) > 2) off.push(`x ${share} y ${Math.round(y - chartTop)}: line ${line}, label ${label.toFixed(1)}`);
+    }
+  }
+  await app.keyboard.up('ControlOrMeta');
+  expect(compared).toBeGreaterThan(60);
+  expect(off).toEqual([]);
+});

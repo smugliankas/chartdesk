@@ -12,10 +12,11 @@ import {
 
 /**
  * Heikin Ashi bars drawn as candles, as a custom series. A plain candlestick series would do the
- * drawing, but the chart would then read its HA prices: the crosshair's magnet would snap to
- * them and the last-price label would show the HA close. Here the drawn bar is HA, and the only
- * price the chart reads (priceValueBuilder) is the real close: the price scale's label and line,
- * the magnet and everything else stay on real prices (maintainer, 2026-12-26). The drawing
+ * drawing, but the chart would then read its HA prices: the last-price label and line would
+ * show the HA close. Here the drawn bar is HA, and the only price the chart reads
+ * (priceValueBuilder) is the real close, so the price scale stays on real prices like
+ * everything else (maintainer, 2026-12-26). The magnet is ours (ChartController.snapCrosshair)
+ * and snaps to the real bar. The drawing
  * follows lightweight-charts 5.3.0's own candles (PaneRendererCandlesticks) so HA candles look
  * exactly like candles: keep it in step when the library is updated.
  */

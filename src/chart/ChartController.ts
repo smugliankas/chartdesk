@@ -116,6 +116,13 @@ export class ChartController {
     });
     this.chart.priceScale('volume').applyOptions({ scaleMargins: { top: 1 - VOLUME_HEIGHT, bottom: 0 } });
     this.applyAppearance(this.look);
+
+    // The magnet's price label follows our own snap (see snapCrosshair).
+    this.chart.subscribeCrosshairMove((param) => {
+      if (!param.sourceEvent) return;
+      this.mouse = param.point && !param.paneIndex ? { x: param.point.x, y: param.point.y } : null;
+      if (this.magnet) this.snapCrosshair();
+    });
   }
 
   // --- appearance -----------------------------------------------------------
@@ -573,16 +580,41 @@ export class ChartController {
   }
 
   private magnet = false;
+  /** Where the mouse is on the chart's own pane (not an indicator pane), from the library's crosshair events. */
+  private mouse: { x: number; y: number } | null = null;
 
   /** Whether the crosshair snaps to open/high/low/close right now. */
   get magnetOn(): boolean {
     return this.magnet;
   }
 
-  /** With the magnet on, the crosshair snaps to the nearest open, high, low or close. */
+  /**
+   * With the magnet on, the crosshair snaps to the nearest open, high, low or close. The
+   * library's own magnet (CrosshairMode.MagnetOHLC) is not used: it snaps to every series on the
+   * pane, so its price label jumped onto a moving average while our lines (crosshair.ts) and the
+   * drawings stayed on the candle. The library's crosshair stays in Normal mode and is put on
+   * our snapped price instead, at once (also when ⌘/Ctrl flips the magnet without a mouse move).
+   */
   setCrosshairMagnet(on: boolean): void {
+    if (on === this.magnet) return;
     this.magnet = on;
-    this.chart.applyOptions({ crosshair: { mode: on ? CrosshairMode.MagnetOHLC : CrosshairMode.Normal } });
+    this.snapCrosshair();
+  }
+
+  /**
+   * The library's crosshair (its price label) on the price our crosshair lines show: the bar's
+   * nearest open/high/low/close with the magnet on, the mouse's price with it off. Called right
+   * after the library placed it from a mouse move, before it draws (setCrosshairPosition sends
+   * no crosshair event of its own); the library keeps that place after new prices.
+   */
+  private snapCrosshair(): void {
+    const m = this.mouse;
+    if (!m) return;
+    const logical = this.xToLogical(m.x);
+    const c = logical === null ? undefined : this.candleAt(Math.round(logical));
+    const price = this.yToPrice(m.y);
+    if (!c || price === null) return;
+    this.chart.setCrosshairPosition(this.magnet ? nearestOhlc(c, price) : price, c.time as UTCTimestamp, this.candles);
   }
 
   /**
@@ -597,10 +629,7 @@ export class ChartController {
     let y = point.y;
     const c = this.magnet ? this.candleAt(Math.round(logical)) : undefined;
     const price = this.yToPrice(point.y);
-    if (c && price !== null) {
-      const snapped = [c.open, c.high, c.low, c.close].reduce((best, v) => (Math.abs(v - price) < Math.abs(best - price) ? v : best));
-      y = this.priceToY(snapped) ?? y;
-    }
+    if (c && price !== null) y = this.priceToY(nearestOhlc(c, price)) ?? y;
     return { x, y };
   }
 
@@ -793,6 +822,11 @@ export class ChartController {
 
 function toCandleData(c: Candle): CandlestickData<Time> {
   return { time: c.time as UTCTimestamp, open: c.open, high: c.high, low: c.low, close: c.close };
+}
+
+/** The bar's open, high, low or close nearest to `price` (the magnet). */
+function nearestOhlc(c: Candle, price: number): number {
+  return [c.open, c.high, c.low, c.close].reduce((best, v) => (Math.abs(v - price) < Math.abs(best - price) ? v : best));
 }
 
 function toLineData(c: Candle) {

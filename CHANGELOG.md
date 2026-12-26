@@ -25,6 +25,9 @@
     remembered for its place like its indicators, and kept through live prices, replays and
     restarts.
   - The line and the area have their own color in Settings → Chart → Line and area.
+- With the magnet on, the crosshair's price on the scale could jump onto a moving average (or
+  another indicator line on the chart) while the crosshair line itself stayed on the candle.
+  The price label now always shows the candle's open, high, low or close the line snapped to.
 
 ## v0.18.0
 
