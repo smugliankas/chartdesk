@@ -48,30 +48,21 @@ export function setupPriceAlertButton(o: PriceAlertButtonOptions): PriceAlertBut
   const menuOpen = () => button.classList.contains('open');
 
   /**
-   * vol / log / auto sit at the bell's right edge near the chart's bottom: while the bell is at
-   * their height they slide left to make room for it (and stay there while the mouse is on them,
-   * so the button being aimed at doesn't move away under it).
+   * vol / log / auto sit at the bell's right edge near the chart's bottom: at their height the
+   * bell stays away, so they are never covered and nothing moves under a mouse heading for them.
+   * (Sliding them aside for the bell was tried: they moved away as the mouse came.)
    */
   const controls = wrap.querySelector<HTMLElement>('.chart-controls');
-  let overControls = false;
-  const syncRoom = (): void => {
-    if (!controls) return;
-    let room = false;
-    if (!button.classList.contains('hidden')) {
-      const b = button.getBoundingClientRect();
-      const c = controls.getBoundingClientRect();
-      room = b.top < c.bottom + 2 && b.bottom > c.top - 2;
-    }
-    if (room || !overControls) controls.classList.toggle('make-room', room);
+  const atControls = (y: number): boolean => {
+    if (!controls) return false;
+    const c = controls.getBoundingClientRect();
+    if (c.height === 0) return false;
+    const top = chartEl.getBoundingClientRect().top;
+    const half = (button.offsetHeight || 22) / 2;
+    return y - half < c.bottom - top + 2 && y + half > c.top - top - 2;
   };
-  controls?.addEventListener('pointerenter', () => (overControls = true));
-  controls?.addEventListener('pointerleave', () => {
-    overControls = false;
-    syncRoom();
-  });
   const hide = (): void => {
     button.classList.add('hidden');
-    syncRoom();
   };
 
   const hideSoon = (): void => {
@@ -100,13 +91,13 @@ export function setupPriceAlertButton(o: PriceAlertButtonOptions): PriceAlertBut
       hideSoon();
       return;
     }
+    if (atControls(y)) return hideNow();
     clearTimeout(hideTimer);
     price = at;
     button.style.top = `${Math.round(y) - 11}px`;
     button.style.right = `${cc.priceScaleWidth() + 4}px`;
     button.setAttribute('aria-label', t('alerts.addAlertAt', { price: cc.formatPrice(at) }));
     button.classList.remove('hidden');
-    syncRoom();
   };
 
   // The mouse passes through the bell (pointer-events: none in CSS), so the chart keeps getting

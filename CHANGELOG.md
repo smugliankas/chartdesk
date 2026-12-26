@@ -17,8 +17,8 @@
   get a thin pill in the theme's color, no track or arrows, shown while the mouse is on the list
   or it scrolls, wider and clearer under the mouse. The Mac keeps its own scroll bars, which
   already look and behave this way.
-- The price alert bell no longer covers vol / log / auto: with the mouse at their height, they
-  slide aside to make room for it, and stay put while the mouse is on them.
+- The price alert bell no longer covers vol / log / auto: at their height it stays away, so they
+  are clicked as they are (`Alt+A` still sets an alert there).
 
 ## v0.19.0
 

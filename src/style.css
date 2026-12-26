@@ -1126,18 +1126,6 @@ body .window-close:hover:not(:disabled) {
   z-index: 3;
   display: flex;
   gap: 4px;
-  transition: transform 0.15s ease-out;
-}
-
-/* The price alert bell is at their height: they step aside for it (priceAlertButton.ts). */
-#chartWrap .chart-controls.make-room {
-  transform: translateX(-26px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  #chartWrap .chart-controls {
-    transition: none;
-  }
 }
 
 #chartWrap .chart-controls button {
