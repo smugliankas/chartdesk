@@ -239,6 +239,8 @@ replayButton.addEventListener('click', () => {
   if (replay.isSelecting) return replay.cancelSelecting();
   // The replay runs on the first panel (the others follow its clock): its bar is there.
   activatePanel(first);
+  // An empty chart (no CSV file opened, an account not connected) has no bar to pick: say so.
+  if (first.cc.barCount < 2) return status.set(t('app.replayNoBars'));
   replay.startSelecting();
 });
 
@@ -751,6 +753,8 @@ function arrangePanels(): void {
   setActivePanel(panels[layout.active]);
   // Maximized: only the active panel shows; the others keep their charts and live prices.
   for (const p of panels) p.el.classList.toggle('behind', maximized && p !== active);
+  // A replay's bar goes with a maximized chart that follows it: the replay's own is hidden then.
+  replay.showBarOn(maximized && active !== first ? active.el : null);
   layoutButton.innerHTML = LAYOUT_ICONS[layout.kind];
   splitters.sync();
 }
@@ -790,8 +794,13 @@ function showLayout(next: TabLayout): void {
   layout = next;
   maximized = false;
   arrangePanels();
-  for (const i of shownPanels(layout)) panels[i].show(layout.panels[i], { load: !(leaveReplay && i === 0) });
-  if (leaveReplay) replay.exit(); // leaving the replay loads the first panel's chart
+  if (leaveReplay) {
+    // The new charts first, then the replay ends: the first panel loads its chart then, and so
+    // does every panel that followed the replay's clock (once: show() below skips a chart loading).
+    for (const i of shownPanels(layout)) panels[i].show(layout.panels[i], { load: false });
+    replay.exit();
+  }
+  for (const i of shownPanels(layout)) panels[i].show(layout.panels[i]);
   syncActiveUi();
 }
 

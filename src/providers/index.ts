@@ -1,6 +1,7 @@
 import { BinanceProvider } from './binance';
 import { BinanceTradFiProvider } from './binanceTradfi';
 import { BybitTradFiProvider } from './bybit';
+import { csvFiles } from './candleCache';
 import { CsvProvider } from './csv';
 import { CTraderProvider } from './ctrader';
 import { HyperliquidProvider } from './hyperliquid';
@@ -8,7 +9,7 @@ import { desktopCTrader, IS_DESKTOP } from '../desktop';
 import type { DataProvider } from './types';
 
 export const binance = new BinanceProvider();
-export const csv = new CsvProvider();
+export const csv = new CsvProvider(csvFiles);
 export const binanceTradFi = new BinanceTradFiProvider();
 export const bybitTradFi = new BybitTradFiProvider();
 export const hyperliquid = new HyperliquidProvider();

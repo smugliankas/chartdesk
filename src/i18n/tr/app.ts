@@ -6,6 +6,7 @@ export default {
   replay: 'Replay',
   replayEnd: 'Replay · verinin sonu',
   replayButton: 'Bar replay: bir mum seçin, grafik oradan ileri oynasın',
+  replayNoBars: 'Bar replay için bir grafik gerekir: önce bir grafik açın.',
   indicatorAlertDeletedOne: 'İndikatörün alarmı da silindi.',
   indicatorAlertDeletedOther: 'İndikatörün {n} alarmı da silindi.',
   backupSaved: 'Yedek kaydedildi: {symbols} üzerinde {drawings}, {alerts}.',

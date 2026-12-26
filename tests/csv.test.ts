@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CsvProvider, parseCsv } from '../src/providers/csv';
+import type { Candle } from '../src/types';
 
 const MT5 = [
   '<DATE>\t<TIME>\t<OPEN>\t<HIGH>\t<LOW>\t<CLOSE>\t<TICKVOL>\t<VOL>\t<SPREAD>',
@@ -94,5 +95,33 @@ describe('CsvProvider', () => {
     expect(feb.high).toBe(30);
     expect(feb.low).toBe(0);
     expect(feb.volume).toBe(29);
+  });
+});
+
+describe('CSV files kept for the next start', () => {
+  /** The files' store as a Map (csvFiles is IndexedDB in the app). */
+  function memoryFiles() {
+    const kept = new Map<string, Candle[]>();
+    return {
+      kept,
+      read: async (key: string) => (kept.has(key) ? { candles: kept.get(key)!.slice() } : null),
+      write: async (key: string, candles: readonly Candle[]) => void kept.set(key, candles.slice()),
+    };
+  }
+  const hourly = (n: number) => ['time,open,high,low,close', ...Array.from({ length: n }, (_, i) => `${1_700_000_000 + i * 3600},${i},${i + 2},${i - 1},${i + 1}`)].join('\n');
+
+  it('opens a file kept by an earlier session, with all its bars and its own timeframe', async () => {
+    const files = memoryFiles();
+    await new CsvProvider(files).loadFile(new File([hourly(6000)], 'XAUUSD_H1.csv'));
+    // After a reload: a new provider, nothing opened in this session.
+    const later = new CsvProvider(files);
+    const bars = await later.getCandles('XAUUSD_H1', '1h');
+    expect(bars).toHaveLength(6000); // not cut to the candle cache's 5,000
+    expect(later.baseTimeframe('XAUUSD_H1')).toBe('1h');
+    expect((await later.getCandles('XAUUSD_H1', '4h')).length).toBeGreaterThan(1400);
+  });
+
+  it('still asks for the file when it was never opened', async () => {
+    await expect(new CsvProvider(memoryFiles()).getCandles('NOPE', '1h')).rejects.toThrow(/Open a CSV file/);
   });
 });

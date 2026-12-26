@@ -16,6 +16,7 @@ import { extendSegment, handlesOnScreen, segmentCrossesRect } from './geometry';
 import { fibTimeIndexes, labelAbove, patternLabels, patternRatios, pitchforkLines, regressionTrend, rotatedCorners, type Regression, type XY } from './group2';
 import { positionPath } from './positionPath';
 import { barsBetween, profileSettings, profileTimes, rangeProfile } from './rangeProfile';
+import { scaleSpan } from './scaleSpan';
 import {
   DEFAULT_FONT_SIZE,
   DEFAULT_LABEL_POS,
@@ -229,6 +230,7 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
     const { drawings, hidden, timeframe, replayHidden } = this.source;
     if (hidden) return;
     this.positionLabels(lo, hi);
+    this.spanLabels(lo, hi);
     for (const d of drawings) {
       if (d.type !== 'avwap' || d.hidden || !shownOn(d, timeframe) || replayHidden?.has(d.id)) continue;
       const vwap = this.vwapOf(d);
@@ -282,24 +284,65 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
       const yT = this.cc.priceToY(d.tp);
       const yS = this.cc.priceToY(d.sl);
       if (yT !== null && yS !== null) this.spans.price.push({ top: Math.min(yT, yS), bottom: Math.max(yT, yS) });
-      const left = Math.min(x1, x2);
-      const right = Math.max(x1, x2);
-      this.spans.time.push({ left, right });
-      // Each time is centered on its edge; two that would overlap are pushed apart to touch.
-      const texts = [formatDateTime(d.entry.time), formatDateTime(d.endTime)];
-      const [wl, wr] = texts.map((tx) => this.scaleLabelWidth(tx));
-      const gap = (wl + wr) / 2 + 2 - (right - left);
-      const xs = gap > 0 ? [left - gap / 2, right + gap / 2] : [left, right];
-      const order = x1 <= x2 ? [0, 1] : [1, 0];
-      for (const [x, text] of order.map((i, k) => [xs[k], texts[i]] as const)) {
-        this.timeViews.push({
-          coordinate: () => x,
+      this.timeSpan(d.entry.time, d.endTime);
+    }
+  }
+
+  /**
+   * Other selected drawings (or one being drawn) that cover a stretch of prices and time (see
+   * scaleSpan.ts): their top and bottom on the price scale and their start and end on the time
+   * scale, in the selection's blue, the span shaded on both, as for a selected long/short.
+   */
+  private spanLabels(lo: number, hi: number): void {
+    const { drawings, preview, selectedIds, timeframe, replayHidden } = this.source;
+    const list = drawings.filter((d) => selectedIds.includes(d.id));
+    if (preview) list.push(preview);
+    for (const d of list) {
+      if (d.hidden || !shownOn(d, timeframe) || replayHidden?.has(d.id)) continue;
+      const span = scaleSpan(d);
+      if (!span) continue;
+      const yT = this.cc.priceToY(span.top);
+      const yB = this.cc.priceToY(span.bottom);
+      if (yT !== null && yB !== null) this.spans.price.push({ top: Math.min(yT, yB), bottom: Math.max(yT, yB) });
+      for (const price of span.top === span.bottom ? [span.top] : [span.top, span.bottom]) {
+        if (price < lo || price > hi) continue;
+        const y = this.cc.priceToY(price);
+        const text = this.cc.formatPrice(price);
+        this.axisViews.push({
+          coordinate: () => y ?? -100,
           text: () => text,
           textColor: () => '#ffffff',
           backColor: () => SELECTION_COLOR,
-          visible: () => x >= 0 && x <= pane.width,
+          visible: () => y !== null,
         });
       }
+      this.timeSpan(span.start, span.end);
+    }
+  }
+
+  /** A time span shaded on the time scale, its two times labeled in the selection's blue. */
+  private timeSpan(t1: number, t2: number): void {
+    const pane = this.cc.paneSize();
+    const x1 = this.cc.timeToX(t1);
+    const x2 = this.cc.timeToX(t2);
+    if (x1 === null || x2 === null) return;
+    const left = Math.min(x1, x2);
+    const right = Math.max(x1, x2);
+    this.spans.time.push({ left, right });
+    // Each time is centered on its edge; two that would overlap are pushed apart to touch.
+    const texts = [formatDateTime(t1), formatDateTime(t2)];
+    const [wl, wr] = texts.map((tx) => this.scaleLabelWidth(tx));
+    const gap = (wl + wr) / 2 + 2 - (right - left);
+    const xs = gap > 0 ? [left - gap / 2, right + gap / 2] : [left, right];
+    const order = x1 <= x2 ? [0, 1] : [1, 0];
+    for (const [x, text] of order.map((i, k) => [xs[k], texts[i]] as const)) {
+      this.timeViews.push({
+        coordinate: () => x,
+        text: () => text,
+        textColor: () => '#ffffff',
+        backColor: () => SELECTION_COLOR,
+        visible: () => x >= 0 && x <= pane.width,
+      });
     }
   }
 

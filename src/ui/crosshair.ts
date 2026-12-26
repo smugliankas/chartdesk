@@ -68,6 +68,10 @@ export function setupCrosshair(cc: ChartController, chartEl: HTMLElement, wrap: 
   };
   window.addEventListener('keydown', replace);
   window.addEventListener('keyup', replace);
+  // New prices or the scale moving under a resting mouse: the magnet's point moved with the candle.
+  cc.onSnapMoved(() => {
+    if (last) place(last);
+  });
 
   const setCursor = (): void => {
     const { text, background } = cc.themeColors;

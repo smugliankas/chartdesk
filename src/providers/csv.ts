@@ -1,4 +1,5 @@
 import { TF_LABELS, TF_SECONDS, TIMEFRAMES, type Candle, type Timeframe } from '../types';
+import type { CandleCache } from './candleCache';
 import type { DataProvider, SymbolInfo } from './types';
 import { t } from '../i18n';
 
@@ -22,12 +23,28 @@ export class CsvProvider implements DataProvider {
 
   private datasets = new Map<string, Dataset>();
 
+  /** `files` keeps the bars of the files opened, so they are there after a reload (csvFiles). */
+  constructor(private readonly files: Pick<CandleCache, 'read' | 'write'> | null = null) {}
+
   /** Parses a file and returns the symbol name to use for it. */
   async loadFile(file: File): Promise<string> {
     const candles = parseCsv(await file.text());
     const symbol = file.name.replace(/\.(csv|txt|tsv)$/i, '');
     this.datasets.set(symbol, { candles, interval: detectInterval(candles) });
+    // Kept in the background: a big file is on the chart at once.
+    void this.files?.write(symbol, candles);
     return symbol;
+  }
+
+  /** A file's bars: opened in this session, or kept from an earlier one. */
+  private async dataset(symbol: string): Promise<Dataset | undefined> {
+    const open = this.datasets.get(symbol);
+    if (open || !this.files) return open;
+    const kept = await this.files.read(symbol);
+    if (!kept?.candles.length) return undefined;
+    const ds = { candles: kept.candles, interval: detectInterval(kept.candles) };
+    this.datasets.set(symbol, ds);
+    return ds;
   }
 
   /** The smallest supported timeframe that is not below the file's own bar size. */
@@ -46,7 +63,7 @@ export class CsvProvider implements DataProvider {
   }
 
   async getCandles(symbol: string, tf: Timeframe): Promise<Candle[]> {
-    const ds = this.datasets.get(symbol);
+    const ds = await this.dataset(symbol);
     if (!ds) throw new Error(t('providers.openCsvFirst'));
     const target = TF_SECONDS[tf];
     const base = this.baseTimeframe(symbol);

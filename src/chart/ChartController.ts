@@ -119,7 +119,13 @@ export class ChartController {
 
     // The magnet's price label follows our own snap (see snapCrosshair).
     this.chart.subscribeCrosshairMove((param) => {
-      if (!param.sourceEvent) return;
+      if (!param.sourceEvent) {
+        // The library places its crosshair again after new prices, a scroll or a price-scale
+        // drag (no mouse event, the mouse where it was), and clears it when the mouse leaves.
+        if (!param.point) this.mouse = null;
+        else if (this.magnet && this.mouse) this.followSnap();
+        return;
+      }
       this.mouse = param.point && !param.paneIndex ? { x: param.point.x, y: param.point.y } : null;
       if (this.magnet) this.snapCrosshair();
     });
@@ -607,14 +613,48 @@ export class ChartController {
    * after the library placed it from a mouse move, before it draws (setCrosshairPosition sends
    * no crosshair event of its own); the library keeps that place after new prices.
    */
-  private snapCrosshair(): void {
+  private snapCrosshair(): number | null {
     const m = this.mouse;
-    if (!m) return;
+    if (!m) return null;
     const logical = this.xToLogical(m.x);
     const c = logical === null ? undefined : this.candleAt(Math.round(logical));
     const price = this.yToPrice(m.y);
-    if (!c || price === null) return;
-    this.chart.setCrosshairPosition(this.magnet ? nearestOhlc(c, price) : price, c.time as UTCTimestamp, this.candles);
+    if (!c || price === null) return null;
+    const at = this.magnet ? nearestOhlc(c, price) : price;
+    this.chart.setCrosshairPosition(at, c.time as UTCTimestamp, this.candles);
+    return this.priceToY(at);
+  }
+
+  private snapFrame = 0;
+  private readonly snapListeners: (() => void)[] = [];
+
+  /** Called when the magnet moved the crosshair while the mouse rested (crosshair.ts moves its lines then). */
+  onSnapMoved(fn: () => void): void {
+    this.snapListeners.push(fn);
+  }
+
+  /**
+   * New prices or a scroll while the mouse rests with the magnet on: the bar's open/high/low/close
+   * moved on screen, so the crosshair follows it, each frame until it stays put (auto-fit eases
+   * the price scale over a few frames, and the library says nothing then). The old code left the
+   * label and the lines where the mouse had put them, off the candle, until the mouse moved.
+   */
+  private followSnap(): void {
+    if (this.snapFrame) return;
+    let lastY: number | null = null;
+    let still = 0;
+    let frames = 0;
+    const step = (): void => {
+      this.snapFrame = 0;
+      if (!this.magnet || !this.mouse) return;
+      const y = this.snapCrosshair();
+      for (const fn of this.snapListeners) fn();
+      if (y === null) return;
+      still = lastY !== null && Math.abs(y - lastY) < 0.5 ? still + 1 : 0;
+      lastY = y;
+      if (still < 3 && ++frames < 120) this.snapFrame = requestAnimationFrame(step);
+    };
+    step();
   }
 
   /**

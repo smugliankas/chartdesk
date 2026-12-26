@@ -119,6 +119,8 @@ export class CandleCache {
     private readonly store: CacheStore,
     private readonly cap = MAX_BYTES,
     private readonly now = () => Date.now(),
+    /** Bars kept per key (the CSV files keep all of theirs: csvFiles below). */
+    private readonly maxBars = MAX_BARS,
   ) {}
 
   private entries(): Promise<Map<string, CacheEntry>> {
@@ -150,12 +152,12 @@ export class CandleCache {
   }
 
   /**
-   * Keeps a chart's latest bars (at most MAX_BARS) and when they were last known to be current
+   * Keeps a chart's latest bars (at most MAX_BARS, or the cache's maxBars) and when they were last known to be current
    * (`asOf`, ms; now when not given), then drops old charts over the cap.
    */
   write(key: string, candles: readonly Candle[], asOf?: number): Promise<void> {
     if (candles.length === 0) return Promise.resolve();
-    const data = pack(candles.slice(-MAX_BARS));
+    const data = pack(candles.length > this.maxBars ? candles.slice(-this.maxBars) : candles);
     return this.inLine(async () => {
       const entries = await this.entries();
       const now = this.now();
@@ -207,11 +209,11 @@ function done(tx: IDBTransaction): Promise<void> {
 }
 
 /** The cache's IndexedDB store: bars and entries apart, so the cap is worked out without reading bars. */
-export function indexedDbStore(): CacheStore {
+export function indexedDbStore(name = DB_NAME): CacheStore {
   let db: Promise<IDBDatabase> | null = null;
   const open = (): Promise<IDBDatabase> =>
     (db ??= new Promise<IDBDatabase>((resolve, reject) => {
-      const r = indexedDB.open(DB_NAME, 1);
+      const r = indexedDB.open(name, 1);
       r.onupgradeneeded = () => {
         r.result.createObjectStore(BARS);
         r.result.createObjectStore(ENTRIES);
@@ -265,3 +267,13 @@ export function indexedDbStore(): CacheStore {
 
 /** The app's cache. Without IndexedDB every read finds nothing and charts load as before. */
 export const candleCache = new CandleCache(indexedDbStore());
+
+/** All CSV files opened together, at most; past that the ones opened longest ago go first. */
+export const CSV_MAX_BYTES = 200 * 1024 * 1024;
+
+/**
+ * The bars of the CSV files opened, all of them, by symbol (the file's name): a CSV tab shows its
+ * file again after a reload or a restart, not an empty chart asking for it. In a database of its
+ * own ("chartdesk-csv"): backups never carry it, and clearing the chart data leaves it.
+ */
+export const csvFiles = new CandleCache(indexedDbStore('chartdesk-csv'), CSV_MAX_BYTES, undefined, Infinity);

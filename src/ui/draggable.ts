@@ -13,9 +13,10 @@ interface Position {
 /**
  * Lets a floating toolbar be moved by a grip on its left, like TradingView's. The place is
  * remembered (as a share of the room around it, so it stays sensible when the window is
- * resized). Double-click the grip to put it back where it started.
+ * resized). Double-click the grip to put it back where it started. `setHost` moves the bar
+ * into another element (the replay bar onto a maximized chart), at the same share of its room.
  */
-export function makeDraggable(bar: HTMLElement, host: HTMLElement, storageKey: string): void {
+export function makeDraggable(bar: HTMLElement, host: HTMLElement, storageKey: string): { setHost(next: HTMLElement): void } {
   const grip = document.createElement('div');
   grip.className = 'drag-grip';
   grip.innerHTML = GRIP;
@@ -97,6 +98,18 @@ export function makeDraggable(bar: HTMLElement, host: HTMLElement, storageKey: s
   // The bar's size changes with its contents (e.g. the style bar for different drawings),
   // and the room with the window: keep it inside.
   new ResizeObserver(() => apply()).observe(bar);
-  new ResizeObserver(() => apply()).observe(host);
+  const hostSize = new ResizeObserver(() => apply());
+  hostSize.observe(host);
   apply();
+
+  return {
+    setHost(next) {
+      if (next === host) return;
+      hostSize.unobserve(host);
+      host = next;
+      host.append(bar);
+      hostSize.observe(host);
+      apply();
+    },
+  };
 }

@@ -1429,28 +1429,8 @@ test('with the magnet the price label on the scale snaps where the crosshair lin
   const area = await plotArea(app);
   const chart = app.locator('.chart-panel.active .chart');
   const chartTop = await chart.evaluate((el) => el.getBoundingClientRect().top);
-  const lineY = () => app.locator('.chart-panel.active .crosshair-line.horizontal').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
-  /** The middle of the crosshair's price label (the library's, #131722) on the price scale, from the chart's top. */
-  const labelY = () =>
-    chart.evaluate(async (el, plotRight) => {
-      // The library draws at its next frame.
-      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
-      const top = el.getBoundingClientRect().top;
-      const rows: number[] = [];
-      for (const c of el.querySelectorAll('canvas')) {
-        const r = c.getBoundingClientRect();
-        // The price scale's canvases: right of the plot, narrow.
-        if (r.left < plotRight - 20 || r.width > 200 || !c.width) continue;
-        const k = c.width / r.width;
-        const x = Math.round(6 * k);
-        const d = c.getContext('2d')!.getImageData(x, 0, 1, c.height).data;
-        for (let i = 0; i < c.height; i++) {
-          const [red, g, b] = [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]];
-          if (Math.abs(red - 0x13) <= 3 && Math.abs(g - 0x17) <= 3 && Math.abs(b - 0x22) <= 3 && d[i * 4 + 3] > 200) rows.push(r.top - top + i / k);
-        }
-      }
-      return rows.length ? (rows[0] + rows[rows.length - 1]) / 2 : null;
-    }, area.x + area.width);
+  const lineY = () => crosshairLineY(app);
+  const labelY = () => crosshairLabelY(app, area.x + area.width);
 
   const off: string[] = [];
   let compared = 0;
@@ -1467,4 +1447,64 @@ test('with the magnet the price label on the scale snaps where the crosshair lin
   await app.keyboard.up('ControlOrMeta');
   expect(compared).toBeGreaterThan(60);
   expect(off).toEqual([]);
+});
+
+/** Where the horizontal crosshair line is, from the chart's top. */
+function crosshairLineY(app: Page): Promise<number> {
+  return app.locator('.chart-panel.active .crosshair-line.horizontal').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
+}
+
+/** The middle of the crosshair's price label (the library's, #131722) on the price scale, from the chart's top. */
+function crosshairLabelY(app: Page, plotRight: number): Promise<number | null> {
+  return app.locator('.chart-panel.active .chart').evaluate(async (el, plotRight) => {
+    // The library draws at its next frame.
+    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+    const top = el.getBoundingClientRect().top;
+    const rows: number[] = [];
+    for (const c of el.querySelectorAll('canvas')) {
+      const r = c.getBoundingClientRect();
+      // The price scale's canvases: right of the plot, narrow.
+      if (r.left < plotRight - 20 || r.width > 200 || !c.width) continue;
+      const k = c.width / r.width;
+      const x = Math.round(6 * k);
+      const d = c.getContext('2d')!.getImageData(x, 0, 1, c.height).data;
+      for (let i = 0; i < c.height; i++) {
+        const [red, g, b] = [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]];
+        if (Math.abs(red - 0x13) <= 3 && Math.abs(g - 0x17) <= 3 && Math.abs(b - 0x22) <= 3 && d[i * 4 + 3] > 200) rows.push(r.top - top + i / k);
+      }
+    }
+    return rows.length ? (rows[0] + rows[rows.length - 1]) / 2 : null;
+  }, plotRight);
+}
+
+test('with the magnet, a new price that moves the scale under a resting mouse takes the crosshair and its label along with the candle', async ({ app, market, browserName }) => {
+  test.skip(browserName === 'webkit', 'headless WebKit gives the library no crosshair moves from Playwright’s mouse');
+  // Auto-fit on: a new high far above moves every candle down the screen.
+  await app.locator('.chart-panel.active .auto-scale').click();
+  await market.waitForStream('BTCUSDT', '1h');
+  const area = await plotArea(app);
+  await app.mouse.move(5, 5);
+  const last = Number(await app.locator('.chart-panel.active .legend span').last().textContent());
+  // Drawing a trend line, the magnet held, the mouse resting on a candle low on the chart.
+  await app.keyboard.press('Alt+T');
+  await app.keyboard.down('ControlOrMeta');
+  const x = area.x + area.width * 0.7;
+  const y = area.y + area.height - 30;
+  await app.mouse.move(x, y);
+  await app.mouse.move(x + 1, y);
+  const before = await crosshairLineY(app);
+
+  market.sendPrice('BTCUSDT', '1h', last * 1.06);
+  await app.waitForTimeout(1200);
+  const line = await crosshairLineY(app);
+  const label = await crosshairLabelY(app, area.x + area.width);
+  // Where a mouse move puts them, snapping afresh: the old code left them where they were until then.
+  await app.mouse.move(x, y);
+  await app.waitForTimeout(200);
+  const fresh = await crosshairLineY(app);
+  await app.keyboard.up('ControlOrMeta');
+  expect(Math.abs(fresh - before)).toBeGreaterThan(50);
+  expect(line).toBe(fresh);
+  expect(label).not.toBeNull();
+  expect(Math.abs(label! - fresh)).toBeLessThanOrEqual(2);
 });

@@ -28,6 +28,19 @@
 - With the magnet on, the crosshair's price on the scale could jump onto a moving average (or
   another indicator line on the chart) while the crosshair line itself stayed on the candle.
   The price label now always shows the candle's open, high, low or close the line snapped to.
+- A price alert turned on again (↻ in the Alerts panel) could fire at once, though the price had
+  not crossed its level again: it compared the first new price with the one it had fired at,
+  maybe hours before. It now waits for a real crossing.
+- Switching to another tab while a bar replay ran loaded the new tab's other charts twice (more
+  requests, slower to show, and with cTrader a longer queue). Each chart loads once now.
+- While drawing with the magnet on and the mouse resting, a new price that moved the price scale
+  left the crosshair and its price label off the candle until the mouse moved; they now move
+  with the candle's open, high, low or close.
+- A CSV file opened once is there again after a reload or a restart: its tab shows its bars
+  (and its other timeframes) instead of an empty chart asking for the file. Its bars are kept
+  in the browser's own storage, never in backups.
+- The replay button on an empty chart (no CSV file opened, an account not connected) did
+  nothing; it now says that a replay needs a chart.
 
 ## v0.18.0
 

@@ -523,3 +523,39 @@ test('each panel has its own chart type, kept after a reload; the top bar shows 
   await shown(app).nth(0).locator('.chart').click({ position: { x: 150, y: 150 } });
   await expect(button).toHaveAttribute('data-type', 'heikinashi');
 });
+
+/** Two tabs of two charts each, the first tab shown. */
+async function twoTabsOfTwo(app: Page): Promise<void> {
+  await app.evaluate(() => {
+    const tab = (id: string, a: [string, string], b: [string, string]) => ({
+      id,
+      provider: 'binance',
+      symbol: a[0],
+      timeframe: a[1],
+      layout: { kind: '2v', active: 0, panels: [a, b].map(([symbol, timeframe]) => ({ provider: 'binance', symbol, timeframe })) },
+    });
+    localStorage.setItem('chartdesk:tabs', JSON.stringify({ tabs: [tab('a', ['BTCUSDT', '1h'], ['BTCUSDT', '4h']), tab('b', ['ETHUSDT', '1h'], ['SOLUSDT', '4h'])], active: 'a' }));
+  });
+  await app.reload();
+  await expect(shown(app)).toHaveCount(2);
+  await expect(shown(app).nth(1).locator('.legend')).toContainText('BTCUSDT · 4H');
+}
+
+test('leaving a replay by a tab switch loads each of the new tab’s charts once', async ({ app, market }) => {
+  await twoTabsOfTwo(app);
+  await app.locator('#replay').click();
+  await shown(app).nth(0).locator('.chart').click({ position: { x: 400, y: 300 } });
+  await expect(app.locator('#replayBar')).toBeVisible();
+  // The second panel follows the replay's clock.
+  await expect.poll(() => shown(app).nth(1).locator('.legend').textContent()).toContain('BTCUSDT · 4H');
+  await app.waitForTimeout(300);
+
+  market.klineRequests.length = 0;
+  await app.locator('#tabStrip .tab').nth(1).click();
+  await expect(shown(app).nth(0).locator('.legend')).toContainText('ETHUSDT · 1H');
+  await expect(shown(app).nth(1).locator('.legend')).toContainText('SOLUSDT · 4H');
+  await expect(app.locator('#replayBar')).toBeHidden();
+  await app.waitForTimeout(800);
+  // The old code loaded the second chart twice: once following the replay, again when it ended.
+  expect(market.klineRequests.sort()).toEqual(['ETHUSDT 1h', 'SOLUSDT 4h']);
+});

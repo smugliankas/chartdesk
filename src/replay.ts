@@ -56,6 +56,7 @@ export class Replay {
   private readonly cursorEl: HTMLDivElement;
   private readonly shadeEl: HTMLDivElement;
   private readonly hintEl: HTMLDivElement;
+  private readonly barPlace: { setHost(next: HTMLElement): void };
 
   constructor(private readonly host: ReplayHost) {
     // --- control bar --------------------------------------------------------
@@ -96,7 +97,7 @@ export class Replay {
     this.bar.append(selectButton, sep(), this.playButton, stepButton, this.speedSelect, sep(), this.dateLabel, sep(), exitButton);
     enhanceSelect(this.speedSelect);
     host.wrap.append(this.bar);
-    makeDraggable(this.bar, host.wrap, 'chartdesk:replayBarPos');
+    this.barPlace = makeDraggable(this.bar, host.wrap, 'chartdesk:replayBarPos');
 
     // --- start-bar picker ---------------------------------------------------
     this.shadeEl = Object.assign(document.createElement('div'), { id: 'replayShade', className: 'hidden' });
@@ -274,6 +275,15 @@ export class Replay {
   }
 
   /** Leaves the replay and goes back to the live chart. */
+  /**
+   * Puts the replay bar on another chart panel: the one maximized in a split layout, which may be
+   * a panel following the replay's clock (the replay's own panel is hidden then); `null` brings
+   * it back to the replay's panel.
+   */
+  showBarOn(wrap: HTMLElement | null): void {
+    this.barPlace.setHost(wrap ?? this.host.wrap);
+  }
+
   exit(): void {
     if (!this.active_ && !this.selecting) return;
     this.pause();

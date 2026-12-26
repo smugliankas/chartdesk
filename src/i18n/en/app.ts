@@ -4,6 +4,7 @@ export default {
   replay: 'Replay',
   replayEnd: 'Replay · end of the data',
   replayButton: 'Bar replay: pick a bar, then play the chart forward from there',
+  replayNoBars: 'Bar replay needs a chart: open one first.',
   indicatorAlertDeletedOne: "Deleted the indicator's alert with it.",
   indicatorAlertDeletedOther: "Deleted the indicator's {n} alerts with it.",
   backupSaved: 'Backup saved: {drawings} on {symbols}, {alerts}.',

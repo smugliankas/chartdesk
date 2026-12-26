@@ -120,6 +120,8 @@ export class ChartPanel {
   private cacheTarget: { key: string; bars: number } | null = null;
   /** What the chart has loaded fully (source, symbol, timeframe), or '' while loading, after an error or when parked. */
   private loadedKey = '';
+  /** What the chart is loading now (as loadedKey), or ''. */
+  private loadingKey = '';
   /** Whether the crosshair is on a bar (the legend then shows that bar). */
   private crosshairOnBar = false;
   /** Price under the mouse on the chart, for ⌥A; null off the chart. */
@@ -341,7 +343,7 @@ export class ChartPanel {
   }
 
   /**
-   * Shows a chart: loads it, unless it is on screen already. A source this app doesn't have
+   * Shows a chart: loads it, unless it is on screen already or loading. A source this app doesn't have
    * (cTrader, from a desktop app's backup restored in the browser) becomes the first one, at that
    * source's own symbol.
    */
@@ -350,7 +352,7 @@ export class ChartPanel {
     const symbol = p.id === chart.provider ? chart.symbol : p.freeSymbolInput ? (settings.symbols[p.id] ?? p.defaultSymbol ?? '') : '';
     if (this.showing(p.id, symbol, chart.timeframe)) return;
     this.chart = { provider: p, symbol, timeframe: chart.timeframe };
-    if (!load) return;
+    if (!load || (symbol && this.loadingKey === chartKey(p.id, symbol, chart.timeframe))) return;
     if (symbol) void this.load();
     else this.showNoChart();
   }
@@ -363,13 +365,13 @@ export class ChartPanel {
     this.followFull = null;
     ++this.loadSeq;
     this.loadedKey = '';
+    this.loadingKey = '';
     this.stopLive?.();
     this.stopLive = null;
     this.liveTimeframe = null;
     this.syncCountdown(); // its clock stops too
   }
 
-  /** How much of the panel's top the glass top bar covers (layout/glassTop.ts). */
   /** How this panel draws its bars (candles, Heikin Ashi, bars, line, area). */
   get chartType(): ChartType {
     return this.cc.chartType;
@@ -381,6 +383,7 @@ export class ChartPanel {
     saveChartType(this.index, type);
   }
 
+  /** How much of the panel's top the glass top bar covers (layout/glassTop.ts). */
   setTopInset(px: number): void {
     this.el.style.setProperty('--inset-top', `${px}px`);
     this.cc.setTopInset(px);
@@ -525,6 +528,7 @@ export class ChartPanel {
     this.host.chartChanged(this);
     ++this.loadSeq; // a chart still loading is not shown
     this.loadedKey = '';
+    this.loadingKey = '';
     this.cc.setData([], TF_SECONDS[this.timeframe]);
     this.showLegend(undefined);
     this.stopLive?.();
@@ -573,6 +577,7 @@ export class ChartPanel {
     const seq = ++this.loadSeq;
     const panel = this.index;
     this.loadedKey = '';
+    this.loadingKey = '';
     this.dataAt = 0;
     this.showStale(null);
     this.stopLive?.();
@@ -588,6 +593,7 @@ export class ChartPanel {
       return;
     }
     this.status.set(t('app.loading', { symbol, timeframe: TF_LABELS[timeframe] }));
+    this.loadingKey = chartKey(provider.id, symbol, timeframe);
     const done = this.startLoading();
     const key = cacheKey(provider.id, symbol, timeframe);
     const replay = this.host.replayOn(this);
@@ -695,7 +701,10 @@ export class ChartPanel {
       }
     } finally {
       done();
-      if (seq === this.loadSeq) this.chartEl.classList.remove('loading');
+      if (seq === this.loadSeq) {
+        this.chartEl.classList.remove('loading');
+        this.loadingKey = '';
+      }
     }
   }
 

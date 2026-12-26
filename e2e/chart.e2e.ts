@@ -460,3 +460,60 @@ test('chart types: Heikin Ashi, bars, line and area from the top bar, kept throu
   await pickChartType(app, 'Candles');
   expect((await settledBars(app)).equals(replayHa)).toBe(false);
 });
+
+test('the replay button on an empty chart says it needs a chart, instead of doing nothing', async ({ app }) => {
+  // A CSV tab with no file opened: no bars to pick a start from.
+  await app.evaluate(() => {
+    localStorage.setItem('chartdesk:tabs', JSON.stringify({ tabs: [{ id: 'c', provider: 'csv', symbol: '', timeframe: '1h' }], active: 'c' }));
+  });
+  await app.reload();
+  await expect(app.locator('#status')).toContainText('Open a CSV file');
+  await app.locator('#replay').click();
+  await expect(app.locator('#status')).toHaveText('Bar replay needs a chart: open one first.');
+  await expect(app.locator('#replay')).not.toHaveClass(/active/);
+});
+
+test('a CSV file opened once is there again after a reload: its tab shows its bars, not an empty chart', async ({ app }) => {
+  await app.evaluate(() => {
+    localStorage.setItem('chartdesk:tabs', JSON.stringify({ tabs: [{ id: 'c', provider: 'csv', symbol: '', timeframe: '1h' }], active: 'c' }));
+  });
+  await app.reload();
+  const rows = ['time,open,high,low,close,volume'];
+  for (let i = 0; i < 300; i++) rows.push(`${Date.UTC(2026, 10, 2) / 1000 + i * 3600},${100 + i},${102 + i},${99 + i},${101 + i},5`);
+  // As if picked in the file dialog.
+  await app.locator('#csvFile').evaluate((input: HTMLInputElement, text) => {
+    const files = new DataTransfer();
+    files.items.add(new File([text], 'MYDATA.csv', { type: 'text/csv' }));
+    input.files = files.files;
+    input.dispatchEvent(new Event('change'));
+  }, rows.join('\n'));
+  const legend = app.locator('.chart-panel.active .legend');
+  await expect(legend).toContainText('MYDATA · 1H');
+  await expect(legend).toContainText('C 400.00');
+  // Kept in the browser's own database (written in the background).
+  await expect
+    .poll(() =>
+      app.evaluate(
+        () =>
+          new Promise<number>((resolve) => {
+            const r = indexedDB.open('chartdesk-csv');
+            r.onsuccess = () => {
+              const db = r.result;
+              if (!db.objectStoreNames.contains('bars')) return resolve(0);
+              const count = db.transaction('bars').objectStore('bars').count();
+              count.onsuccess = () => resolve(count.result);
+            };
+            r.onerror = () => resolve(0);
+          }),
+      ),
+    )
+    .toBe(1);
+
+  await app.reload();
+  await expect(legend).toContainText('MYDATA · 1H');
+  await expect(legend).toContainText('C 400.00');
+  await expect(app.locator('#status')).not.toContainText('Open a CSV file');
+  // Another timeframe is built from it as before.
+  await app.locator('#timeframes button', { hasText: '4H' }).click();
+  await expect(legend).toContainText('MYDATA · 4H');
+});

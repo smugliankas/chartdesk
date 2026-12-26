@@ -149,9 +149,15 @@ export class AlertManager {
     this.changed();
   }
 
-  /** Makes a fired alert active again. */
+  /**
+   * Makes a fired alert active again. Its symbol's last price is forgotten unless live prices
+   * still come for it (another alert there): a price kept from when it fired, hours ago maybe,
+   * made the first new price look like a crossing and the alert fire again at once.
+   */
   rearm(id: string): void {
-    this.alerts = this.alerts.map((a) => (a.id === id ? { ...a, triggeredAt: undefined } : a));
+    const a = this.alerts.find((x) => x.id === id);
+    if (a && !this.subscriptions.has(symbolKey(a.providerId, a.symbol))) this.lastPrice.delete(symbolKey(a.providerId, a.symbol));
+    this.alerts = this.alerts.map((x) => (x.id === id ? { ...x, triggeredAt: undefined } : x));
     this.changed();
   }
 
