@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>ChartDesk</title>
     <meta name="description" content="Free, open-source charting with unlimited drawings. Your data and drawings stay on your computer." />
     <meta name="theme-color" content="#0c0c0c" />
@@ -31,6 +31,8 @@
       </div>
 
       <div class="group" id="timeframes"></div>
+      <!-- The compact layout's timeframe: one button opening the list (ui/compact.ts). -->
+      <button id="timeframeButton" class="compact-only"></button>
 
       <button id="chartTypeButton" class="icon"></button>
 
@@ -70,6 +72,9 @@
       <!-- The chart panels (src/layout/ChartPanel.ts) go in here: one, two or four. -->
       <main id="chartWrap"></main>
     </div>
+
+    <!-- The compact layout's tab bar (phones, narrow windows): ui/bottomBar.ts. -->
+    <nav id="bottomBar" class="compact-only" aria-label="Chart tools" data-i18n-label="page.bottomBar"></nav>
 
     <dialog id="aboutDialog">
       <form method="dialog">

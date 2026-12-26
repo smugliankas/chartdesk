@@ -19,4 +19,18 @@ export default {
   logScale: 'Logaritmik ölçek',
   priceScale: 'Fiyat ölçeği',
   autoScale: 'Fiyat ölçeğini otomatik sığdır (⇧A)',
+  // the compact layout (phones, narrow windows): its tab bar and menus
+  bottomBar: 'Grafik araçları',
+  draw: 'Çizim',
+  watchlistTab: 'Liste',
+  alertsTab: 'Alarmlar',
+  replayTab: 'Replay',
+  more: 'Diğer',
+  timeframe: 'Zaman dilimi',
+  tabs: 'Sekmeler',
+  scaleVolume: 'Hacim',
+  scaleLog: 'Log ölçek',
+  scaleAuto: 'Fiyatları otomatik sığdır',
+  fullScreen: 'Tam ekran',
+  closeSheet: 'Kapat',
 } satisfies Dict<typeof en>;

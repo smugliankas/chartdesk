@@ -69,6 +69,8 @@ import { setupUpdates } from './ui/updates';
 import { createWatchlist } from './ui/watchlist';
 import { setupGlassTop } from './layout/glassTop';
 import { setupScrollbars } from './ui/scrollbars';
+import { setupCompact } from './ui/compact';
+import { createBottomBar, DOTS_ICON } from './ui/bottomBar';
 
 // This file puts the app together: the chart panels (src/layout/ChartPanel.ts: one chart each,
 // with its drawings, indicators and loading), the top bar that shows the active panel, the tabs
@@ -80,6 +82,8 @@ import { setupScrollbars } from './ui/scrollbars';
 translatePage();
 // Windows: scroll bars drawn like the Mac's (the Mac keeps its own).
 setupScrollbars();
+// Phones and narrow windows: the compact layout (`html.compact`, see the end of this file).
+const compact = setupCompact();
 
 const providerSelect = $<HTMLSelectElement>('provider');
 const symbolInput = $<HTMLInputElement>('symbol');
@@ -357,14 +361,29 @@ for (const p of PROVIDERS) {
 }
 enhanceSelect(providerSelect);
 
-const syncTimeframeUi = createTimeframeBar($('timeframes'), (tf) => {
+/** A timeframe picked in the top bar (or the compact layout's list) for the active chart. */
+function pickTimeframe(tf: Timeframe): void {
   if (active.showing(active.provider.id, active.symbol, tf)) return;
   active.setChart({ timeframe: tf });
   settings.timeframe = tf;
   saveSettings();
   void active.load();
   if (layout.links.interval) followLinks({ timeframe: tf });
+}
+const syncTimeframeBar = createTimeframeBar($('timeframes'), pickTimeframe);
+// The compact layout has one button for it, opening the list.
+const timeframeButton = $<HTMLButtonElement>('timeframeButton');
+timeframeButton.title = t('page.timeframe');
+timeframeButton.addEventListener('click', () => {
+  if (menuJustClosedBy(timeframeButton)) return;
+  const r = timeframeButton.getBoundingClientRect();
+  const items = TIMEFRAMES.map((tf) => ({ label: TF_LABELS[tf], checked: tf === active.timeframe, action: () => pickTimeframe(tf) }));
+  showContextMenu(r.left, r.bottom + 4, [{ heading: t('page.timeframe') }, ...items], undefined, { opener: timeframeButton, className: 'grid-menu' });
 });
+function syncTimeframeUi(tf: Timeframe): void {
+  syncTimeframeBar(tf);
+  timeframeButton.innerHTML = `<span>${TF_LABELS[tf]}</span>${ICONS.chevronDown}`;
+}
 
 const syncChartTypeUi = createChartTypeButton(
   $<HTMLButtonElement>('chartTypeButton'),
@@ -638,7 +657,11 @@ const watchlist = createWatchlist({
   addProvider: () => (active.provider.searchSymbols && active.provider.watchQuotes ? active.provider : getProvider('binance')),
   search: (q, partial) => searchAll(q, active.provider.id, partial),
   current: () => ({ providerId: active.provider.id, symbol: active.symbol }),
-  onSelect: (item) => selectSymbol(item.providerId, item.symbol),
+  onSelect: (item) => {
+    selectSymbol(item.providerId, item.symbol);
+    // The compact layout: the watchlist is a sheet over the chart, which shows the symbol now.
+    if (compact.on) closeSheets();
+  },
 });
 const drawingsList = createDrawingsList({ drawings, formatPrice: (p) => active.cc.formatPrice(p), symbol: () => active.symbol });
 const tradesButton = $<HTMLButtonElement>('tradesToggle');
@@ -897,6 +920,153 @@ function setTabs(next: TabsState): void {
   const nowLayout = tabLayout(now);
   if (now.id !== before.id || !sameLayout(nowLayout, layout)) showLayout(nowLayout);
 }
+
+// --- the compact layout (phones, narrow windows; ui/compact.ts) -------------------------------
+// A slim top bar (symbol, timeframe, chart type, indicators); the rest behind the tab bar at the
+// bottom: Draw shows the drawing tools in a strip above it, Watchlist and Alerts open their
+// panels as sheets, More lists what else the top bar holds. Menus open as sheets (style.css).
+
+const root = document.documentElement;
+const alertsButton = $<HTMLButtonElement>('alerts');
+const alertsPanelEl = $<HTMLElement>('alertsPanel');
+const setToolsOpen = (on: boolean): void => {
+  root.classList.toggle('tools-open', on);
+};
+/** Closes the sheets (watchlist, alerts) of the compact layout. */
+function closeSheets(): void {
+  if (rightPanel.open) rightPanel.close(false);
+  alertsPanelEl.classList.add('hidden');
+}
+
+// Undo and redo sit at the end of the tool strip (the top bar has no room for them).
+const undoTool = document.createElement('button');
+const redoTool = document.createElement('button');
+for (const [b, icon, title, act] of [
+  [undoTool, ICONS.undo, undoButton.title, () => drawings.undo()],
+  [redoTool, ICONS.redo, redoButton.title, () => drawings.redo()],
+] as const) {
+  b.className = 'tool compact-only';
+  b.innerHTML = icon;
+  b.setAttribute('aria-label', title);
+  b.addEventListener('click', act);
+  $('sidebar').append(b);
+}
+drawings.onChange(() => {
+  undoTool.disabled = !drawings.canUndo;
+  redoTool.disabled = !drawings.canRedo;
+});
+
+const syncBottomBar = createBottomBar($('bottomBar'), [
+  {
+    id: 'draw',
+    icon: ICONS.trend,
+    label: t('page.draw'),
+    press: () => {
+      const on = !root.classList.contains('tools-open');
+      if (on) closeSheets();
+      setToolsOpen(on);
+    },
+    on: () => root.classList.contains('tools-open'),
+  },
+  {
+    id: 'watchlist',
+    icon: ICONS.list,
+    label: t('page.watchlistTab'),
+    press: () => {
+      setToolsOpen(false);
+      alertsPanelEl.classList.add('hidden');
+      if (rightPanel.open && !watchlistButton.classList.contains('active')) rightPanel.show('watchlist');
+      else watchlistButton.click();
+    },
+    on: () => watchlistButton.classList.contains('active'),
+  },
+  {
+    id: 'alerts',
+    icon: ICONS.bell,
+    label: t('page.alertsTab'),
+    opens: 'alertsPanel',
+    press: () => {
+      setToolsOpen(false);
+      if (rightPanel.open) rightPanel.close(false);
+      alertsButton.click();
+    },
+    on: () => !alertsPanelEl.classList.contains('hidden'),
+  },
+  { id: 'replay', icon: ICONS.replay, label: t('page.replayTab'), press: () => replayButton.click(), on: () => replayButton.classList.contains('active') },
+  { id: 'more', icon: DOTS_ICON, label: t('page.more'), press: (b) => openMoreMenu(b), on: () => false },
+]);
+// The tabs follow what their panels and the replay do, however they were opened or closed.
+const bottomBarWatch = new MutationObserver(() => syncBottomBar());
+for (const el of [root, $('rightPanel'), alertsPanelEl, replayButton, watchlistButton]) bottomBarWatch.observe(el, { attributes: true, attributeFilter: ['class'] });
+
+/** The compact layout's More: the tabs, the data source, the scale, the layout and what else the top bar holds. */
+function openMoreMenu(opener: HTMLElement): void {
+  if (menuJustClosedBy(opener)) return;
+  closeSheets();
+  const r = opener.getBoundingClientRect();
+  const mark = (on: boolean) => (on ? ICONS.check : ICONS.blank);
+  const scaleButton = (cls: string) => $('scaleModes').querySelector<HTMLButtonElement>(`.${cls}`)!;
+  const scaleItem = (cls: string, label: string) => {
+    const on = scaleButton(cls).classList.contains('active');
+    return { label, icon: mark(on), checked: on, action: () => scaleButton(cls).click() };
+  };
+  const fullscreenOk = !!(document.fullscreenEnabled ?? (document as Document & { webkitFullscreenEnabled?: boolean }).webkitFullscreenEnabled);
+  showContextMenu(
+    r.left,
+    r.top,
+    [
+      { heading: t('page.tabs') },
+      ...tabs.tabs.map((tab) => ({
+        label: `${tab.symbol || t('watchlist.newChart')} · ${TF_LABELS[tab.timeframe]}`,
+        icon: mark(tab.id === tabs.active),
+        checked: tab.id === tabs.active,
+        action: () => setTabs({ ...tabs, active: tab.id }),
+      })),
+      { label: t('watchlist.newTab'), icon: ICONS.add, action: newTab },
+      { label: t('watchlist.closeTab'), icon: ICONS.close, disabled: tabs.tabs.length < 2, action: () => setTabs(closeTab(tabs, tabs.active)) },
+      null,
+      { label: t('page.dataSource'), icon: ICONS.blank, value: shortSourceName(active.provider.id), action: openSourceMenu },
+      scaleItem('volume', t('page.scaleVolume')),
+      scaleItem('log-scale', t('page.scaleLog')),
+      scaleItem('auto-scale', t('page.scaleAuto')),
+      null,
+      { label: t('app.layout'), icon: LAYOUT_ICONS[layout.kind], value: LAYOUT_NAMES[layout.kind], action: () => layoutButton.click() },
+      { label: t('page.drawingsOnSymbol'), icon: ICONS.layers, action: () => rightPanel.show('drawings') },
+      { label: t('page.tradesInReplay'), icon: ICONS.trades, action: () => rightPanel.show('trades') },
+      { label: t('page.chartImage'), icon: ICONS.camera, action: () => $('snapshot').click() },
+      ...(fullscreenOk ? [{ label: t('page.fullScreen'), icon: ICONS.fullscreen, action: () => fullscreen.toggle() }] : []),
+      null,
+      { label: t('page.settings'), icon: ICONS.settings, action: () => settingsDialog.open() },
+      { label: t('page.about'), icon: ICONS.info, action: () => $('about').click() },
+    ],
+    undefined,
+    { opener },
+  );
+}
+
+/** The data sources, for the compact layout (its top bar leaves the source menu out). */
+function openSourceMenu(): void {
+  const items = PROVIDERS.map((p) => ({
+    label: shortSourceName(p.id),
+    icon: p.id === active.provider.id ? ICONS.check : ICONS.blank,
+    checked: p.id === active.provider.id,
+    action: () => {
+      if (p.id === providerSelect.value) return;
+      providerSelect.value = p.id;
+      providerSelect.dispatchEvent(new Event('change'));
+    },
+  }));
+  showContextMenu(0, 0, [{ heading: t('page.dataSource') }, ...items]);
+}
+
+// A press on the chart closes a sheet over it; a symbol picked in the watchlist shows its chart.
+chartWrap.addEventListener('pointerdown', () => compact.on && closeSheets(), true);
+compact.onChange((on) => {
+  setToolsOpen(false);
+  // The watchlist was open beside the chart on a wide screen: a sheet over it now.
+  if (on) closeSheets();
+});
+if (compact.on) closeSheets();
 
 // --- start ----------------------------------------------------------------------------
 

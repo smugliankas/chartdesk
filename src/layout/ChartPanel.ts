@@ -23,6 +23,7 @@ import { setupChartControls, type ChartControls } from '../ui/chartControls';
 import { setupChartMenu } from '../ui/chartMenu';
 import type { MenuEntry } from '../ui/contextMenu';
 import { setupCrosshair } from '../ui/crosshair';
+import { attachTouchDrawing } from '../drawings/touchDrawing';
 import { setupIndicatorLegend } from '../ui/indicators';
 import type { PanelChart } from './layouts';
 import { barsByClock, coversClock } from './replayFollow';
@@ -217,6 +218,14 @@ export class ChartPanel {
       drawingEntries: (d) => host.drawingEntries(this, d),
     });
     this.crosshair = setupCrosshair(this.cc, this.chartEl, this.el);
+    // A finger draws with the tool's point above it, the crosshair there (drawings/touchAim.ts).
+    attachTouchDrawing(
+      this.chartEl,
+      this.drawings,
+      () => this.cc.paneSize(),
+      (p) => this.showAim(p),
+      () => !host.replayOn(this)?.isSelecting,
+    );
     this.el.addEventListener('pointerleave', () => host.crosshairMoved(this, null, null));
 
     this.indicators.onChange(() => requestAnimationFrame(this.controls.sync));
@@ -296,6 +305,30 @@ export class ChartPanel {
     this.showLegend(this.cc.lastCandle);
     this.indicatorLegend.showValues();
   }
+
+  /**
+   * The crosshair where a drawing tool aims with a finger (null: gone): our lines, and the
+   * chart's price and time labels with the legend on that bar, as for a mouse.
+   */
+  private showAim(p: { x: number; y: number } | null): void {
+    const at = this.crosshair.aimAt(p?.x ?? null, p?.y ?? null);
+    this.syncing = true;
+    if (at) {
+      const logical = this.cc.xToLogical(at.x);
+      this.cc.showCrosshairAt(logical === null ? null : this.cc.logicalToTime(Math.round(logical)), this.cc.yToPrice(at.y));
+      this.aiming = true;
+    } else if (this.aiming) {
+      this.aiming = false;
+      this.cc.clearSyncedCrosshair();
+      this.crosshairOnBar = false;
+      this.showLegend(this.cc.lastCandle);
+      this.indicatorLegend.showValues();
+    }
+    this.syncing = false;
+  }
+
+  /** Whether a finger's aim shows the crosshair (showAim). */
+  private aiming = false;
 
   /** Whether a crosshair from another panel is on this chart. */
   private synced = false;

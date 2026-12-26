@@ -39,7 +39,9 @@ export function createAlertsPanel({ button, manager, context, onAdd, onSelect }:
   };
   button.addEventListener('click', toggle);
   document.addEventListener('mousedown', (e) => {
-    if (!panel.contains(e.target as Node) && !button.contains(e.target as Node)) panel.classList.add('hidden');
+    // Another button that opens the panel too (the compact layout's tab bar) toggles it itself.
+    const opener = (e.target as Element | null)?.closest?.('[data-opens="alertsPanel"]');
+    if (!panel.contains(e.target as Node) && !button.contains(e.target as Node) && !opener) panel.classList.add('hidden');
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') panel.classList.add('hidden');

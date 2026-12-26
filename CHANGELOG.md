@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **Phones and tablets**: the browser version works with a finger. On a phone, a tablet held
+  upright or a window narrower than 900 px, a compact layout: the chart takes the whole width, a
+  slim top bar keeps the symbol, the timeframe (one button opening the list), the chart type and
+  the indicators, and a tab bar at the bottom holds Draw (the tools in a strip under the chart,
+  with undo and redo), Watchlist (a sheet under the chart; a symbol picked there closes it),
+  Alerts, Replay and More (the tabs, the data source, vol / log / auto, the layout, the drawings
+  list, chart image, settings). Menus open as sheets from the bottom. Held sideways, a phone keeps
+  the tools and the watchlist at the sides and a slimmer tab bar. The desktop app never shows it.
+- **Drawing with a finger**, as in TradingView's app, on phones and tablets: with a tool on, its
+  crosshair sits a little above the finger, so the finger never hides where the point goes; lift
+  it to place the point. The brush draws above the finger too. With the cursor, a tap selects a
+  drawing (a finger's reach, not a mouse's), a finger on a selected drawing or one of its handles
+  moves it, and anything else pinches and moves the chart as before. A tap on the chart also
+  picks a replay's start bar, which a finger could not do before.
 - **The wheel over the price scale scales the prices**, as dragging the scale does and as in
   TradingView: up spreads the prices out, down packs them in, around the scale's middle. A
   trackpad's swipe and pinch work too, with the same easing as the chart's own zoom (Settings →

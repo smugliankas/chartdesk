@@ -17,4 +17,18 @@ export default {
   logScale: 'Logarithmic scale',
   priceScale: 'Price scale',
   autoScale: 'Auto-fit the price scale (⇧A)',
+  // the compact layout (phones, narrow windows): its tab bar and menus
+  bottomBar: 'Chart tools',
+  draw: 'Draw',
+  watchlistTab: 'Watchlist',
+  alertsTab: 'Alerts',
+  replayTab: 'Replay',
+  more: 'More',
+  timeframe: 'Timeframe',
+  tabs: 'Tabs',
+  scaleVolume: 'Volume',
+  scaleLog: 'Log scale',
+  scaleAuto: 'Auto-fit prices',
+  fullScreen: 'Full screen',
+  closeSheet: 'Close',
 };

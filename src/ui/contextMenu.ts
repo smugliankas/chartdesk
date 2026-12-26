@@ -1,7 +1,9 @@
 export interface MenuItem {
   label: string;
-  /** Shown on the right, e.g. "⌘D". */
+  /** Shown on the right, e.g. "⌘D" (left out on a touch screen). */
   shortcut?: string;
+  /** Shown on the right instead of a shortcut: the setting's value ("Binance", "One chart"). */
+  value?: string;
   danger?: boolean;
   disabled?: boolean;
   /** SVG markup shown before the label. */
@@ -129,6 +131,8 @@ interface MenuOptions {
   layered?: boolean;
   /** The button that opened the menu: a press on it closes the menu (see menuJustClosedBy). */
   opener?: Element;
+  /** A class for the menu's own look (the compact layout's timeframes: `grid-menu`). */
+  className?: string;
 }
 
 /** Opens a right-click menu at the given screen position. */
@@ -156,7 +160,7 @@ export function showContextMenu(clientX: number, clientY: number, entries: MenuE
     document.body.append(backdrop);
   }
   menu = document.createElement('div');
-  menu.className = 'context-menu';
+  menu.className = 'context-menu' + (options.className ? ` ${options.className}` : '');
   menu.setAttribute('role', 'menu');
   // Clicking an item leaves the focus where it was (e.g. in a search box whose list stays open).
   menu.addEventListener('mousedown', (e) => e.preventDefault());
@@ -184,10 +188,10 @@ export function showContextMenu(clientX: number, clientY: number, entries: MenuE
       item.append(icon);
     }
     item.append(label);
-    if (entry.shortcut) {
+    if (entry.shortcut || entry.value) {
       const key = document.createElement('span');
-      key.className = 'context-shortcut';
-      key.textContent = entry.shortcut;
+      key.className = 'context-shortcut' + (entry.value ? ' context-value' : '');
+      key.textContent = entry.value ?? entry.shortcut ?? '';
       item.append(key);
     }
     item.addEventListener('click', () => {

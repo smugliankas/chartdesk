@@ -39,7 +39,11 @@ function load(firstView: string): Saved {
  * The panel on the right of the chart, like TradingView's: one view at a time, opened from
  * buttons in the top bar. Its left edge can be dragged to resize it (double-click resets).
  */
-export function createRightPanel(host: HTMLElement, views: PanelView[], onToggle?: () => void): { show: (id: string) => void } {
+export function createRightPanel(
+  host: HTMLElement,
+  views: PanelView[],
+  onToggle?: () => void,
+): { show: (id: string) => void; close: (persist?: boolean) => void; readonly open: boolean } {
   const state = load(views[0].id);
   const save = () => {
     try {
@@ -130,6 +134,16 @@ export function createRightPanel(host: HTMLElement, views: PanelView[], onToggle
       state.view = id;
       save();
       apply();
+    },
+    /** Closes the panel; `persist` false leaves it open for the next start (the compact layout's sheet). */
+    close: (persist = true) => {
+      if (!state.open) return;
+      state.open = false;
+      if (persist) save();
+      apply();
+    },
+    get open() {
+      return state.open;
     },
   };
 }

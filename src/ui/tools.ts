@@ -68,6 +68,7 @@ export const ICONS = {
   abcd: svg('<path d="M3 5l6 12 5-7 7 11"/><path d="M3 5l11 5M9 17l12 4" stroke-dasharray="2 2"/>'),
   brush: svg('<path d="M20.5 3.5 11 13"/><path d="M11 13c-1.9-1.4-4.7-.6-5.4 1.6-.5 1.7-1.2 3.3-3.1 4.2 2.6 1.6 6.4 1.4 8.2-.6 1.2-1.4 1.3-3.6.3-5.2z"/>'),
   more: '<svg viewBox="0 0 6 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5L4.5 5l-3 3.5"/></svg>',
+  chevronDown: '<svg viewBox="0 0 10 6" width="10" height="6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.2L5 4.8l3.5-3.6"/></svg>',
   vline: svg('<path d="M12 3v18"/><circle cx="12" cy="12" r="1.6"/>'),
   rect: svg('<rect x="4" y="6" width="16" height="12" rx="1"/>'),
   fib: svg('<path d="M3 5h18M3 9.5h18M3 13h18M3 19h18"/><path d="M5 19L19 5" stroke-dasharray="2 2"/>'),

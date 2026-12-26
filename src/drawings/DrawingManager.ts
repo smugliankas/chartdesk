@@ -80,6 +80,8 @@ export interface SelectBox {
 
 const HANDLE_RADIUS = 7;
 const BASE_TOLERANCE = 6;
+/** With a finger, a path also ends on a tap this much further from its last point. */
+const TOUCH_PATH_END = 7;
 const HISTORY_LIMIT = 200;
 
 /** A rectangle's side handles move one side only: left/right or up/down. */
@@ -145,6 +147,12 @@ export class DrawingManager implements DrawingSource {
   private undoStack: Drawing[][] = [];
   private redoStack: Drawing[][] = [];
   private textEditor: HTMLTextAreaElement | null = null;
+  /** Extra reach (px) of hit tests while a finger looks for a drawing (touchGrab, touchTap). */
+  private reach = 0;
+  /** True while a finger's touch is handled as a click (touchPress): strokes then take touchStrokeTo. */
+  private touchInput = false;
+  /** The brush stroke a finger is drawing: its points come from touchStrokeTo. */
+  private strokeFeed: { to(p: { x: number; y: number }): void; end(): void } | null = null;
   /** Last-used style per drawing type, shared by every chart panel; new drawings start with it. */
   private get styleDefaults() {
     return loadStyleDefaults();
@@ -997,18 +1005,21 @@ export class DrawingManager implements DrawingSource {
     const screen: { x: number; y: number }[] = [{ x, y }];
     this.preview = { id: 'preview', type, ...this.styleFor(type), points: this.stroke };
     let frame = 0;
+    const add = (p: { x: number; y: number }) => {
+      const last = screen[screen.length - 1];
+      if (Math.hypot(p.x - last.x, p.y - last.y) < 1.5) return;
+      const next = this.toExactPoint(p.x, p.y);
+      if (!next || !this.stroke) return;
+      screen.push({ x: p.x, y: p.y });
+      this.stroke.push(next);
+    };
     const take = (e: PointerEvent) => {
       const events = e.getCoalescedEvents?.() ?? [];
-      for (const ev of events.length ? events : [e]) {
-        const p = this.local(ev);
-        const last = screen[screen.length - 1];
-        if (Math.hypot(p.x - last.x, p.y - last.y) < 1.5) continue;
-        const next = this.toExactPoint(p.x, p.y);
-        if (!next || !this.stroke) continue;
-        screen.push({ x: p.x, y: p.y });
-        this.stroke.push(next);
-      }
-      // One redraw a frame, however many moves came in.
+      for (const ev of events.length ? events : [e]) add(this.local(ev));
+      redrawSoon();
+    };
+    // One redraw a frame, however many moves came in.
+    const redrawSoon = () => {
       if (!frame) {
         frame = requestAnimationFrame(() => {
           frame = 0;
@@ -1032,8 +1043,22 @@ export class DrawingManager implements DrawingSource {
         this.add({ id, type, ...this.styleFor(type), points: keep.map((i) => points[i]) }, true);
       } else this.redraw();
     };
-    window.addEventListener('pointermove', take);
-    window.addEventListener('pointerup', up);
+    if (this.touchInput) {
+      // A finger: its moves come from touchDrawing.ts (aimed above it), not from the pointer.
+      this.strokeFeed = {
+        to: (p) => {
+          add(p);
+          redrawSoon();
+        },
+        end: () => {
+          this.strokeFeed = null;
+          up();
+        },
+      };
+    } else {
+      window.addEventListener('pointermove', take);
+      window.addEventListener('pointerup', up);
+    }
     this.redraw();
   }
 
@@ -1082,7 +1107,7 @@ export class DrawingManager implements DrawingSource {
       let best: { part: Part; dist: number } | null = null;
       for (const h of d.locked ? [] : handlesOnScreen(d, this.cc)) {
         const dist = Math.hypot(x - h.x, y - h.y);
-        if (dist <= HANDLE_RADIUS && (!best || dist < best.dist)) best = { part: h.part, dist };
+        if (dist <= HANDLE_RADIUS + this.reach && (!best || dist < best.dist)) best = { part: h.part, dist };
       }
       if (best) return { id: d.id, part: best.part };
       if (this.hitBody(d, x, y)) return { id: d.id, part: 'body' };
@@ -1093,7 +1118,7 @@ export class DrawingManager implements DrawingSource {
   private hitBody(d: Drawing, x: number, y: number): boolean {
     const pane = this.cc.paneSize();
     const reach = (pane.width + pane.height) * 4;
-    const LINE_TOLERANCE = BASE_TOLERANCE + (d.width ?? DEFAULT_WIDTH) / 2;
+    const LINE_TOLERANCE = BASE_TOLERANCE + this.reach + (d.width ?? DEFAULT_WIDTH) / 2;
 
     switch (d.type) {
       case 'hline': {
@@ -1295,6 +1320,110 @@ export class DrawingManager implements DrawingSource {
     }
   }
 
+  // --- touch (drawings/touchDrawing.ts) ----------------------------------------------
+  // A finger works the same code as the mouse: its point (above the finger while a tool is on,
+  // see touchAim.ts) becomes a mouse position. x and y are from the chart's top left.
+
+  /** A mouse event at a point of the chart, for the mouse handlers. */
+  private mouseAt(type: string, x: number, y: number): MouseEvent {
+    const rect = this.container.getBoundingClientRect();
+    return new MouseEvent(type, { clientX: rect.left + x, clientY: rect.top + y, button: 0, cancelable: true });
+  }
+
+  /** Whether a touch on the chart works a drawing tool (else it moves the chart or selects). */
+  get aimsWithTouch(): boolean {
+    return this.tool !== 'cursor' && !this.textEditor;
+  }
+
+  /** Whether the tool on draws a freehand stroke (the brush, the highlighter). */
+  get strokes(): boolean {
+    return isStrokeType(this.tool);
+  }
+
+  /** The tool's point moved, as the mouse moving over the chart: the preview follows it. */
+  touchHover(x: number, y: number): void {
+    this.onHover(this.mouseAt('mousemove', x, y));
+  }
+
+  /** A click at the tool's point: places a point of the drawing (or starts a stroke). */
+  touchPress(x: number, y: number): void {
+    this.touchInput = true;
+    try {
+      this.onMouseDown(this.mouseAt('mousedown', x, y));
+    } finally {
+      this.touchInput = false;
+    }
+  }
+
+  /** The stroke a touchPress started goes on to (x, y). */
+  touchStrokeTo(x: number, y: number): void {
+    this.strokeFeed?.to({ x, y });
+  }
+
+  /** The finger lifted: the stroke is kept. */
+  touchStrokeEnd(): void {
+    this.strokeFeed?.end();
+  }
+
+  /**
+   * A finger pressed at (x, y) with the cursor: a selected drawing within `reach` of it is taken
+   * hold of (a handle, else the whole drawing), as a mouse press would. Returns the point that
+   * moves with the finger (the handle's own place, so the finger needn't cover it), or null.
+   * Drawings not selected are left alone: a finger moving over them moves the chart.
+   */
+  touchGrab(x: number, y: number, reach: number): { x: number; y: number } | null {
+    if (this.tool !== 'cursor' || this.textEditor) return null;
+    this.reach = reach;
+    const hit = this.hitTest(x, y);
+    this.reach = 0;
+    if (!hit || !this.sel.includes(hit.id)) return null;
+    const d = this.drawings.find((dd) => dd.id === hit.id);
+    if (!d || d.locked) return null;
+    const handle = hit.part === 'body' ? null : handlesOnScreen(d, this.cc).find((h) => h.part === hit.part);
+    const at = handle ? { x: handle.x, y: handle.y } : { x, y };
+    this.reach = reach;
+    try {
+      this.onMouseDown(this.mouseAt('mousedown', at.x, at.y));
+    } finally {
+      this.reach = 0;
+    }
+    return this.drag ? at : null;
+  }
+
+  /** The drawing taken hold of by touchGrab follows the finger to (x, y). */
+  touchDragTo(x: number, y: number): void {
+    this.onDragMove(this.mouseAt('mousemove', x, y));
+  }
+
+  /** The finger lifted from the drawing it moved. */
+  touchDragEnd(): void {
+    if (this.drag) this.onDragEnd();
+  }
+
+  /**
+   * A tap with the cursor: selects the drawing within `reach` of (x, y) and returns true. On
+   * nothing, returns false and leaves the tap to the mouse click the browser makes of it (which
+   * takes the selection away, starts a replay at a bar…).
+   */
+  touchTap(x: number, y: number, reach: number): boolean {
+    if (this.tool !== 'cursor' || this.textEditor) return false;
+    this.reach = reach;
+    const hit = this.hitTest(x, y);
+    this.reach = 0;
+    if (!hit) return false;
+    if (hit.id !== this.selectedId || this.sel.length > 1) {
+      this.selectedId = hit.id;
+      this.changed();
+    }
+    return true;
+  }
+
+  /** A second finger came (a pinch): what one finger was doing stops, nothing is placed. */
+  touchCancel(): void {
+    this.touchStrokeEnd();
+    this.touchDragEnd();
+  }
+
   // --- mouse ---------------------------------------------------------------------
 
   private onMouseDown = (e: MouseEvent): void => {
@@ -1357,7 +1486,7 @@ export class DrawingManager implements DrawingSource {
         const pts = this.pathPoints;
         if (pts) {
           const last = this.xy(pts[pts.length - 1]);
-          if (last && Math.hypot(x - last.x, y - last.y) <= HANDLE_RADIUS) return this.finishPath();
+          if (last && Math.hypot(x - last.x, y - last.y) <= HANDLE_RADIUS + (this.touchInput ? TOUCH_PATH_END : 0)) return this.finishPath();
           const next = e.shiftKey ? (this.constrain(pts[pts.length - 1], x, y) ?? pt) : pt;
           this.pathPoints = [...pts, next];
         } else this.pathPoints = [pt];

@@ -83,11 +83,14 @@ export function setupSidebar(sidebar: HTMLElement, drawings: DrawingManager, sym
     wrap.className = 'tool-group' + (tools.length > 1 ? '' : ' single');
     g.button.className = 'tool';
     let suppressClick = false;
+    let openMenu: (() => void) | null = null;
     g.button.addEventListener('click', () => {
       if (suppressClick) {
         suppressClick = false;
         return;
       }
+      // The compact layout's strip has no menu strips: a tap on the tool already on opens its group.
+      if (openMenu && document.documentElement.classList.contains('compact') && drawings.currentTool === g.current && g.current !== 'cursor') return openMenu();
       drawings.setTool(drawings.currentTool === g.current && g.current !== 'cursor' ? 'cursor' : g.current);
     });
     wrap.append(g.button);
@@ -98,7 +101,7 @@ export function setupSidebar(sidebar: HTMLElement, drawings: DrawingManager, sym
       more.className = 'tool-more';
       more.innerHTML = ICONS.more;
       more.dataset.tip = t('drawings.moreTools');
-      const openMenu = () => {
+      openMenu = () => {
         const r = more.getBoundingClientRect();
         more.classList.add('open');
         showContextMenu(r.right + 6, r.top, menuItems(tools), () => more.classList.remove('open'), { opener: more });
@@ -106,18 +109,18 @@ export function setupSidebar(sidebar: HTMLElement, drawings: DrawingManager, sym
       // A second click on the strip closes the menu (its press already did) instead of opening it again.
       more.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (!menuJustClosedBy(more)) openMenu();
+        if (!menuJustClosedBy(more)) openMenu?.();
       });
       wrap.addEventListener('contextmenu', (e) => {
         e.preventDefault();
-        openMenu();
+        openMenu?.();
       });
       let pressTimer: ReturnType<typeof setTimeout> | undefined;
       g.button.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
         pressTimer = setTimeout(() => {
           suppressClick = true;
-          openMenu();
+          openMenu?.();
         }, 450);
       });
       for (const ev of ['pointerup', 'pointerleave', 'pointercancel'] as const) g.button.addEventListener(ev, () => clearTimeout(pressTimer));

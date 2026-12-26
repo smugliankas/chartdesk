@@ -96,6 +96,17 @@ gaps, liquidity), and it follows TradingView's habits, so it feels familiar from
 - To Telegram too, through a bot of your own.
 - In the desktop app they keep working with the window closed.
 
+### On a phone or a tablet
+
+- The browser version works with a finger. On a phone (and a tablet held upright) the chart gets
+  the whole screen: a slim top bar with the symbol, timeframe, chart type and indicators, and a
+  tab bar at the bottom for the drawing tools, the watchlist, alerts, bar replay and the rest.
+  Menus open from the bottom, within the thumb's reach.
+- **Drawing with a finger**, as in TradingView's app: the tool's crosshair sits a little above
+  your finger, so you see where the point goes; lift the finger to place it. Tap a drawing to
+  select it, then drag it or its handles. Pinch and swipe move the chart.
+- Everything else comes along: alerts, bar replay with its order ticket, two or four charts.
+
 ### Your data stays yours
 
 - Drawings, alerts, watchlist and settings are kept on your computer only. Back them all up to
