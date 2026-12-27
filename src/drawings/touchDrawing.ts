@@ -4,6 +4,7 @@ import { aimPoint, isTap, TOUCH_REACH } from './touchAim';
 type Gesture =
   | { kind: 'aim' | 'stroke'; id: number; at: { x: number; y: number } }
   | { kind: 'drag'; id: number; dx: number; dy: number }
+  | { kind: 'line'; id: number; dy: number; target: EventTarget }
   | { kind: 'tap'; id: number; start: { x: number; y: number }; t0: number; target: EventTarget | null; plain: boolean; inspect?: boolean };
 
 /**
@@ -30,6 +31,12 @@ export function attachTouchDrawing(
    * the finger, and a tap only takes it away.
    */
   inspecting: () => boolean = () => false,
+  /**
+   * An alert or trade line near a finger with the cursor (its height, chart pixels), or null.
+   * A finger pressed there drags it as the mouse does: the press, moves and lift are sent on as
+   * the mouse's, kept on the line's height (the finger needn't cover it).
+   */
+  lineNear: (x: number, y: number, reach: number) => number | null = () => null,
 ): void {
   let g: Gesture | null = null;
 
@@ -53,7 +60,19 @@ export function attachTouchDrawing(
     target.dispatchEvent(new MouseEvent('mouseup', at));
     target.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
   };
+  /** A mouse event at a finger, `dy` lower: the alert and trade lines' drags listen for these. */
+  const mouse = (type: 'mousedown' | 'mousemove' | 'mouseup', target: EventTarget, t: Touch, dy: number): void => {
+    target.dispatchEvent(
+      new MouseEvent(type, { clientX: t.clientX, clientY: t.clientY + dy, screenX: t.screenX, screenY: t.screenY + dy, button: 0, buttons: type === 'mouseup' ? 0 : 1, bubbles: true, cancelable: true, composed: true, view: window }),
+    );
+  };
   const stop = (): void => {
+    if (g?.kind === 'line') {
+      // A second finger: the line stays where it was dragged to, as a mouse let go.
+      document.dispatchEvent(new MouseEvent('mouseup', { button: 0, bubbles: true, view: window }));
+      g = null;
+      return;
+    }
     if (g && g.kind !== 'tap') {
       drawings.touchCancel();
       aim(null);
@@ -99,6 +118,13 @@ export function attachTouchDrawing(
         g = { kind: 'drag', id: t.identifier, dx: grab.x - p.x, dy: grab.y - p.y };
         return;
       }
+      const lineY = lineNear(p.x, p.y, TOUCH_REACH);
+      if (lineY !== null) {
+        keep(e);
+        g = { kind: 'line', id: t.identifier, dy: lineY - p.y, target: e.target ?? chartEl };
+        mouse('mousedown', g.target, t, g.dy);
+        return;
+      }
       g = { ...tap, plain: false };
     },
     { capture: true, passive: false },
@@ -113,6 +139,7 @@ export function attachTouchDrawing(
       const p = local(t);
       if (g.kind === 'tap') return;
       keep(e);
+      if (g.kind === 'line') return mouse('mousemove', g.target, t, g.dy);
       if (g.kind === 'drag') {
         const at = { x: p.x + g.dx, y: p.y + g.dy };
         drawings.touchDragTo(at.x, at.y);
@@ -151,6 +178,7 @@ export function attachTouchDrawing(
       return;
     }
     keep(e);
+    if (now.kind === 'line') return mouse('mouseup', now.target, find(e.changedTouches, now.id)!, now.dy);
     if (now.kind === 'stroke') drawings.touchStrokeEnd();
     else if (now.kind === 'drag') drawings.touchDragEnd();
     else if (!cancelled) {

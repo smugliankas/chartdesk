@@ -1,12 +1,16 @@
 import { CHART_TYPES } from '../chart/chartType';
 import { t } from '../i18n';
 import { symbolIcon } from '../symbols/icon';
-import { TF_LABELS, TIMEFRAMES } from '../types';
+import { TF_LABELS, TIMEFRAMES, type Timeframe } from '../types';
 import { CHART_TYPE_ICONS, CHART_TYPE_NAMES } from '../ui/chartTypeButton';
 import { menuJustClosedBy, showContextMenu } from '../ui/contextMenu';
 import { ICONS } from '../ui/tools';
 import type { MobileHost } from './host';
 import { dayChange, signedPercent } from './quote';
+import { loadRecentTimeframes, quickTimeframes, saveRecentTimeframes, withPicked } from './quickTimeframes';
+
+/** A phone on its side has room for more timeframe buttons. */
+const WIDE = '(min-width: 600px)';
 
 const button = (className: string, label: string): HTMLButtonElement => {
   const b = document.createElement('button');
@@ -39,7 +43,39 @@ export function createHeader(host: MobileHost): { el: HTMLElement; sync: () => v
     if (host.chart().canSearch) host.openSymbolSearch();
   });
 
-  const timeframe = button('m-timeframe', t('page.timeframe'));
+  // The timeframes picked last as buttons of their own, one tap each (maintainer, 2026-12-27);
+  // the chevron opens all of them.
+  const timeframes = document.createElement('div');
+  timeframes.className = 'm-timeframes';
+  timeframes.setAttribute('role', 'group');
+  timeframes.setAttribute('aria-label', t('page.timeframe'));
+  const quick = document.createElement('div');
+  quick.className = 'm-tf-quick';
+  let recent = loadRecentTimeframes();
+  const wide = window.matchMedia(WIDE);
+  const pick = (tf: Timeframe): void => {
+    recent = withPicked(recent, tf, 5);
+    saveRecentTimeframes(recent);
+    host.pickTimeframe(tf);
+  };
+  const renderQuick = (): void => {
+    const now = host.chart().timeframe;
+    quick.replaceChildren(
+      ...quickTimeframes(recent, now, wide.matches ? 5 : 3).map((tf) => {
+        const b = button('m-tf' + (tf === now ? ' on' : ''), TF_LABELS[tf]);
+        b.dataset.tf = tf;
+        b.textContent = TF_LABELS[tf];
+        b.setAttribute('aria-pressed', String(tf === now));
+        b.addEventListener('click', () => pick(tf));
+        return b;
+      }),
+    );
+  };
+  wide.addEventListener('change', renderQuick);
+
+  const timeframe = button('m-timeframe', t('page.allTimeframes'));
+  timeframe.innerHTML = ICONS.chevronDown;
+  timeframes.append(quick, timeframe);
   timeframe.addEventListener('click', () => {
     if (menuJustClosedBy(timeframe)) return;
     const now = host.chart().timeframe;
@@ -47,7 +83,7 @@ export function createHeader(host: MobileHost): { el: HTMLElement; sync: () => v
     showContextMenu(
       r.left,
       r.bottom + 4,
-      [{ heading: t('page.timeframe') }, ...TIMEFRAMES.map((tf) => ({ label: TF_LABELS[tf], checked: tf === now, action: () => host.pickTimeframe(tf) }))],
+      [{ heading: t('page.timeframe') }, ...TIMEFRAMES.map((tf) => ({ label: TF_LABELS[tf], checked: tf === now, action: () => pick(tf) }))],
       undefined,
       { opener: timeframe, className: 'grid-menu' },
     );
@@ -71,7 +107,7 @@ export function createHeader(host: MobileHost): { el: HTMLElement; sync: () => v
   indicators.innerHTML = ICONS.indicators;
   indicators.addEventListener('click', () => host.openIndicators());
 
-  el.append(symbol, timeframe, chartType, indicators);
+  el.append(symbol, timeframes, chartType, indicators);
 
   let shownKey = '';
   const syncQuote = (): void => {
@@ -94,7 +130,7 @@ export function createHeader(host: MobileHost): { el: HTMLElement; sync: () => v
       name.textContent = c.symbol || t('page.noChart');
     }
     symbol.disabled = !c.canSearch;
-    timeframe.innerHTML = `<span>${TF_LABELS[c.timeframe]}</span>${ICONS.chevronDown}`;
+    renderQuick();
     chartType.innerHTML = CHART_TYPE_ICONS[c.chartType];
     chartType.dataset.type = c.chartType;
     syncQuote();

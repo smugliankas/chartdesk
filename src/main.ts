@@ -242,6 +242,7 @@ const replay = new Replay({
 const trading = new ReplayTrading({ cc: first.cc, chart: () => ({ providerId: first.provider.id, symbol: first.symbol, timeframe: TF_LABELS[first.timeframe] }) });
 const syncOrderTicket = createOrderTicket(first.el, first.chartEl, first.cc, trading, () => replay.active);
 const tradeLines = attachTradeLineDrag({ host: first.el, chartEl: first.chartEl, cc: first.cc, trading, isCursor: () => first.drawings.currentTool === 'cursor' });
+first.fingerLines = tradeLines.lineNear;
 
 const replayButton = $<HTMLButtonElement>('replay');
 replayButton.innerHTML = ICONS.replay;
@@ -952,6 +953,19 @@ const mobileHost: MobileHost = {
   statusEl: $('status'),
   onChange: (fn) => shellListeners.push(fn),
   pickTimeframe,
+  startChart: (providerId, symbol, timeframe, indicator) => {
+    const provider = getProvider(providerId);
+    settings.provider = provider.id;
+    if (provider.freeSymbolInput) settings.symbols[provider.id] = symbol;
+    settings.timeframe = timeframe;
+    saveSettings();
+    active.setChart({ provider, symbol, timeframe });
+    syncProviderUi();
+    syncTimeframeUi(timeframe);
+    void active.load();
+    if (indicator && !active.indicators.list.some((c) => c.kind === indicator)) active.indicators.add(indicator);
+    shellChanged();
+  },
   setChartType: (type) => {
     active.setChartType(type);
     syncChartTypeUi();
@@ -1053,6 +1067,8 @@ function syncMobile(on: boolean): void {
   });
 }
 mobile.onChange(syncMobile);
+// The legends are short on a phone (ChartPanel.showLegend): drawn again when the shell comes or goes.
+mobile.onChange(() => window.dispatchEvent(new Event('chartdesk:legend')));
 syncMobile(mobile.on);
 
 // --- start ----------------------------------------------------------------------------

@@ -25,7 +25,15 @@ const TOLERANCE = 5;
  * price with a × to delete it, and drag it up or down to move the alert.
  * Alerts on a drawing move with the drawing instead.
  */
-export function attachAlertInteraction({ host, chartEl, cc, manager, primitive, isCursor, onHoverChange }: Options): void {
+export interface AlertInteraction {
+  /**
+   * The height (chart pixels) of the alert line nearest (x, y) within `reach`, or null: a finger
+   * pressed there drags that line (drawings/touchDrawing.ts sends the press on as the mouse's).
+   */
+  lineNear(x: number, y: number, reach: number): number | null;
+}
+
+export function attachAlertInteraction({ host, chartEl, cc, manager, primitive, isCursor, onHoverChange }: Options): AlertInteraction {
   const tag = document.createElement('div');
   tag.className = 'alert-tag hidden';
   tag.innerHTML = `<span class="alert-tag-icon">${ICONS.bell}</span><span class="alert-tag-price"></span>`;
@@ -144,4 +152,18 @@ export function attachAlertInteraction({ host, chartEl, cc, manager, primitive, 
     },
     true,
   );
+
+  return {
+    lineNear: (x, y, reach) => {
+      const pane = cc.paneSize();
+      if (!isCursor() || x < 0 || x > pane.width || y < 0 || y > pane.height) return null;
+      let best: number | null = null;
+      for (const { alert, level } of primitive.active()) {
+        if (alert.drawingId) continue;
+        const ly = cc.priceToY(level);
+        if (ly !== null && Math.abs(ly - y) <= reach && (best === null || Math.abs(ly - y) < Math.abs(best - y))) best = ly;
+      }
+      return best;
+    },
+  };
 }

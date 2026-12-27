@@ -23,6 +23,8 @@ html.mobile {
      screen's bottom looked unfinished): this far from the sides, and this far up, above the tab
      bar, or above the keyboard while one is up (viewport.ts). */
   --m-card-gap: 8px;
+  /* The replay's controls: 52 px, 6 px above and below, the hairline on top. */
+  --m-replay-h: 65px;
   --m-above: calc(max(var(--m-tabs-total), var(--vv-bottom, 0px)) + var(--m-card-gap));
   overflow: hidden;
 }
@@ -82,24 +84,28 @@ html.mobile .m-header {
   border-bottom: 1px solid var(--glass-line);
 }
 
-/* The bars of the shell in the desktop's own glass (its #top, style.css): a see-through fill over
-   a blur of what is behind. No imitation of the phone's own glass (maintainer, 2026-12-27). */
+/* The bars of the shell are solid (maintainer, 2026-12-27: "the menu at the bottom glows blue
+   behind it"). The tray floats over the chart's time scale, where a selected drawing shades its
+   time span in blue; glass blurred and saturated that into a glow. A plain fill shows nothing of
+   what is behind. The cards (menus, sheets) keep a frosted fill, without the saturation. */
+html.mobile {
+  --glass-blur: blur(16px);
+}
+
 html.mobile .m-header,
 html.mobile .m-tabs,
 html.mobile.m-tools-open .m-tray,
 html.mobile .m-replay:not(.hidden) {
-  background: var(--glass);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
+  background: var(--panel);
 }
 
 html.mobile .m-header .m-symbol {
   flex: 1 1 auto;
   min-width: 0;
   justify-content: flex-start;
-  gap: 10px;
+  gap: 8px;
   height: 44px;
-  padding: 0 8px 0 4px;
+  padding: 0 4px 0 2px;
   text-align: left;
 }
 
@@ -140,17 +146,49 @@ html.mobile .m-symbol .sym-icon {
   color: var(--loss);
 }
 
-html.mobile .m-header .m-timeframe {
+/* The header's icons a little narrower than the shell's 44 px: room for the price and its change. */
+html.mobile .m-header .m-icon {
+  width: 38px;
+}
+
+/* The timeframes: the last picked as one segmented pill, the chevron opening all of them. */
+html.mobile .m-header .m-timeframes {
+  display: flex;
   flex-shrink: 0;
-  gap: 6px;
+  align-items: center;
   height: 36px;
-  margin: 0 4px;
-  padding: 0 12px;
+  margin: 0 2px;
+  padding: 2px;
+  box-sizing: border-box;
   border: 1px solid var(--glass-line);
   border-radius: var(--r-pill);
   background: var(--glass-control);
+}
+
+.m-tf-quick {
+  display: flex;
+  height: 100%;
+}
+
+html.mobile .m-header .m-tf {
+  min-width: 32px;
+  height: 100%;
+  padding: 0 5px;
+  border-radius: var(--r-pill);
   font-size: var(--text-md);
   font-weight: 500;
+}
+
+html.mobile .m-header .m-tf.on {
+  background: var(--selected-bg);
+  color: var(--selected-text);
+}
+
+html.mobile .m-header .m-timeframe {
+  width: 24px;
+  height: 100%;
+  border-radius: var(--r-pill);
+  color: var(--muted);
 }
 
 /* The status line: a pill under the header while it has something to say. */
@@ -174,8 +212,24 @@ html.mobile #status {
   pointer-events: none;
 }
 
-html.mobile #status:empty {
+html.mobile #status:empty,
+html.mobile #status.resting {
   display: none;
+}
+
+/* The legend, short: the symbol, the close and the change from the close before, on one line
+   that stops at the price scale; a tap on it shows the bar's open, high, low and close (and
+   back), kept for every chart (ChartPanel.ts, html.legend-full). */
+html.mobile #chartWrap .legend {
+  max-width: calc(100% - var(--m-scale-w, 64px) - 24px);
+  overflow: hidden;
+  pointer-events: auto;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html.mobile.legend-full #chartWrap .legend {
+  white-space: normal;
 }
 
 /* --- tab bar -------------------------------------------------------------------------------- */
@@ -295,10 +349,12 @@ html.mobile .m-tray .m-chip.on {
 
 html.mobile .m-tray .m-tool {
   flex-direction: column;
+  justify-content: flex-start;
   flex-shrink: 0;
   gap: 4px;
-  width: 72px;
-  height: 62px;
+  width: 84px;
+  height: 76px;
+  padding-top: 8px;
   color: var(--text);
 }
 
@@ -308,12 +364,18 @@ html.mobile .m-tray .m-tool {
 }
 
 .m-tool span {
-  max-width: 68px;
+  /* Whole names, on more lines where they need them ("Trend bazlı Fibonacci uzantısı"). */
+  display: -webkit-box;
+  max-width: 80px;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   color: var(--muted);
   font-size: var(--text-2xs);
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 html.mobile .m-tray .m-tool.on {
@@ -338,9 +400,7 @@ html.mobile.m-tools-open .m-float {
   padding: 2px;
   border: 1px solid var(--glass-line);
   border-radius: var(--r-pill);
-  background: var(--glass-menu);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
+  background: var(--panel);
   box-shadow: var(--shadow-sm);
 }
 
@@ -414,6 +474,11 @@ html.mobile.m-tools-open .m-tray {
   right: 0;
   bottom: var(--m-tabs-total);
   left: 0;
+}
+
+/* In a replay its controls sit above the tab bar: the tray goes above them, not over them. */
+html.mobile.m-tools-open:has(#mobileReplay:not(.hidden)) .m-tray {
+  bottom: calc(var(--m-tabs-total) + var(--m-replay-h));
 }
 
 /* --- replay --------------------------------------------------------------------------------- */
@@ -490,11 +555,17 @@ html.mobile .m-replay .m-replay-play {
   height: 24px;
 }
 
-/* The order ticket, folded, at the chart's top right under the legend (dragging it is for a mouse). */
+/* The order ticket at the chart's top left, below the header and the legend (keepClear.ts moves it
+   below the legend's rows), clear of the magnet pill at the right; dragging it is for a mouse, so
+   a place saved on the desktop is left out. */
 html.mobile #orderTicket {
-  top: 34px !important;
-  right: 8px !important;
-  left: auto !important;
+  top: calc(var(--top-h, 0px) + 40px);
+  right: auto !important;
+  left: 8px !important;
+}
+
+html.mobile #orderTicket.moved {
+  top: calc(var(--top-h, 0px) + 40px) !important;
 }
 
 /* --- sheets --------------------------------------------------------------------------------- */
@@ -686,6 +757,125 @@ html.mobile .m-sheet .dl-row {
 }
 
 /* --- More (more.ts): tab cards, vol / log / auto, an icon grid ------------------------------ */
+
+/* The welcome card (welcome.ts): the gestures, the home screen, a market to start from. */
+.m-welcome {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 2px 2px 14px;
+}
+
+.m-welcome-tips {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.m-welcome-tips li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.m-welcome-tips b {
+  display: block;
+  margin-bottom: 1px;
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.m-welcome-icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--glass-control);
+  color: var(--text);
+}
+
+.m-welcome-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.m-welcome-start h3 {
+  margin: 0 0 8px;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.m-welcome-charts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+html.mobile .m-welcome-chart {
+  flex-direction: column;
+  gap: 6px;
+  height: 84px;
+  padding: 0 4px;
+  border: none;
+  border-radius: var(--r-lg);
+  corner-shape: var(--corner);
+  background: var(--glass-control);
+  box-shadow: none;
+  color: var(--text);
+}
+
+.m-welcome-chart .sym-icon {
+  --size: 26px;
+}
+
+.m-welcome-chart span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.25;
+}
+
+.m-welcome-chart b {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.m-welcome-chart small {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+html.mobile .m-welcome-chart.on {
+  background: var(--selected-bg);
+  color: var(--selected-text);
+}
+
+html.mobile .m-welcome-chart.on small {
+  color: var(--selected-text);
+  opacity: 0.7;
+}
+
+.m-welcome-start > small {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+html.mobile .m-welcome-go {
+  height: 44px;
+  font-size: var(--text-md);
+}
 
 .m-more {
   display: flex;
@@ -1218,8 +1408,10 @@ html.mobile.touch select {
   }
 
   html.mobile .m-tray .m-tool {
+    justify-content: center;
     width: 48px;
     height: 44px;
+    padding-top: 0;
   }
 
   .m-sheet.dock {

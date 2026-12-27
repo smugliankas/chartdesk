@@ -1,6 +1,15 @@
-import { expect, plotArea, test } from './market';
+import { expect, plotArea, test as base } from './market';
 import type { Page } from '@playwright/test';
 import { fingerTap, swipe, touch } from './touch';
+
+/** A phone's first visit shows the welcome card (mobile/welcome.ts): left out unless a test asks for it. */
+const test = base.extend<{ welcome: boolean }>({
+  welcome: [false, { option: true }],
+  page: async ({ page, welcome }, use) => {
+    if (!welcome) await page.addInitScript(() => localStorage.setItem('chartdesk:mobileWelcome', '1'));
+    await use(page);
+  },
+});
 
 // Phones and tablets: the phone shell (src/mobile/: its own header, a tab bar at the bottom, the
 // drawing tools in a tray, sheets) and drawing with a finger (drawings/touchAim.ts: the tool's
@@ -77,7 +86,9 @@ test.describe('on a phone', () => {
     await expect(app.locator('#mobileHeader .m-symbol')).toContainText('BTCUSDT');
     // The last price with the day's change.
     await expect(app.locator('#mobileHeader .m-symbol small')).toHaveText(/^\d[\d.]* · [+−]\d+\.\d\d%$/);
-    await expect(app.locator('#mobileHeader .m-timeframe')).toHaveText('1H');
+    // The timeframes picked last as buttons of their own, the chart's own on.
+    await expect(app.locator('#mobileHeader .m-tf')).toHaveText(['15m', '1H', '4H']);
+    await expect(app.locator('#mobileHeader .m-tf.on')).toHaveText('1H');
     await expect(app.locator('#mobileTabs .m-tab-label')).toHaveText(['Draw', 'Watchlist', 'Alerts', 'Replay', 'More']);
     for (const id of ['#top', '#sidebar', '#rightPanel']) await expect(app.locator(id)).toBeHidden();
     const chart = await chartBox(app);
@@ -105,7 +116,7 @@ test.describe('on a phone', () => {
     await app.locator('#mobileHeader .m-timeframe').tap();
     await app.locator('.context-menu.grid-menu').getByText('4H', { exact: true }).tap();
     await expect(app.locator('.chart-panel.active .legend')).toContainText('BTCUSDT · 4H');
-    await expect(app.locator('#mobileHeader .m-timeframe')).toHaveText('4H');
+    await expect(app.locator('#mobileHeader .m-tf.on')).toHaveText('4H');
 
     await app.locator('#mobileHeader .m-chart-type').tap();
     await app.locator('.context-menu .context-item', { hasText: 'Line' }).tap();
@@ -595,6 +606,284 @@ test.describe('on a phone', () => {
     await bar.locator('.m-replay-exit').tap();
     await expect(bar).toBeHidden();
     await expect(tab(app, 'replay')).not.toHaveClass(/\bon\b/);
+  });
+});
+
+/** Where the lines a finger can drag are (alert, stop, target), from the chart's top: the heights where a mouse turns to ns-resize. */
+async function dragLineYs(app: Page): Promise<number[]> {
+  return app.evaluate(() => {
+    const chart = document.querySelector<HTMLElement>('.chart-panel.active .chart')!;
+    const r = chart.getBoundingClientRect();
+    const found: number[] = [];
+    for (let y = 2; y < r.height - 30; y++) {
+      chart.style.cursor = '';
+      chart.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: r.left + r.width / 3, clientY: r.top + y }));
+      if (chart.style.cursor === 'ns-resize' && (found.length === 0 || y - found[found.length - 1] > 12)) found.push(y + 5);
+    }
+    return found;
+  });
+}
+
+/** Starts a replay from a bar in the chart's middle. */
+async function startReplay(app: Page): Promise<void> {
+  await tab(app, 'replay').tap();
+  const area = await plotArea(app);
+  await app.locator('.chart-panel.active .chart').tap({ position: { x: area.width * 0.4, y: area.height * 0.5 } });
+  await expect(app.locator('#mobileReplay .m-replay-clock b')).toHaveText(/\d{4}/);
+}
+
+test.describe('on a phone, round four', () => {
+  test.use(PHONE);
+
+  test('the bars are solid: a blue line under the tray, the header or the tab bar does not glow through', async ({ app }) => {
+    await tab(app, 'draw').tap();
+    for (const id of ['#mobileTools', '#mobileHeader', '#mobileTabs', '#mobileToolActions']) {
+      const look = await app.locator(id).evaluate((el) => {
+        const style = getComputedStyle(el);
+        return { filter: style.backdropFilter || style.getPropertyValue('-webkit-backdrop-filter'), bg: style.backgroundColor };
+      });
+      expect(look.filter, id).toMatch(/^(none|)$/);
+      // An opaque fill: rgb(…), not rgba(…, 0.68).
+      expect(look.bg, id).toMatch(/^rgb\(/);
+    }
+    // The cards (menus, sheets) stay frosted, without the saturation that turned blue into a glow.
+    await tab(app, 'more').tap();
+    const filter = await app.locator('.m-sheet').evaluate((el) => getComputedStyle(el).backdropFilter || getComputedStyle(el).getPropertyValue('-webkit-backdrop-filter'));
+    expect(filter).toContain('blur');
+    expect(filter).not.toContain('saturate');
+  });
+
+  test('in a replay Draw’s tray sits above its controls; no “Replay” pill over the chart; the order ticket keeps below the header and the legend', async ({ app }) => {
+    await startReplay(app);
+    await expect(app.locator('#status')).toBeHidden();
+    await tab(app, 'draw').tap();
+    const tray = (await app.locator('#mobileTools').boundingBox())!;
+    const replay = (await app.locator('#mobileReplay').boundingBox())!;
+    expect(tray.y + tray.height).toBeLessThanOrEqual(replay.y + 1);
+    // Its tools take taps.
+    const trend = (await app.locator('#mobileTools .m-tool[data-tool="trend"]').boundingBox())!;
+    expect(await app.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.m-tool')?.getAttribute('data-tool'), [trend.x + trend.width / 2, trend.y + trend.height / 2])).toBe('trend');
+    // The ticket: below the header and the legend, left of the magnet pill.
+    const ticket = (await app.locator('#orderTicket').boundingBox())!;
+    const header = (await app.locator('#mobileHeader').boundingBox())!;
+    const legend = (await app.locator('.chart-panel.active .legend').boundingBox())!;
+    const pill = (await app.locator('#mobileToolActions').boundingBox())!;
+    expect(ticket.y).toBeGreaterThanOrEqual(header.y + header.height);
+    expect(ticket.y).toBeGreaterThanOrEqual(legend.y + legend.height);
+    expect(ticket.x + ticket.width).toBeLessThan(pill.x);
+  });
+
+  test('a drawing tool picked while the long press’s crosshair shows takes it away, “+” too', async ({ app }) => {
+    const area = await plotArea(app);
+    const p: [number, number] = [area.x + 120, area.y + 260];
+    await touch(app, 'touchstart', p);
+    await app.waitForTimeout(400);
+    await touch(app, 'touchend', p);
+    const plus = app.locator('.chart-panel.active .touch-plus');
+    await expect(plus).toBeVisible();
+    await pickTool(app, 'Lines', 'trend');
+    await expect(plus).toBeHidden();
+    await expect(app.locator('.chart-panel.active .crosshair-line.horizontal')).toBeHidden();
+    // It draws as ever.
+    await fingerTap(app, [area.x + 60, area.y + 300 + AIM]);
+    await fingerTap(app, [area.x + 200, area.y + 200 + AIM]);
+    await expect.poll(async () => (await savedDrawings(app)).filter((d) => d.type === 'trend').length).toBe(1);
+    await expect(plus).toBeHidden();
+  });
+
+  test('the legend is short (the close and the change) on one line; a tap shows the open, high, low and close, kept after a reload', async ({ app, market }) => {
+    const legend = app.locator('.chart-panel.active .legend');
+    await expect(legend).toHaveText(/^BTCUSDT · 1H\d[\d.]* [+−]\d+\.\d\d%$/);
+    const one = async () => {
+      const box = (await legend.boundingBox())!;
+      const lineH = await legend.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight) || 20);
+      return box.height <= lineH * 1.5;
+    };
+    expect(await one()).toBe(true);
+    await legend.tap();
+    await expect(legend).toContainText(/O \d.*H \d.*L \d.*C \d/);
+    await app.reload();
+    await market.waitForStream('BTCUSDT', '1h');
+    await expect(legend).toContainText(/O \d.*H \d.*L \d.*C \d/);
+    await legend.tap();
+    await expect(legend).toHaveText(/^BTCUSDT · 1H\d[\d.]* [+−]\d+\.\d\d%$/);
+
+    // Four charts: every legend on one line, clear of its price scale.
+    await tab(app, 'more').tap();
+    await app.locator('.m-tile[data-tile="layout"]').tap();
+    await app.locator('.context-menu .context-item', { hasText: 'Four charts' }).tap();
+    const panels = app.locator('.chart-panel:not(.hidden)');
+    await expect(panels).toHaveCount(4);
+    for (const panel of await panels.all()) {
+      const l = (await panel.locator('.legend').boundingBox())!;
+      const box = (await panel.boundingBox())!;
+      expect(l.height).toBeLessThan(28);
+      expect(l.x + l.width).toBeLessThan(box.x + box.width - 50);
+    }
+  });
+
+  test('a finger drags an alert line by pressing near it; the chart stays still', async ({ app }) => {
+    const area = await plotArea(app);
+    const p: [number, number] = [area.x + 120, area.y + 260];
+    await touch(app, 'touchstart', p);
+    await app.waitForTimeout(400);
+    await touch(app, 'touchend', p);
+    await app.locator('.chart-panel.active .touch-plus').tap();
+    await app.locator('.context-menu .context-item').first().tap();
+    await fingerTap(app, [area.x + 60, area.y + 120]);
+    const alerts = () => app.evaluate(() => JSON.parse(localStorage.getItem('chartdesk:alerts') ?? '[]') as { price: number }[]);
+    await expect.poll(async () => (await alerts()).length).toBe(1);
+    const before = (await alerts())[0].price;
+    const chartTop = (await chartBox(app)).y;
+    const [lineY] = await dragLineYs(app);
+    expect(Math.abs(chartTop + lineY - p[1])).toBeLessThanOrEqual(6);
+    const range = await app.evaluate(() => document.querySelector('.chart-panel.active .chart')!.getBoundingClientRect().width);
+    // Pressed a little below the line (a finger's reach), moved down.
+    await swipe(app, [area.x + 150, p[1] + 10], [area.x + 150, p[1] + 90], 8);
+    await expect.poll(async () => (await alerts())[0].price).toBeLessThan(before);
+    const [after] = await dragLineYs(app);
+    // The line went down by the finger's own distance.
+    expect(Math.abs(after - lineY - 80)).toBeLessThanOrEqual(8);
+    expect(range).toBeGreaterThan(0);
+  });
+
+  test('in a replay a finger drags a trade’s stop line', async ({ app }) => {
+    await startReplay(app);
+    const ticket = app.locator('#orderTicket');
+    await ticket.tap();
+    await expect(ticket.locator('.ot-buy')).toBeVisible();
+    const price = await app.evaluate(() => Number(document.querySelector('#mobileHeader .m-symbol small')!.textContent!.split(' ')[0]));
+    await ticket.locator('input[data-field="sl"]').fill((price - 500).toFixed(2));
+    await ticket.locator('input[data-field="tp"]').fill((price + 500).toFixed(2));
+    await ticket.locator('.ot-buy').tap();
+    await ticket.locator('.ot-fold').tap();
+    const area = await plotArea(app);
+    const chartTop = (await chartBox(app)).y;
+    await expect.poll(async () => (await dragLineYs(app)).length).toBe(2);
+    const [tpY, slY] = await dragLineYs(app);
+    expect(slY).toBeGreaterThan(tpY);
+    await swipe(app, [area.x + 150, chartTop + slY + 10], [area.x + 150, chartTop + slY - 30], 8);
+    // The stop moved up with the finger; the target stayed (the chart itself did not move).
+    await expect.poll(async () => (await dragLineYs(app))[1]).toBeLessThan(slY - 25);
+    expect(Math.abs((await dragLineYs(app))[0] - tpY)).toBeLessThanOrEqual(2);
+  });
+
+  test('every tool’s whole name shows in the tray', async ({ app }) => {
+    await tab(app, 'draw').tap();
+    const chips = app.locator('#mobileTools .m-chip');
+    for (let i = 0; i < (await chips.count()); i++) {
+      await chips.nth(i).tap();
+      const cut = await app.locator('#mobileTools .m-tool span').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1).map((el) => el.textContent));
+      expect(cut).toEqual([]);
+    }
+  });
+
+  test('the header’s quick timeframes: one tap each; one picked from all of them joins them, kept after a reload', async ({ app, market }) => {
+    const quick = app.locator('#mobileHeader .m-tf');
+    await app.locator('#mobileHeader .m-tf[data-tf="15m"]').tap();
+    await expect(app.locator('.chart-panel.active .legend')).toContainText('BTCUSDT · 15m');
+    await expect(app.locator('#mobileHeader .m-tf.on')).toHaveText('15m');
+    await app.locator('#mobileHeader .m-timeframe').tap();
+    await app.locator('.context-menu.grid-menu').getByText('1D', { exact: true }).tap();
+    await expect(quick).toHaveText(['15m', '1H', '1D']);
+    await expect(app.locator('#mobileHeader .m-tf.on')).toHaveText('1D');
+    await app.reload();
+    await market.waitForStream('BTCUSDT', '1d');
+    await expect(quick).toHaveText(['15m', '1H', '1D']);
+  });
+
+  test('the page can be added to the home screen: a manifest with our icons', async ({ app }) => {
+    const manifest = await app.evaluate(async () => {
+      const href = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')!.href;
+      const m = (await (await fetch(href)).json()) as { display: string; start_url: string; icons: { src: string; sizes: string; purpose: string }[] };
+      const icons = await Promise.all(m.icons.map(async (i) => {
+        const r = await fetch(new URL(i.src, href));
+        const img = await createImageBitmap(await r.blob());
+        return { sizes: i.sizes, purpose: i.purpose, type: r.headers.get('content-type'), size: `${img.width}x${img.height}` };
+      }));
+      return { display: m.display, start: m.start_url, icons };
+    });
+    expect(manifest.display).toBe('standalone');
+    expect(manifest.start).toBe('./');
+    for (const icon of manifest.icons) {
+      expect(icon.type).toBe('image/png');
+      expect(icon.size).toBe(icon.sizes);
+    }
+    expect(manifest.icons.map((i) => i.purpose).sort()).toEqual(['any', 'any', 'maskable']);
+    await expect(app.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute('content', 'yes');
+  });
+});
+
+test.describe('on a phone in Turkish', () => {
+  test.use({ ...PHONE, locale: 'tr-TR' });
+
+  test('every tool’s whole name shows in the tray (Turkish names are longer)', async ({ app }) => {
+    await tab(app, 'draw').tap();
+    const chips = app.locator('#mobileTools .m-chip');
+    for (let i = 0; i < (await chips.count()); i++) {
+      await chips.nth(i).tap();
+      const cut = await app.locator('#mobileTools .m-tool span').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1).map((el) => el.textContent));
+      expect(cut).toEqual([]);
+    }
+  });
+});
+
+test.describe('on a phone’s first visit', () => {
+  test.use({ ...PHONE, welcome: true });
+
+  test('a welcome card: the gestures, the home screen, a market to start from; not shown again', async ({ app }) => {
+    // A made-up Hyperliquid (gold's bars).
+    await app.route('https://api.hyperliquid.xyz/info', async (route) => {
+      const body = route.request().postDataJSON() as { type: string; req?: { startTime: number; endTime: number } };
+      if (body.type !== 'candleSnapshot') return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+      const end = Math.floor(Date.now() / 900_000) * 900_000;
+      const bars = Array.from({ length: 200 }, (_, i) => {
+        const t = end - (199 - i) * 900_000;
+        const c = 2650 + Math.sin(i / 9) * 12;
+        return { t, T: t + 899_999, s: 'xyz:GOLD', i: '15m', o: String(c - 1), c: String(c), h: String(c + 3), l: String(c - 3), v: '10', n: 5 };
+      });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(bars) });
+    });
+    const card = app.locator('.m-sheet.m-welcome-sheet');
+    await expect(card).toBeVisible();
+    await expect(card.locator('h2')).toHaveText('Welcome to ChartDesk');
+    await expect(card.locator('.m-welcome-tips b')).toHaveText(['Press and hold', 'Draw', 'Replay', 'Add to Home Screen']);
+    await expectCard(app, '.m-sheet.m-welcome-sheet');
+    await card.locator('.m-welcome-chart[data-chart="gold"]').tap();
+    await expect(card.locator('.m-welcome-chart[data-chart="gold"]')).toHaveAttribute('aria-checked', 'true');
+    await card.locator('.m-welcome-go').tap();
+    await expect(card).toBeHidden();
+    await expect(app.locator('#mobileHeader .m-symbol')).toContainText('XAUUSD');
+    await expect(app.locator('#mobileHeader .m-tf.on')).toHaveText('15m');
+    await expect(app.locator('.chart-panel.active .indicator-row')).toContainText(['Killzones']);
+    await app.reload();
+    await expect(app.locator('#mobileHeader .m-symbol')).toContainText('XAUUSD');
+    await app.waitForTimeout(500);
+    await expect(card).toHaveCount(0);
+  });
+});
+
+/** Android's Chrome (a Pixel 7: its screen, user agent and touch): the shell and a finger work there as on an iPhone. */
+test.describe('on an Android phone', () => {
+  test.use({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' });
+
+  test('the shell, a finger drawing a line, the long press and a sheet', async ({ app }) => {
+    await expect(app.locator('#mobileHeader')).toBeVisible();
+    await pickTool(app, 'Lines', 'trend');
+    const area = await plotArea(app);
+    await fingerTap(app, [area.x + 80, area.y + 300 + AIM]);
+    await fingerTap(app, [area.x + 260, area.y + 180 + AIM]);
+    await expect.poll(async () => (await savedDrawings(app)).filter((d) => d.type === 'trend').length).toBe(1);
+    await tab(app, 'draw').tap();
+    // Away from the selected line (a press near it takes hold of the line).
+    const p: [number, number] = [area.x + 120, area.y + 420];
+    await touch(app, 'touchstart', p);
+    await app.waitForTimeout(400);
+    await touch(app, 'touchend', p);
+    await expect(app.locator('.chart-panel.active .touch-plus')).toBeVisible();
+    await tab(app, 'watchlist').tap();
+    await expect(app.locator('.m-sheet.dock')).toBeVisible();
+    expect(await app.evaluate(() => [window.innerWidth, document.documentElement.scrollWidth])).toEqual([412, 412]);
   });
 });
 

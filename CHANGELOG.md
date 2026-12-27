@@ -37,6 +37,22 @@
   the screen's sides, just above the tab bar (or the keyboard), every corner round, small enough
   to fit, rather than sheets cut off by the screen's bottom; the pill shows a six-dot grip at its
   left; and turning on "log" no longer shows "auto" as on.
+- **Phones, round four** (a check-up of the phone layout): the header, tab bar, Draw tray, the
+  replay controls and the magnet / undo / redo pill are solid now, not glass: a selected line's
+  blue span on the time scale used to glow through the tray, smeared and brightened by the
+  frosting. Menus and sheets stay frosted, without the color boost. In a replay the Draw tray
+  sits above the replay controls instead of under them, the "Replay" note no longer hangs over
+  the chart, and the order ticket keeps below the header and the legend. A drawing tool picked
+  while the long-press crosshair shows takes it (and its +) away. Tool names in the tray show
+  whole, on more lines where needed. The legend is short on a phone (the close and its change), on one line clear of the price scale, also with
+  four charts; tap it for the open, high, low and close (kept). Alert lines and a replay trade's
+  stop and target lines can be dragged by a finger, pressed within a finger's reach. The header
+  has the timeframes you picked last as buttons of their own (one tap), the arrow beside them
+  opens all of them. A first visit on a phone shows a short welcome card: press and hold, draw,
+  replay, adding the page to the home screen, and where to start (Bitcoin, gold or the Nasdaq,
+  15-minute chart with the killzones). The page can be added to the home screen (iOS and
+  Android), where it opens without the browser's bars, with our own icon. Tried on Android's
+  screen size and Chrome too.
 - **Drawing with a finger**, as in TradingView's app, on phones and tablets: with a tool on, its
   crosshair sits a little above the finger, so the finger never hides where the point goes; lift
   it to place the point. The brush draws above the finger too. With the cursor, a tap selects a

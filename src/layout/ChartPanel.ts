@@ -25,6 +25,7 @@ import type { MenuEntry } from '../ui/contextMenu';
 import { setupCrosshair } from '../ui/crosshair';
 import { setupTouchCrosshair, type TouchCrosshair } from '../ui/touchCrosshair';
 import { attachTouchDrawing } from '../drawings/touchDrawing';
+import { barChange, signedPercent } from '../mobile/quote';
 import { setupIndicatorLegend } from '../ui/indicators';
 import type { PanelChart } from './layouts';
 import { barsByClock, coversClock } from './replayFollow';
@@ -103,6 +104,10 @@ export class ChartPanel {
   private dataAt = 0;
   private readonly crosshair: ReturnType<typeof setupCrosshair>;
   private readonly touchCrosshair: TouchCrosshair;
+  /** More lines a finger can drag (the replay trades' stop, target and orders: main.ts sets it on the first panel). */
+  fingerLines: ((x: number, y: number, reach: number) => number | null) | null = null;
+  /** The bar the legend shows now (drawn again when the phone's legend is tapped). */
+  private legendBar: Candle | undefined;
   /** The chart's right-click menu (also the finger crosshair's "+" and the phone style bar's ⋯). */
   readonly chartMenu: ChartMenu;
   /** Only the active panel's messages reach the status line (and every panel's errors). */
@@ -154,6 +159,11 @@ export class ChartPanel {
     const part = <T extends HTMLElement>(selector: string) => this.el.querySelector<T>(selector)!;
     this.chartEl = part('.chart');
     this.legendEl = part('.legend');
+    // On a phone a tap on the legend shows or hides the bar's open, high, low and close.
+    this.legendEl.addEventListener('click', () => {
+      if (document.documentElement.classList.contains('mobile')) toggleFullLegend();
+    });
+    window.addEventListener(LEGEND_EVENT, () => this.showLegend(this.legendBar));
     this.loadingBar = part('.loading-bar');
     this.staleNote = part('.stale-note');
     part('.price-alert').setAttribute('aria-label', t('page.addAlert'));
@@ -239,8 +249,20 @@ export class ChartPanel {
       (p) => this.showAim(p),
       () => !host.replayOn(this)?.isSelecting,
       () => this.touchCrosshair.shown,
+      (x, y, reach) => this.priceAlertButton.lineNear(x, y, reach) ?? this.fingerLines?.(x, y, reach) ?? null,
     );
     this.el.addEventListener('pointerleave', () => host.crosshairMoved(this, null, null));
+    // A drawing tool picked while a long press's crosshair shows: the finger draws now, so the
+    // lines, the "+" and the library's own crosshair go (it sends no event for that: the legend
+    // goes back to the last bar here).
+    this.drawings.onToolChange(() => {
+      if (!this.touchCrosshair.shown || this.drawings.currentTool === 'cursor') return;
+      this.touchCrosshair.hide();
+      this.cc.chart.clearCrosshairPosition();
+      this.crosshairOnBar = false;
+      this.showLegend(this.cc.lastCandle);
+      this.indicatorLegend.showValues();
+    });
 
     this.indicators.onChange(() => requestAnimationFrame(this.controls.sync));
     this.cc.chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
@@ -803,13 +825,40 @@ export class ChartPanel {
       el.textContent = '';
       return;
     }
+    this.legendBar = c;
     const cls = c.close >= c.open ? 'up' : 'down';
     const f = (n: number) => this.cc.formatPrice(n);
-    el.innerHTML =
-      `<b></b>${t('app.legendOpen')} <span class="${cls}">${f(c.open)}</span>  ${t('app.legendHigh')} <span class="${cls}">${f(c.high)}</span>  ` +
-      `${t('app.legendLow')} <span class="${cls}">${f(c.low)}</span>  ${t('app.legendClose')} <span class="${cls}">${f(c.close)}</span>`;
+    const root = document.documentElement.classList;
+    if (root.contains('mobile') && !root.contains('legend-full')) {
+      // A phone: the close and the change from the close before, until the legend is tapped.
+      const change = barChange(this.cc.candlesView(), c.time);
+      const changeCls = change === null ? cls : change >= 0 ? 'up' : 'down';
+      el.innerHTML = `<b></b><span class="${changeCls}">${f(c.close)}</span>${change === null ? '' : ` <span class="${changeCls}">${signedPercent(change)}</span>`}`;
+    } else
+      el.innerHTML =
+        `<b></b>${t('app.legendOpen')} <span class="${cls}">${f(c.open)}</span>  ${t('app.legendHigh')} <span class="${cls}">${f(c.high)}</span>  ` +
+        `${t('app.legendLow')} <span class="${cls}">${f(c.low)}</span>  ${t('app.legendClose')} <span class="${cls}">${f(c.close)}</span>`;
     // Symbol names come from user input or file names, so set them as text, never as HTML.
     el.querySelector('b')!.textContent = `${this.symbol} · ${TF_LABELS[this.timeframe]}`;
+  }
+}
+
+const FULL_LEGEND_KEY = 'chartdesk:legendFull';
+/** Sent when the phone's legends turn short or whole: every panel draws its own again. */
+const LEGEND_EVENT = 'chartdesk:legend';
+/** The phone's legends show the whole bar (`html.legend-full`), kept across visits. */
+try {
+  document.documentElement.classList.toggle('legend-full', localStorage.getItem(FULL_LEGEND_KEY) === '1');
+} catch {
+  /* no storage: the short legend */
+}
+function toggleFullLegend(): void {
+  const on = document.documentElement.classList.toggle('legend-full');
+  window.dispatchEvent(new Event(LEGEND_EVENT));
+  try {
+    localStorage.setItem(FULL_LEGEND_KEY, on ? '1' : '0');
+  } catch {
+    /* ignore */
   }
 }
 

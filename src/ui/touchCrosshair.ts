@@ -17,6 +17,8 @@ export interface TouchCrosshair {
   readonly shown: boolean;
   /** The library's crosshair moved (a point on the main pane, or on an indicator pane: `paneIndex` > 0), or went (null). */
   follow(point: { x: number; y: number } | null, paneIndex: number): void;
+  /** Takes the lines and the "+" away (a drawing tool was picked: the finger draws now). */
+  hide(): void;
 }
 
 export function setupTouchCrosshair(o: {
@@ -60,6 +62,9 @@ export function setupTouchCrosshair(o: {
   return {
     get shown() {
       return shown;
+    },
+    hide() {
+      if (shown) hide();
     },
     follow(point, paneIndex) {
       if (!point) {

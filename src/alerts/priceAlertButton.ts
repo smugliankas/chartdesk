@@ -25,6 +25,8 @@ interface PriceAlertButtonOptions {
 export interface PriceAlertButton {
   /** Puts the bell at the crosshair's height on the chart, or hides it (null). */
   place(y: number | null): void;
+  /** The alert line nearest (x, y) within `reach`: its height, or null (see AlertInteraction). */
+  lineNear(x: number, y: number, reach: number): number | null;
 }
 
 /**
@@ -170,7 +172,7 @@ export function setupPriceAlertButton(o: PriceAlertButtonOptions): PriceAlertBut
     if (e.detail === 0) openMenu();
   });
 
-  attachAlertInteraction({
+  const lines = attachAlertInteraction({
     host: wrap,
     chartEl,
     cc,
@@ -186,5 +188,6 @@ export function setupPriceAlertButton(o: PriceAlertButtonOptions): PriceAlertBut
 
   return {
     place,
+    lineNear: lines.lineNear,
   };
 }

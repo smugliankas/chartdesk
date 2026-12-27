@@ -22,14 +22,16 @@ export function errorMessage(err: unknown): string {
  * names the symbol and timeframe); the line speaks up for loading, errors and messages.
  */
 export function createStatusLine(el: HTMLElement, readyText: () => string): StatusLine {
-  const set = (text: string, isError = false): void => {
+  const set = (text: string, isError = false, resting = false): void => {
     el.textContent = text;
     el.classList.toggle('error', isError);
+    // The resting line ("Replay" through a replay): the phone shell's bar says it already.
+    el.classList.toggle('resting', resting && text !== '');
   };
   return {
     set,
     error: (err) => set(errorMessage(err), true),
-    ready: () => set(readyText()),
+    ready: () => set(readyText(), false, true),
     get text() {
       return el.textContent ?? '';
     },

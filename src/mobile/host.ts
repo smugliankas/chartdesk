@@ -3,6 +3,7 @@ import type { ChartController } from '../chart/ChartController';
 import type { ChartType } from '../chart/chartType';
 import type { DrawingManager } from '../drawings/DrawingManager';
 import type { Replay } from '../replay';
+import type { IndicatorKind } from '../indicators/model';
 import type { Timeframe } from '../types';
 import type { MoreModel } from './more';
 
@@ -42,6 +43,8 @@ export interface MobileHost {
   /** Called after the active chart changed, or what it shows (symbol, timeframe, type, tabs, layout, replay). */
   onChange(fn: () => void): void;
   pickTimeframe(tf: Timeframe): void;
+  /** Shows a market on the active chart (the welcome card's pick), with an indicator added if it has none of that kind. */
+  startChart(providerId: string, symbol: string, timeframe: Timeframe, indicator?: IndicatorKind): void;
   setChartType(type: ChartType): void;
   openSymbolSearch(): void;
   openIndicators(): void;

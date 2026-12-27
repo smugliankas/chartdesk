@@ -33,3 +33,22 @@ export function dayChange(candles: readonly Candle[], intervalSeconds: number): 
 export function signedPercent(n: number): string {
   return `${n >= 0 ? '+' : '−'}${Math.abs(n).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 }
+
+/**
+ * The change of the bar at `time` from the close before it (from its open for the first bar), a
+ * percentage; null for a bar not in `candles` (oldest first). The phone's short legend shows it.
+ */
+export function barChange(candles: readonly Candle[], time: number): number | null {
+  let lo = 0;
+  let hi = candles.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (candles[mid].time < time) lo = mid + 1;
+    else if (candles[mid].time > time) hi = mid - 1;
+    else {
+      const base = mid > 0 ? candles[mid - 1].close : candles[mid].open;
+      return base ? ((candles[mid].close - base) / base) * 100 : null;
+    }
+  }
+  return null;
+}

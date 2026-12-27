@@ -15,6 +15,8 @@ interface Options {
 export interface TradeLineDrag {
   /** Whether a line is being dragged, or a press at this height (chart pixels) would drag one. */
   activeAt(y: number | null): boolean;
+  /** The height of the line nearest (x, y) within `reach` (chart pixels), or null: a finger pressed there drags it. */
+  lineNear(x: number, y: number, reach: number): number | null;
 }
 
 const TOLERANCE = 5;
@@ -51,12 +53,12 @@ export function attachTradeLineDrag({ host, chartEl, cc, trading, isCursor }: Op
   };
 
   /** The line nearest this point, within a few pixels (none while the ticket waits for a picked price). */
-  const hitTest = (x: number, y: number): TradeLevel | null => {
+  const hitTest = (x: number, y: number, reach = TOLERANCE): TradeLevel | null => {
     const pane = cc.paneSize();
     if (!isCursor() || host.classList.contains('ot-picking')) return null;
     if (x < 0 || x > pane.width || y < 0 || y > pane.height) return null;
     let best: TradeLevel | null = null;
-    let bestDist = TOLERANCE + 1;
+    let bestDist = reach + 1;
     for (const level of trading.levels) {
       const ly = cc.priceToY(level.price);
       if (ly === null) continue;
@@ -119,5 +121,9 @@ export function attachTradeLineDrag({ host, chartEl, cc, trading, isCursor }: Op
 
   return {
     activeAt: (y) => dragging !== null || (y !== null && hitTest(0, y) !== null),
+    lineNear: (x, y, reach) => {
+      const level = hitTest(x, y, reach);
+      return level ? cc.priceToY(level.price) : null;
+    },
   };
 }

@@ -10,6 +10,7 @@ import { dragToMove } from './dragToMove';
 import { closeSheet, openSheet } from './sheet';
 import { createToolTray } from './toolTray';
 import { trackVisualViewport } from './viewport';
+import { showWelcome, welcomeSeen } from './welcome';
 
 /** Three dots: "more". */
 const DOTS_ICON =
@@ -222,6 +223,8 @@ export function createMobileShell(host: MobileHost): MobileShell {
     if (on) header.el.after(status);
     else statusHome.parent.insertBefore(status, statusHome.next);
     sync();
+    // A phone's first visit: the gestures, the home screen and a market to start from.
+    if (on && !welcomeSeen()) showWelcome(host);
   };
 
   // The sheets keep above the keyboard (mobile.css).
