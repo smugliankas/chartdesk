@@ -573,20 +573,27 @@ export class ChartController {
    */
   private setScaleMode(mode: PriceScaleMode, done?: () => void): void {
     const scale = this.candles.priceScale();
-    const auto = scale.options().autoScale;
+    const auto = this.isAutoScale();
     scale.applyOptions({ mode, autoScale: true });
     if (auto) return done?.();
-    // The fit happens at the library's next draw.
+    // The fit happens at the library's next draw. Meanwhile auto-fit is still off as far as
+    // anyone asks (the phone's More sheet showed "auto" on after a tap on "log").
+    this.fittingOnce = true;
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
-        scale.applyOptions({ autoScale: false });
+        // Auto-fit asked for meanwhile (setAutoScale): it stays on.
+        if (this.fittingOnce) scale.applyOptions({ autoScale: false });
+        this.fittingOnce = false;
         done?.();
       }),
     );
   }
 
+  /** setScaleMode's one fit in a new mode is under way (auto-fit only for a moment). */
+  private fittingOnce = false;
+
   isAutoScale(): boolean {
-    return this.candles.priceScale().options().autoScale;
+    return !this.fittingOnce && this.candles.priceScale().options().autoScale;
   }
 
   private magnet = false;
@@ -698,6 +705,7 @@ export class ChartController {
   /** Turning auto-scale off keeps the current price range where it is. */
   setAutoScale(on: boolean): void {
     this.priceWheel.stop();
+    this.fittingOnce = false;
     this.candles.priceScale().setAutoScale(on);
   }
 

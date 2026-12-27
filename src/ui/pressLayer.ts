@@ -13,24 +13,19 @@
 
 /** How long a layer stays after a finger lifted: the click a browser makes of a tap comes after the touch ends. */
 const AFTER_TAP_MS = 350;
+/**
+ * The longest a layer waits for its press to end. iOS Safari does not always send the layer a
+ * pointerup (seen in the Simulator, 2026-12-27): a layer left waiting ate the next tap.
+ */
+const PRESS_MAX_MS = 1000;
+/** Any of these ends a press (the first one to come). */
+const PRESS_ENDS = ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup'] as const;
 
 /** Whether presses outside popups should only close them: the phone shell, or any touch screen. */
 export function outsideTapOnlyCloses(): boolean {
   const root = document.documentElement.classList;
   return root.contains('mobile') || root.contains('touch');
 }
-
-let pointersDown = 0;
-let tracking = false;
-function track(): void {
-  if (tracking) return;
-  tracking = true;
-  window.addEventListener('pointerdown', () => pointersDown++, true);
-  const up = () => (pointersDown = Math.max(0, pointersDown - 1));
-  window.addEventListener('pointerup', up, true);
-  window.addEventListener('pointercancel', up, true);
-}
-track();
 
 /** Takes every event of a press, so nothing under it gets one. */
 function swallowAll(layer: HTMLElement): void {
@@ -43,17 +38,18 @@ function swallowAll(layer: HTMLElement): void {
   }
 }
 
-/** Removes `layer` once the press now going on is over (and the click a finger's tap brings), or soon when none is. */
+/** Removes `layer` once the press now going on is over (and the click a finger's tap brings). */
 function removeAfterPress(layer: HTMLElement): void {
-  const later = () => setTimeout(() => layer.remove(), AFTER_TAP_MS);
-  if (pointersDown === 0) return void later();
-  const done = () => {
-    window.removeEventListener('pointerup', done, true);
-    window.removeEventListener('pointercancel', done, true);
-    later();
+  let ended = false;
+  const end = (): void => {
+    if (ended) return;
+    ended = true;
+    for (const type of PRESS_ENDS) window.removeEventListener(type, end, true);
+    clearTimeout(cap);
+    setTimeout(() => layer.remove(), AFTER_TAP_MS);
   };
-  window.addEventListener('pointerup', done, true);
-  window.addEventListener('pointercancel', done, true);
+  for (const type of PRESS_ENDS) window.addEventListener(type, end, true);
+  const cap = setTimeout(end, PRESS_MAX_MS);
 }
 
 /**

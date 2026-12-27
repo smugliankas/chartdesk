@@ -1,5 +1,6 @@
 import './mobile.css';
 import { t } from '../i18n';
+import { GRIP } from '../ui/draggable';
 import { ICONS } from '../ui/tools';
 import { createHeader } from './header';
 import type { Lent, LentView, MobileHost } from './host';
@@ -55,6 +56,12 @@ export function createMobileShell(host: MobileHost): MobileShell {
   const sideways = window.matchMedia(SIDEWAYS);
   // A finger moves the pill where it is in the way least (maintainer, 2026-12-27): anywhere over
   // the chart, between the header and the tray, left of the price scale.
+  // Six dots at its left, as on the desktop's floating bars: it can be moved.
+  const grip = document.createElement('span');
+  grip.className = 'm-grip';
+  grip.setAttribute('aria-hidden', 'true');
+  grip.innerHTML = GRIP;
+  tray.actions.prepend(grip);
   const actionsDrag = dragToMove(
     tray.actions,
     chartWrap,

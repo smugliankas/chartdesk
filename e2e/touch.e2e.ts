@@ -41,6 +41,27 @@ async function priceAt(app: Page, x: number, y: number): Promise<number> {
 const tab = (app: Page, id: string) => app.locator(`#mobileTabs .m-tab[data-tab="${id}"]`);
 const chartBox = async (app: Page) => (await app.locator('.chart-panel.active .chart').boundingBox())!;
 
+/**
+ * A menu or sheet as a whole card (maintainer, 2026-12-27: sheets cut off by the screen's bottom
+ * looked unfinished): clear of the sides, just above the tab bar (or `bottom`), every corner round.
+ */
+async function expectCard(app: Page, selector: string, bottom?: number): Promise<void> {
+  const card = app.locator(selector).first();
+  const above = bottom ?? (await app.locator('#mobileTabs').boundingBox())!.y;
+  // Polled: it slides up into place.
+  const gap = async () => Math.round(above - ((await card.boundingBox())!.y + (await card.boundingBox())!.height));
+  await expect.poll(gap).toBeGreaterThanOrEqual(6);
+  expect(await gap()).toBeLessThanOrEqual(10);
+  const box = (await card.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(6);
+  expect(box.x + box.width).toBeLessThanOrEqual(393 - 6);
+  const radii = await card.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return [style.borderTopLeftRadius, style.borderBottomLeftRadius, style.borderBottomRightRadius].map(parseFloat);
+  });
+  expect(radii.every((r) => r >= 10)).toBe(true);
+}
+
 /** Draw: the tray, then a tool from it (by its group's chip and its own button). */
 async function pickTool(app: Page, group: string, tool: string): Promise<void> {
   if (!(await app.locator('#mobileTools').isVisible())) await tab(app, 'draw').tap();
@@ -92,8 +113,8 @@ test.describe('on a phone', () => {
 
     await app.locator('#mobileHeader .m-symbol').tap();
     await expect(app.locator('.symbol-sheet')).toBeVisible();
-    // The search as a sheet over the whole screen, its own × to leave it.
-    expect((await app.locator('.symbol-sheet').boundingBox())!.width).toBeCloseTo(393, 0);
+    // The search as a card above the tab bar, its own × to leave it.
+    await expectCard(app, '.symbol-sheet');
     await app.locator('.symbol-sheet .ss-close').tap();
     await expect(app.locator('.symbol-sheet')).toBeHidden();
 
@@ -178,6 +199,8 @@ test.describe('on a phone', () => {
     await expect(menu).toBeVisible();
     expect((await menu.locator('.context-item').first().boundingBox())!.height).toBeLessThanOrEqual(42);
     expect((await menu.boundingBox())!.height).toBeLessThan(852 * 0.4);
+    // Whole: a card above the tab bar, not a sheet cut off by the screen's bottom.
+    await expectCard(app, '.context-menu');
     await app.touchscreen.tap(200, 300);
     await expect(menu).toHaveCount(0);
 
@@ -185,6 +208,7 @@ test.describe('on a phone', () => {
     await app.locator('#mobileHeader .m-indicators').tap();
     await expect(app.locator('.indicator-dialog-box')).toBeVisible();
     expect((await app.locator('.indicator-dialog-box').boundingBox())!.height).toBeLessThan(852 * 0.72);
+    await expectCard(app, '.indicator-dialog-box');
     // Its groups are chips, the one shown inverted, with no bar stuck to its left.
     const group = app.locator('.indicator-group.selected');
     expect(await group.evaluate((el) => getComputedStyle(el, '::before').display)).toBe('none');
@@ -212,8 +236,7 @@ test.describe('on a phone', () => {
     const sheet = app.locator('.symbol-sheet');
     await expect(sheet.locator('.ss-row').first()).toBeVisible();
     expect(await typing()).toBe(false);
-    // Down to the screen's bottom, its last rows clear of the home indicator's strip.
-    await expect.poll(async () => Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height)).toBe(852);
+    await expectCard(app, '.symbol-sheet');
     const restingTop = (await sheet.boundingBox())!.y;
     // A keyboard 336 px high (what iOS gives the visual viewport): the sheet ends above it.
     await app.evaluate(() => {
@@ -221,7 +244,7 @@ test.describe('on a phone', () => {
       Object.defineProperty(vv, 'height', { configurable: true, get: () => 852 - 336 });
       vv.dispatchEvent(new Event('resize'));
     });
-    await expect.poll(async () => Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height)).toBe(852 - 336);
+    await expectCard(app, '.symbol-sheet', 852 - 336);
     // It grows up to keep room for its list above the keyboard.
     expect((await sheet.boundingBox())!.y).toBeLessThan(restingTop);
     await expect(sheet.locator('.ss-row').first()).toBeInViewport();
@@ -244,10 +267,8 @@ test.describe('on a phone', () => {
     const sheet = app.locator('.m-sheet.dock');
     await expect(sheet.locator('#watchlist')).toBeVisible();
     await expect(tab(app, 'watchlist')).toHaveClass(/\bon\b/);
-    // Above the tab bar, the chart's upper part still in sight.
-    const bar = (await app.locator('#mobileTabs').boundingBox())!;
-    // Polled: it slides up into place.
-    await expect.poll(async () => Math.abs((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height - bar.y)).toBeLessThanOrEqual(1);
+    // A card above the tab bar, the chart's upper part still in sight.
+    await expectCard(app, '.m-sheet.dock');
     expect((await sheet.boundingBox())!.y).toBeGreaterThan(250);
     await sheet.locator('.wl-row', { hasText: 'ETHUSDT' }).tap();
     await expect(app.locator('.chart-panel.active .legend')).toContainText('ETHUSDT · 1H');
@@ -279,9 +300,8 @@ test.describe('on a phone', () => {
     const sheet = app.locator('.m-sheet.fit');
     const more = sheet.locator('.m-more');
     await expect(tab(app, 'more')).toHaveClass(/\bon\b/);
-    // From the screen's bottom (polled: it slides up into place), over the whole width.
-    await expect.poll(async () => Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height)).toBe(852);
-    expect((await sheet.boundingBox())!.width).toBeCloseTo(393, 0);
+    // A whole card above the tab bar.
+    await expectCard(app, '.m-sheet.fit');
     await expect(more.locator('.m-card')).toHaveCount(1);
     await expect(more.locator('.m-card.on')).toContainText('BTCUSDT');
     await expect(more.locator('.m-card.on')).toContainText('1H');
@@ -311,9 +331,14 @@ test.describe('on a phone', () => {
     const ys = await scales.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
     expect(new Set(ys).size).toBe(1);
     await expect(more.locator('.m-scale[data-scale="log"]')).toHaveAttribute('aria-pressed', 'false');
+    await expect(more.locator('.m-scale[data-scale="auto"]')).toHaveAttribute('aria-pressed', 'false');
     await more.locator('.m-scale[data-scale="log"]').tap();
     await expect(more.locator('.m-scale[data-scale="log"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(app.locator('#scaleModes .log-scale')).toHaveClass(/\bactive\b/);
+    // "log" alone: auto-fit stays off, in the sheet and on the chart (it showed on with log).
+    await expect(more.locator('.m-scale[data-scale="auto"]')).toHaveAttribute('aria-pressed', 'false');
+    await app.waitForTimeout(200);
+    await expect(app.locator('#scaleModes .auto-scale')).not.toHaveClass(/\bactive\b/);
 
     // The rest: an icon grid, four to a row.
     const tiles = more.locator('.m-tile');
@@ -342,7 +367,7 @@ test.describe('on a phone', () => {
     expect(Math.abs(tray.y + tray.height - (await app.locator('#mobileTabs').boundingBox())!.y)).toBeLessThanOrEqual(1);
     // The magnet, undo and redo: a small pill of icons at the chart's top right, below the header.
     const actions = (await app.locator('#mobileToolActions').boundingBox())!;
-    expect(actions.width).toBeLessThan(120);
+    expect(actions.width).toBeLessThan(140);
     expect(actions.x + actions.width).toBeGreaterThan(393 - 140);
     expect(actions.y).toBeGreaterThan((await app.locator('#mobileHeader').boundingBox())!.height);
     await expect(app.locator('#mobileToolActions')).toBeVisible();
@@ -401,7 +426,7 @@ test.describe('on a phone', () => {
     const was = await magnet.evaluate((el) => el.classList.contains('on'));
     const before = (await pill.boundingBox())!;
     // Pressed on the magnet itself and carried 150 px left, 200 px down.
-    const from = { x: before.x + 17, y: before.y + before.height / 2 };
+    const from = { x: before.x + 35, y: before.y + before.height / 2 };
     await app.mouse.move(from.x, from.y);
     await app.mouse.down();
     for (let i = 1; i <= 8; i++) await app.mouse.move(from.x - (150 * i) / 8, from.y + (200 * i) / 8);

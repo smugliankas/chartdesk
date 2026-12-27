@@ -1,6 +1,6 @@
 /** Six-dot grip, like TradingView's floating toolbars. */
 import { t } from '../i18n';
-const GRIP =
+export const GRIP =
   '<svg viewBox="0 0 8 16" width="8" height="16" fill="currentColor"><circle cx="2" cy="3" r="1.2"/><circle cx="6" cy="3" r="1.2"/><circle cx="2" cy="8" r="1.2"/><circle cx="6" cy="8" r="1.2"/><circle cx="2" cy="13" r="1.2"/><circle cx="6" cy="13" r="1.2"/></svg>';
 
 interface Position {

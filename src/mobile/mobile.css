@@ -19,6 +19,11 @@ html.mobile {
   --m-tabs-h: 56px;
   /* The tab bar with the home indicator's strip under it. */
   --m-tabs-total: calc(var(--m-tabs-h) + env(safe-area-inset-bottom));
+  /* Menus and sheets float as whole cards (maintainer, 2026-12-27: sheets cut off by the
+     screen's bottom looked unfinished): this far from the sides, and this far up, above the tab
+     bar, or above the keyboard while one is up (viewport.ts). */
+  --m-card-gap: 8px;
+  --m-above: calc(max(var(--m-tabs-total), var(--vv-bottom, 0px)) + var(--m-card-gap));
   overflow: hidden;
 }
 
@@ -345,6 +350,19 @@ html.mobile.m-tools-open #chartWrap > .m-float {
   transition: transform var(--t-fast) ease-out, box-shadow var(--t-fast) ease-out;
 }
 
+html.mobile .m-float .m-grip {
+  display: flex;
+  align-items: center;
+  padding: 0 2px 0 8px;
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+/* In the tray it stays put: no grip. */
+html.mobile .m-tray .m-float .m-grip {
+  display: none;
+}
+
 html.mobile .m-float.dragging {
   transform: scale(1.06);
   box-shadow: var(--shadow);
@@ -498,10 +516,11 @@ body.light .press-layer.m-shade.full {
   bottom: var(--m-tabs-total);
 }
 
+/* A whole card over the chart, above the tab bar (--m-above). */
 .m-sheet {
   position: fixed;
-  right: 0;
-  left: 0;
+  right: calc(var(--m-card-gap) + env(safe-area-inset-right));
+  left: calc(var(--m-card-gap) + env(safe-area-inset-left));
   z-index: 81;
   display: flex;
   flex-direction: column;
@@ -512,10 +531,9 @@ body.light .press-layer.m-shade.full {
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-line);
-  border-bottom: none;
-  border-radius: var(--r-xl) var(--r-xl) 0 0;
+  border-radius: var(--r-xl);
   corner-shape: var(--corner);
-  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
   animation: sheet-up var(--t-med) var(--ease-out);
 }
 
@@ -530,12 +548,11 @@ body.light .press-layer.m-shade.full {
 /* Over the chart's lower part, above the tab bar. */
 .m-sheet.dock {
   z-index: 13;
-  /* Lifted over the keyboard while one is up (viewport.ts). */
-  bottom: max(var(--m-tabs-total), var(--vv-bottom, 0px));
+  bottom: var(--m-above);
   /* Under half the screen: the chart stays the thing in sight (maintainer, 2026-12-27). */
-  height: min(46%, 480px);
-  max-height: calc(100% - var(--vv-top, 0px) - var(--vv-bottom, 0px) - env(safe-area-inset-top) - 8px);
-  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.3);
+  height: min(44%, 480px);
+  max-height: calc(100% - var(--vv-top, 0px) - var(--m-above) - env(safe-area-inset-top) - 8px);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3);
 }
 
 /* Over everything, up to just under the phone's status bar; above the keyboard while one is up. */
@@ -551,9 +568,9 @@ html.keyboard .m-sheet.full {
 
 /* From the bottom, as tall as its content (More). */
 .m-sheet.fit {
-  bottom: 0;
-  max-height: calc(100% - env(safe-area-inset-top) - 24px);
-  padding-bottom: env(safe-area-inset-bottom);
+  bottom: var(--m-above);
+  max-height: calc(100% - var(--vv-top, 0px) - var(--m-above) - env(safe-area-inset-top) - 8px);
+  padding-bottom: 6px;
 }
 
 .m-sheet-head {
@@ -849,18 +866,19 @@ html.mobile .m-more .m-tile:active {
 
 html.mobile .context-menu {
   top: auto !important;
-  right: 0;
-  bottom: 0;
-  left: 0 !important;
+  right: calc(var(--m-card-gap) + env(safe-area-inset-right));
+  bottom: var(--m-above);
+  left: calc(var(--m-card-gap) + env(safe-area-inset-left)) !important;
   width: auto;
   min-width: 0;
   max-width: 640px;
-  max-height: 60vh;
+  /* Whole: a long menu scrolls inside the card, which never runs under the header. */
+  max-height: calc(100dvh - var(--vv-top, 0px) - var(--m-above) - env(safe-area-inset-top) - 60px);
   margin: 0 auto;
-  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  padding: 6px;
   overflow-y: auto;
-  border-width: 1px 1px 0;
-  border-radius: var(--r-xl) var(--r-xl) 0 0;
+  border-width: 1px;
+  border-radius: var(--r-xl);
   /* The page under it dims. */
   box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.35);
   animation: sheet-up var(--t-med) var(--ease-out);
@@ -868,6 +886,7 @@ html.mobile .context-menu {
 
 html.mobile .context-menu .context-item {
   min-height: 40px;
+  height: auto;
   font-size: var(--text-md);
 }
 
@@ -884,6 +903,7 @@ html.mobile .context-menu.grid-menu .context-heading {
 
 html.mobile .context-menu.grid-menu .context-item {
   justify-content: center;
+  min-height: 38px;
   padding: 0;
 }
 
@@ -903,23 +923,19 @@ html.mobile .context-menu.grid-menu .context-item.checked {
    keyboard while one is up (viewport.ts), and then grows up to just under the status bar, so its
    list keeps room and never runs on under either. */
 html.mobile .symbol-sheet {
-  top: max(calc(var(--vv-top, 0px) + env(safe-area-inset-top) + 40px), calc(40% - var(--vv-bottom, 0px)));
-  bottom: var(--vv-bottom, 0px);
-  padding-bottom: env(safe-area-inset-bottom);
+  top: auto;
+  right: calc(var(--m-card-gap) + env(safe-area-inset-right));
+  bottom: var(--m-above);
+  left: calc(var(--m-card-gap) + env(safe-area-inset-left));
   box-sizing: border-box;
-  left: 0;
-  width: 100%;
-  height: auto;
+  width: auto;
+  height: min(480px, calc(100% - var(--vv-top, 0px) - var(--m-above) - env(safe-area-inset-top) - 40px));
   max-width: 640px;
   margin: 0 auto;
-  border-width: 1px 1px 0;
-  border-radius: var(--r-xl) var(--r-xl) 0 0;
+  border-width: 1px;
+  border-radius: var(--r-xl);
   transform: none;
   animation: sheet-up var(--t-med) var(--ease-out);
-}
-
-html.mobile.keyboard .symbol-sheet {
-  padding-bottom: 0;
 }
 
 html.mobile .symbol-sheet .ss-cols {
@@ -1019,19 +1035,19 @@ html.mobile .symbol-sheet .ss-chips {
 /* The indicators: a sheet over the whole screen. */
 html.mobile .indicator-dialog {
   align-items: flex-end;
-  /* Above the keyboard while one is up (viewport.ts). */
-  padding: var(--vv-top, 0px) 0 var(--vv-bottom, 0px);
+  /* A card above the tab bar, or above the keyboard while one is up (viewport.ts). */
+  padding: var(--vv-top, 0px) var(--m-card-gap) var(--m-above);
   box-sizing: border-box;
 }
 
 html.mobile .indicator-dialog-box {
   width: 100%;
   max-width: 640px;
-  height: 66%;
+  height: 64%;
   box-sizing: border-box;
-  padding-bottom: calc(14px + env(safe-area-inset-bottom));
-  border-width: 1px 1px 0;
-  border-radius: var(--r-xl) var(--r-xl) 0 0;
+  padding-bottom: 12px;
+  border-width: 1px;
+  border-radius: var(--r-xl);
   animation: sheet-up var(--t-med) var(--ease-out);
 }
 
@@ -1089,15 +1105,15 @@ html.mobile .indicator-group.selected::before {
 html.mobile .indicator-settings {
   position: fixed;
   top: auto !important;
-  right: 0 !important;
-  bottom: 0;
-  left: 0 !important;
+  right: var(--m-card-gap) !important;
+  bottom: var(--m-above);
+  left: var(--m-card-gap) !important;
   width: auto;
   max-width: 640px;
-  max-height: 62vh;
+  max-height: calc(100dvh - var(--vv-top, 0px) - var(--m-above) - env(safe-area-inset-top) - 60px);
   margin: 0 auto;
-  padding-bottom: calc(14px + env(safe-area-inset-bottom));
-  border-radius: var(--r-xl) var(--r-xl) 0 0;
+  padding-bottom: 12px;
+  border-radius: var(--r-xl);
   box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.35);
   animation: sheet-up var(--t-med) var(--ease-out);
 }

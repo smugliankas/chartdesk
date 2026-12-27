@@ -33,7 +33,10 @@
   you type), rows, menus, the indicators and the Watchlist and Alerts sheets are smaller so the
   chart stays in sight, the magnet / undo / redo pill can be pressed and dragged anywhere over
   the chart (it stays there), and the indicators' and settings' groups are chips like the
-  search's, without the bar at their left.
+  search's, without the bar at their left. Then menus and sheets became whole cards: clear of
+  the screen's sides, just above the tab bar (or the keyboard), every corner round, small enough
+  to fit, rather than sheets cut off by the screen's bottom; the pill shows a six-dot grip at its
+  left; and turning on "log" no longer shows "auto" as on.
 - **Drawing with a finger**, as in TradingView's app, on phones and tablets: with a tool on, its
   crosshair sits a little above the finger, so the finger never hides where the point goes; lift
   it to place the point. The brush draws above the finger too. With the cursor, a tap selects a
