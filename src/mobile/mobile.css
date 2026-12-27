@@ -339,6 +339,17 @@ html.mobile.m-tools-open .m-float {
   box-shadow: var(--shadow-sm);
 }
 
+/* A finger drags it (dragToMove.ts): no page gestures under it; lifted while carried. */
+html.mobile.m-tools-open #chartWrap > .m-float {
+  touch-action: none;
+  transition: transform var(--t-fast) ease-out, box-shadow var(--t-fast) ease-out;
+}
+
+html.mobile .m-float.dragging {
+  transform: scale(1.06);
+  box-shadow: var(--shadow);
+}
+
 html.mobile .m-float button {
   width: 34px;
   height: 32px;
@@ -372,7 +383,7 @@ html.mobile .m-tray:has(.m-float) .m-tools {
 }
 
 /* A drawing selected while the tray shows: its style bar takes the top, the actions step down. */
-html.mobile.m-tools-open #chartWrap:has(#styleBar:not(.hidden)) .m-float {
+html.mobile.m-tools-open #chartWrap:has(#styleBar:not(.hidden)) .m-float:not(.moved) {
   top: calc(var(--top-h, 0px) + 60px);
 }
 
@@ -521,7 +532,8 @@ body.light .press-layer.m-shade.full {
   z-index: 13;
   /* Lifted over the keyboard while one is up (viewport.ts). */
   bottom: max(var(--m-tabs-total), var(--vv-bottom, 0px));
-  height: min(58%, 560px);
+  /* Under half the screen: the chart stays the thing in sight (maintainer, 2026-12-27). */
+  height: min(46%, 480px);
   max-height: calc(100% - var(--vv-top, 0px) - var(--vv-bottom, 0px) - env(safe-area-inset-top) - 8px);
   box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.3);
 }
@@ -843,9 +855,9 @@ html.mobile .context-menu {
   width: auto;
   min-width: 0;
   max-width: 640px;
-  max-height: 82vh;
+  max-height: 60vh;
   margin: 0 auto;
-  padding: 10px 8px calc(10px + env(safe-area-inset-bottom));
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
   overflow-y: auto;
   border-width: 1px 1px 0;
   border-radius: var(--r-xl) var(--r-xl) 0 0;
@@ -855,7 +867,7 @@ html.mobile .context-menu {
 }
 
 html.mobile .context-menu .context-item {
-  min-height: 46px;
+  min-height: 40px;
   font-size: var(--text-md);
 }
 
@@ -886,11 +898,12 @@ html.mobile .context-menu.grid-menu .context-item.checked {
 
 /* --- the app's dialogs, sized for a phone ---------------------------------------------------- */
 
-/* The symbol search: a tall sheet, its list only (the detail column is for wide screens). It
-   leaves the page's top in sight and ends above the home indicator, or above the keyboard while
-   one is up (viewport.ts), so its list never runs on under either. */
+/* The symbol search: a sheet over the lower 60% (the chart stays in sight above it), its list
+   only (the detail column is for wide screens). It ends above the home indicator, or above the
+   keyboard while one is up (viewport.ts), and then grows up to just under the status bar, so its
+   list keeps room and never runs on under either. */
 html.mobile .symbol-sheet {
-  top: calc(var(--vv-top, 0px) + env(safe-area-inset-top) + 40px);
+  top: max(calc(var(--vv-top, 0px) + env(safe-area-inset-top) + 40px), calc(40% - var(--vv-bottom, 0px)));
   bottom: var(--vv-bottom, 0px);
   padding-bottom: env(safe-area-inset-bottom);
   box-sizing: border-box;
@@ -911,6 +924,31 @@ html.mobile.keyboard .symbol-sheet {
 
 html.mobile .symbol-sheet .ss-cols {
   flex-direction: column;
+}
+
+/* In a column the list must be allowed to be shorter than its rows, or the sheet clips them
+   and nothing scrolls. */
+html.mobile .symbol-sheet .ss-list {
+  min-height: 0;
+}
+
+html.mobile .symbol-sheet .ss-rows {
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+html.mobile .symbol-sheet .ss-listhead {
+  min-height: 0;
+  padding: 8px 16px 4px;
+}
+
+html.mobile .symbol-sheet .ss-row {
+  height: 44px;
+  gap: 10px;
+}
+
+html.mobile .symbol-sheet .ss-row > .sym-icon {
+  --size: 24px;
 }
 
 html.mobile .symbol-sheet .ss-detail,
@@ -989,12 +1027,17 @@ html.mobile .indicator-dialog {
 html.mobile .indicator-dialog-box {
   width: 100%;
   max-width: 640px;
-  height: calc(100% - env(safe-area-inset-top) - 8px);
+  height: 66%;
   box-sizing: border-box;
   padding-bottom: calc(14px + env(safe-area-inset-bottom));
   border-width: 1px 1px 0;
   border-radius: var(--r-xl) var(--r-xl) 0 0;
   animation: sheet-up var(--t-med) var(--ease-out);
+}
+
+/* Typing in its search: up to just under the status bar, above the keyboard. */
+html.mobile.keyboard .indicator-dialog-box {
+  height: calc(100% - env(safe-area-inset-top) - 8px);
 }
 
 html.mobile .indicator-dialog-body {
@@ -1011,9 +1054,35 @@ html.mobile .indicator-groups {
   border-bottom: 1px solid var(--glass-line);
 }
 
-html.mobile .indicator-group {
+/* The groups in a row: chips like the symbol search's (inverted when on), not the desktop
+   column's row with a short bar at its left, which on a chip looked like a stray piece
+   (maintainer, 2026-12-27). The settings' pages likewise. */
+html.mobile .indicator-groups,
+html.mobile .settings-tabs {
+  gap: 6px;
+}
+
+html.mobile .indicator-group,
+html.mobile .settings-tab {
   width: auto;
   flex-shrink: 0;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: var(--r-pill);
+  background: var(--glass-control);
+  color: var(--text);
+}
+
+html.mobile .indicator-group.selected,
+html.mobile .indicator-group.selected:hover:not(:disabled),
+html.mobile .settings-tab.current,
+html.mobile .settings-tab.current:hover:not(:disabled) {
+  background: var(--selected-bg);
+  color: var(--selected-text);
+}
+
+html.mobile .indicator-group.selected::before {
+  display: none;
 }
 
 /* An indicator's settings: a sheet from the bottom. */
@@ -1025,7 +1094,7 @@ html.mobile .indicator-settings {
   left: 0 !important;
   width: auto;
   max-width: 640px;
-  max-height: 75vh;
+  max-height: 62vh;
   margin: 0 auto;
   padding-bottom: calc(14px + env(safe-area-inset-bottom));
   border-radius: var(--r-xl) var(--r-xl) 0 0;
@@ -1051,9 +1120,6 @@ html.mobile .settings-tabs {
   scrollbar-width: none;
 }
 
-html.mobile .settings-tab {
-  flex-shrink: 0;
-}
 
 html.mobile .settings-pages {
   height: min(560px, 62vh);

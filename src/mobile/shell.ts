@@ -5,6 +5,7 @@ import { createHeader } from './header';
 import type { Lent, LentView, MobileHost } from './host';
 import { moreContent } from './more';
 import { createReplayBar } from './replayBar';
+import { dragToMove } from './dragToMove';
 import { closeSheet, openSheet } from './sheet';
 import { createToolTray } from './toolTray';
 import { trackVisualViewport } from './viewport';
@@ -52,10 +53,25 @@ export function createMobileShell(host: MobileHost): MobileShell {
   // short, they go to the tray's tool row instead (mobile.css: a phone on its side).
   const chartWrap = document.getElementById('chartWrap')!;
   const sideways = window.matchMedia(SIDEWAYS);
+  // A finger moves the pill where it is in the way least (maintainer, 2026-12-27): anywhere over
+  // the chart, between the header and the tray, left of the price scale.
+  const actionsDrag = dragToMove(
+    tray.actions,
+    chartWrap,
+    'chartdesk:mobileActionsPos',
+    () => !sideways.matches,
+    () => {
+      const wrap = chartWrap.getBoundingClientRect();
+      const headerBottom = header.el.getBoundingClientRect().bottom - wrap.top;
+      const trayTop = tray.el.offsetHeight ? tray.el.getBoundingClientRect().top - wrap.top : wrap.height;
+      return { left: 4, right: wrap.width - host.cc.priceScaleWidth() - 4, top: Math.max(0, headerBottom) + 4, bottom: Math.min(wrap.height, trayTop) - 4 };
+    },
+  );
   const placeActions = (): void => {
     (sideways.matches ? tray.el : chartWrap).append(tray.actions);
     // Beside the price scale (mobile.css).
     chartWrap.style.setProperty('--m-scale-w', `${host.cc.priceScaleWidth()}px`);
+    requestAnimationFrame(() => actionsDrag.apply());
   };
   placeActions();
   sideways.addEventListener('change', placeActions);

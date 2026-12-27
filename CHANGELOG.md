@@ -28,6 +28,12 @@
   scales; drag to move them, tap to take them away, and a + beside the price opens the chart's
   menu with "Add alert at" that price first. A selected drawing's style bar fits a phone: color,
   width, line style, delete and ⋯ for the drawing's menu and the rest of its style options.
+  After a second try on an iPhone: the symbol search's list scrolls (it was cut off at the
+  sheet's edge), the search takes the lower 60% of the screen (and grows above the keyboard while
+  you type), rows, menus, the indicators and the Watchlist and Alerts sheets are smaller so the
+  chart stays in sight, the magnet / undo / redo pill can be pressed and dragged anywhere over
+  the chart (it stays there), and the indicators' and settings' groups are chips like the
+  search's, without the bar at their left.
 - **Drawing with a finger**, as in TradingView's app, on phones and tablets: with a tool on, its
   crosshair sits a little above the finger, so the finger never hides where the point goes; lift
   it to place the point. The brush draws above the finger too. With the cursor, a tap selects a

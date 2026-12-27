@@ -150,6 +150,62 @@ test.describe('on a phone', () => {
     await expect(app.locator('.context-menu')).toHaveCount(0);
   });
 
+  test('the symbol search scrolls its list and takes only part of the screen; menus and sheets stay small', async ({ app }) => {
+    await app.locator('#mobileHeader .m-symbol').tap();
+    const sheet = app.locator('.symbol-sheet');
+    const rows = sheet.locator('.ss-rows');
+    await expect(sheet.locator('.ss-row').nth(5)).toBeVisible();
+    // The chart stays in sight above it.
+    const box = (await sheet.boundingBox())!;
+    expect(box.height).toBeLessThan(852 * 0.66);
+    // A long list (a real source has hundreds; the made-up one 6): it ends inside the sheet and
+    // scrolls there (the sheet used to clip it, unscrollable).
+    await rows.evaluate((el) => {
+      const row = el.querySelector('.ss-row')!;
+      for (let i = 0; i < 30; i++) el.append(row.cloneNode(true));
+    });
+    const list = (await rows.boundingBox())!;
+    expect(list.y + list.height).toBeLessThanOrEqual(box.y + box.height + 1);
+    expect(await rows.evaluate((el) => el.scrollHeight > el.clientHeight + 40)).toBe(true);
+    expect(await rows.evaluate((el) => ((el.scrollTop = 300), el.scrollTop))).toBeGreaterThan(0);
+    // Rows a finger can still hit, but no taller than needed.
+    expect((await sheet.locator('.ss-row').first().boundingBox())!.height).toBeLessThanOrEqual(46);
+    await sheet.locator('.ss-close').tap();
+
+    // A menu: about as tall as its content, its rows compact.
+    await app.locator('#mobileHeader .m-chart-type').tap();
+    const menu = app.locator('.context-menu');
+    await expect(menu).toBeVisible();
+    expect((await menu.locator('.context-item').first().boundingBox())!.height).toBeLessThanOrEqual(42);
+    expect((await menu.boundingBox())!.height).toBeLessThan(852 * 0.4);
+    await app.touchscreen.tap(200, 300);
+    await expect(menu).toHaveCount(0);
+
+    // The indicators leave the chart's top in sight too.
+    await app.locator('#mobileHeader .m-indicators').tap();
+    await expect(app.locator('.indicator-dialog-box')).toBeVisible();
+    expect((await app.locator('.indicator-dialog-box').boundingBox())!.height).toBeLessThan(852 * 0.72);
+    // Its groups are chips, the one shown inverted, with no bar stuck to its left.
+    const group = app.locator('.indicator-group.selected');
+    expect(await group.evaluate((el) => getComputedStyle(el, '::before').display)).toBe('none');
+    expect(await group.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+      await app.evaluate(() => {
+        const probe = document.createElement('div');
+        probe.style.background = 'var(--selected-bg)';
+        document.body.append(probe);
+        const color = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return color;
+      }),
+    );
+    await app.locator('.indicator-dialog-close').tap();
+
+    // The watchlist's and alerts' sheets: under half the screen.
+    await tab(app, 'watchlist').tap();
+    await expect(app.locator('.m-sheet.dock')).toBeVisible();
+    expect((await app.locator('.m-sheet.dock').boundingBox())!.height).toBeLessThan(852 * 0.5);
+  });
+
   test('the keyboard comes only when a text box itself is tapped; the search then ends above it', async ({ app }) => {
     const typing = () => app.evaluate(() => document.activeElement instanceof HTMLInputElement);
     await app.locator('#mobileHeader .m-symbol').tap();
@@ -158,6 +214,7 @@ test.describe('on a phone', () => {
     expect(await typing()).toBe(false);
     // Down to the screen's bottom, its last rows clear of the home indicator's strip.
     await expect.poll(async () => Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height)).toBe(852);
+    const restingTop = (await sheet.boundingBox())!.y;
     // A keyboard 336 px high (what iOS gives the visual viewport): the sheet ends above it.
     await app.evaluate(() => {
       const vv = window.visualViewport!;
@@ -165,6 +222,8 @@ test.describe('on a phone', () => {
       vv.dispatchEvent(new Event('resize'));
     });
     await expect.poll(async () => Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height)).toBe(852 - 336);
+    // It grows up to keep room for its list above the keyboard.
+    expect((await sheet.boundingBox())!.y).toBeLessThan(restingTop);
     await expect(sheet.locator('.ss-row').first()).toBeInViewport();
     await sheet.locator('.ss-field input').tap();
     expect(await typing()).toBe(true);
@@ -332,6 +391,45 @@ test.describe('on a phone', () => {
     expect((await chartBox(app)).height).toBeCloseTo(before.height, 0);
     await pickTool(app, 'Lines', 'trend');
     await expect(app.locator('#mobileTools .m-tool.on')).toHaveAttribute('data-tool', 'trend');
+  });
+
+  test('the magnet, undo and redo pill moves where a finger drags it and stays there; a tap still works its buttons', async ({ app }) => {
+    await tab(app, 'draw').tap();
+    const pill = app.locator('#mobileToolActions');
+    const magnet = pill.locator('.m-magnet');
+    await expect(pill).toBeVisible();
+    const was = await magnet.evaluate((el) => el.classList.contains('on'));
+    const before = (await pill.boundingBox())!;
+    // Pressed on the magnet itself and carried 150 px left, 200 px down.
+    const from = { x: before.x + 17, y: before.y + before.height / 2 };
+    await app.mouse.move(from.x, from.y);
+    await app.mouse.down();
+    for (let i = 1; i <= 8; i++) await app.mouse.move(from.x - (150 * i) / 8, from.y + (200 * i) / 8);
+    await app.mouse.up();
+    await app.waitForTimeout(300); // lifted while carried: settles back to its size
+    const after = (await pill.boundingBox())!;
+    expect(after.x).toBeCloseTo(before.x - 150, -1);
+    expect(after.y).toBeCloseTo(before.y + 200, -1);
+    // The drag was no tap: the magnet is as it was.
+    expect(await magnet.evaluate((el) => el.classList.contains('on'))).toBe(was);
+    await magnet.tap();
+    expect(await magnet.evaluate((el) => el.classList.contains('on'))).toBe(!was);
+
+    // Dragged far off: it stays over the chart, below the header and above the tray.
+    const at = (await pill.boundingBox())!;
+    await app.mouse.move(at.x + 17, at.y + 10);
+    await app.mouse.down();
+    for (let i = 1; i <= 8; i++) await app.mouse.move(at.x + 17 - 60 * i, at.y + 10 + 120 * i);
+    await app.mouse.up();
+    await app.waitForTimeout(300);
+    const low = (await pill.boundingBox())!;
+    expect(low.x).toBeGreaterThanOrEqual(0);
+    expect(low.y + low.height).toBeLessThanOrEqual((await app.locator('#mobileTools').boundingBox())!.y);
+
+    // Kept across a reload.
+    await app.reload();
+    await tab(app, 'draw').tap();
+    await expect.poll(async () => Math.round((await pill.boundingBox())!.x)).toBe(Math.round(low.x));
   });
 
   test('a tap selects a line within a finger’s reach; a finger on a selected handle moves it by its own distance; a tap elsewhere lets go', async ({ app }) => {
