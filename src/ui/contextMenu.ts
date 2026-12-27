@@ -1,3 +1,4 @@
+import { leave } from './motion';
 import { outsideTapOnlyCloses, pressLayer, type PressLayer } from './pressLayer';
 
 export interface MenuItem {
@@ -80,7 +81,9 @@ export function menuJustClosedBy(el: Element): boolean {
 }
 
 function close(): void {
-  menu?.remove();
+  // On a phone its picture slides away (ui/motion.ts); the menu itself is gone at once.
+  const leaving = menu;
+  if (leaving) leave([[leaving, 'leave-card']], () => leaving.remove());
   menu = null;
   // A press on the layer keeps it until that press is over (pressLayer.ts).
   backdrop?.remove();

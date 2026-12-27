@@ -1,3 +1,4 @@
+import { leave } from '../ui/motion';
 import './mobile.css';
 import { t } from '../i18n';
 import { GRIP } from '../ui/draggable';
@@ -41,6 +42,8 @@ type TabId = 'draw' | 'watchlist' | 'alerts' | 'replay' | 'more';
 const SIDEWAYS = '(orientation: landscape) and (max-height: 499px)';
 
 export function createMobileShell(host: MobileHost): MobileShell {
+  // iOS Safari shows a button's :active (the press's give, style.css) only on a page that listens to touches.
+  document.addEventListener('touchstart', () => undefined, { passive: true });
   const body = document.getElementById('body')!;
   const header = createHeader(host);
   const tray = createToolTray(host);
@@ -92,9 +95,12 @@ export function createMobileShell(host: MobileHost): MobileShell {
   let sheetOf: TabId | null = null;
 
   const setToolsOpen = (on: boolean): void => {
+    const was = document.documentElement.classList.contains('m-tools-open');
     toolsOpen = on;
     if (on) placeActions();
-    document.documentElement.classList.toggle('m-tools-open', on);
+    // Closing, the tray slides down (ui/motion.ts); opening, mobile.css slides it up.
+    if (was && !on) leave([[tray.el, 'leave-tray']], () => document.documentElement.classList.toggle('m-tools-open', toolsOpen));
+    else document.documentElement.classList.toggle('m-tools-open', on);
     // Closed: back to the cursor, so a tap on the chart doesn't draw.
     if (!on && host.drawings.currentTool !== 'cursor') host.drawings.setTool('cursor');
     syncTabs();

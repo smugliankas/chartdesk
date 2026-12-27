@@ -2071,6 +2071,63 @@ select:focus {
   }
 }
 
+/* Leaving, in the phone shell (ui/motion.ts): a picture of what goes animates out, the page itself has changed at once.
+   The page is no part of it (the chart stays live) and the pictures take no presses. */
+:root {
+  view-transition-name: none;
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(leave-card),
+::view-transition-old(leave-sheet) {
+  animation: leave-down 200ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+::view-transition-old(leave-tray),
+::view-transition-old(leave-replay) {
+  animation: leave-down-short 180ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+::view-transition-old(leave-search),
+::view-transition-old(leave-dialog) {
+  animation: leave-dialog 160ms ease-in both;
+}
+
+::view-transition-old(leave-shade) {
+  animation: leave-fade 180ms ease-in both;
+}
+
+@keyframes leave-down {
+  to {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+
+@keyframes leave-down-short {
+  to {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@keyframes leave-dialog {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+@keyframes leave-fade {
+  to {
+    opacity: 0;
+  }
+}
+
 /* These elements appear by having .hidden removed, which restarts the animation each time. */
 .symbol-list,
 #alertsPanel,

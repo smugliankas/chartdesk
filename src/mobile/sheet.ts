@@ -1,3 +1,4 @@
+import { leave } from '../ui/motion';
 import { t } from '../i18n';
 import { pressLayer } from '../ui/pressLayer';
 import { ICONS } from '../ui/tools';
@@ -77,9 +78,24 @@ export function openSheet(opts: SheetOptions): Sheet {
     closed = true;
     if (current?.sheet === sheet) current = null;
     window.removeEventListener('keydown', onKey);
-    shade.remove();
-    el.remove();
+    // A view lent to the sheet goes home in onClose, before the browser takes the picture that
+    // slides away: a copy of it stays in the card meanwhile, so the picture is not an empty card.
+    const copy = opts.content.cloneNode(true);
+    // The card slides down and the dim fades (ui/motion.ts); both are gone from the page at once.
+    leave(
+      [
+        [el, 'leave-sheet'],
+        [opts.size === 'dock' ? null : shade.el, 'leave-shade'],
+      ],
+      () => {
+        // A shade kept until the press on it is over (pressLayer.ts) stays clear meanwhile.
+        shade.el.classList.add('leaving');
+        shade.remove();
+        el.remove();
+      },
+    );
     opts.onClose?.();
+    if (el.isConnected && !body.contains(opts.content)) body.append(copy);
   };
   const sheet: Sheet = { el, close };
   current = { sheet, size: opts.size };

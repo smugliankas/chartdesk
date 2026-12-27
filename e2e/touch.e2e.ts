@@ -10,6 +10,9 @@ const test = base.extend<{ welcome: boolean }>({
     await use(page);
   },
 });
+// Measured and tapped as soon as things show, so without the animations (as for someone who asks
+// for less motion): e2e/motion.e2e.ts tests the motion itself.
+test.use({ reducedMotion: 'reduce' });
 
 // Phones and tablets: the phone shell (src/mobile/: its own header, a tab bar at the bottom, the
 // drawing tools in a tray, sheets) and drawing with a finger (drawings/touchAim.ts: the tool's
@@ -942,6 +945,24 @@ test.describe('on a tablet held sideways', () => {
     const trend = (await savedDrawings(app)).find((d) => d.type === 'trend')!;
     expect(trend.p2!.price).toBeCloseTo(await priceAt(app, area.x + 520, area.y + 320 - AIM), 6);
   });
+
+  test('a tap on a button shows no tooltip (a finger never leaves it, so it would stay over the buttons)', async ({ app }) => {
+    // After a tap iOS keeps a "mouse" where the finger was: when the page's layout changes under
+    // it (full screen: the window grows), WebKit sends a mouseover and mousemove there with no
+    // mousedown after them. Playwright's tap sends none, so they are sent here as WebKit does.
+    // Full screen first, as the maintainer saw it ("Exit full screen" stayed under the button).
+    for (const sel of ['#fullscreen', '#timeframes button:not(.active)']) {
+      await app.locator(sel).first().evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const at = { bubbles: true, cancelable: true, composed: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+        const pointer = { ...at, pointerType: 'touch', isPrimary: true, pointerId: 7 };
+        for (const type of ['pointerover', 'pointerdown', 'pointerup', 'pointerout']) el.dispatchEvent(new PointerEvent(type, pointer));
+        for (const type of ['mouseover', 'mousemove']) el.dispatchEvent(new MouseEvent(type, at));
+      });
+      await app.waitForTimeout(1000);
+      await expect(app.locator('#tooltip.visible'), sel).toHaveCount(0);
+    }
+  });
 });
 
 test('a mouse in a wide window: no shell, not even loaded', async ({ app }) => {
@@ -949,4 +970,12 @@ test('a mouse in a wide window: no shell, not even loaded', async ({ app }) => {
   await expect(app.locator('#mobileHeader')).toHaveCount(0);
   expect(await app.evaluate(() => document.documentElement.classList.contains('mobile') || document.documentElement.classList.contains('touch'))).toBe(false);
   expect(await app.evaluate(() => performance.getEntriesByType('resource').some((r) => /\/shell-[\w-]+\.js$/.test(r.name)))).toBe(false);
+});
+
+test('a mouse resting on a button still gets its tooltip', async ({ app }) => {
+  const box = (await app.locator('#fullscreen').boundingBox())!;
+  await app.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 3 });
+  await expect(app.locator('#tooltip.visible')).toHaveText(/Full screen/);
+  await app.mouse.move(box.x - 300, box.y + 300, { steps: 3 });
+  await expect(app.locator('#tooltip.visible')).toHaveCount(0);
 });

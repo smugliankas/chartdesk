@@ -1,3 +1,4 @@
+import { leave } from './motion';
 import { ALERT_KINDS } from '../alerts/indicatorAlerts';
 import type { IndicatorManager } from '../indicators/IndicatorManager';
 import { SOURCES, type Source } from '../indicators/math';
@@ -153,10 +154,21 @@ export function setupIndicatorsDialog(opts: {
     }
   };
 
-  const isOpen = () => !dialog.classList.contains('hidden');
+  // Open from openMenu() to closeMenu(); the dialog itself may still be on its way out (ui/motion.ts).
+  let opened = false;
+  const isOpen = () => opened;
   const closeMenu = () => {
     if (!isOpen()) return;
-    dialog.classList.add('hidden');
+    opened = false;
+    leave(
+      [
+        [dialog.querySelector<HTMLElement>('.indicator-dialog-box'), 'leave-dialog'],
+        [dialog, 'leave-shade'],
+      ],
+      () => {
+        if (!opened) dialog.classList.add('hidden');
+      },
+    );
     button.classList.remove('active');
     search.blur();
   };
@@ -166,6 +178,7 @@ export function setupIndicatorsDialog(opts: {
     group = 'All';
     search.value = '';
     filter();
+    opened = true;
     dialog.classList.remove('hidden');
     button.classList.add('active');
     // A finger came to browse the list: the keyboard would cover half of it.

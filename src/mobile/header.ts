@@ -58,9 +58,24 @@ export function createHeader(host: MobileHost): { el: HTMLElement; sync: () => v
     saveRecentTimeframes(recent);
     host.pickTimeframe(tf);
   };
+  // The fill under the timeframe on: it slides to the one picked (mobile.css).
+  const thumb = document.createElement('span');
+  thumb.className = 'm-tf-thumb';
+  const placeThumb = (slide: boolean): void => {
+    const on = quick.querySelector<HTMLElement>('.m-tf.on');
+    thumb.classList.toggle('hidden', !on);
+    if (!on || on.offsetWidth === 0) return;
+    thumb.classList.toggle('moving', slide && thumb.style.width !== '');
+    thumb.style.transform = `translateX(${on.offsetLeft}px)`;
+    thumb.style.width = `${on.offsetWidth}px`;
+  };
+  // The buttons' widths are known once they are drawn (and change with the font).
+  new ResizeObserver(() => placeThumb(false)).observe(quick);
+
   const renderQuick = (): void => {
     const now = host.chart().timeframe;
     quick.replaceChildren(
+      thumb,
       ...quickTimeframes(recent, now, wide.matches ? 5 : 3).map((tf) => {
         const b = button('m-tf' + (tf === now ? ' on' : ''), TF_LABELS[tf]);
         b.dataset.tf = tf;
@@ -70,6 +85,7 @@ export function createHeader(host: MobileHost): { el: HTMLElement; sync: () => v
         return b;
       }),
     );
+    placeThumb(true);
   };
   wide.addEventListener('change', renderQuick);
 

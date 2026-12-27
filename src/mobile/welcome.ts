@@ -60,6 +60,8 @@ export function showWelcome(host: MobileHost): void {
     tip(ICONS.replay, 'page.welcomeReplayTitle', 'page.welcomeReplay'),
     ...(standalone() ? [] : [tip(HOME_ICON, 'page.welcomeHomeTitle', 'page.welcomeHome')]),
   );
+  // They come in one after the other (mobile.css).
+  [...tips.children].forEach((li, i) => (li as HTMLElement).style.setProperty('--i', String(i)));
 
   const start = document.createElement('div');
   start.className = 'm-welcome-start';

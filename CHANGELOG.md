@@ -53,6 +53,19 @@
   15-minute chart with the killzones). The page can be added to the home screen (iOS and
   Android), where it opens without the browser's bars, with our own icon. Tried on Android's
   screen size and Chrome too.
+- **Phones, in motion**: what leaves the screen animates out instead of vanishing: a sheet or a
+  menu's card slides down and fades, the dim behind it fades, the Draw tray and the replay
+  controls slide down, the symbol search and the indicators fade away; the page itself has
+  changed at once, so the chart under a leaving card takes a tap right away. Coming in, the tray
+  and the replay controls rise, a group's tools slide in one after the other, sheets come up on
+  a softer curve (and spring back when let go before far enough), the welcome card's tips come
+  in one by one, the long press's + pops in, the tab on grows its fill, and the header's
+  timeframe fill slides to the one you pick. Buttons give a little under the finger on iOS too.
+  Someone who asks their phone for less motion gets none of it. The desktop keeps its menus as
+  they were (they go at once, as in TradingView).
+- **No tooltip stuck after a tap** (an iPad in the wide layout: "Exit full screen" stayed under
+  the button over the others): tooltips show only for a mouse (or an iPad's trackpad) resting on
+  a button, never after a finger's tap, and they go when the window changes size.
 - **Drawing with a finger**, as in TradingView's app, on phones and tablets: with a tool on, its
   crosshair sits a little above the finger, so the finger never hides where the point goes; lift
   it to place the point. The brush draws above the finger too. With the cursor, a tap selects a

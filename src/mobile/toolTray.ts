@@ -59,11 +59,13 @@ export function createToolTray(host: MobileHost): { el: HTMLElement; actions: HT
       b.setAttribute('aria-selected', String(i === group));
     });
     row.replaceChildren(
-      ...TRAY_GROUPS[group].tools.map((id) => {
+      ...TRAY_GROUPS[group].tools.map((id, i) => {
         const def = TOOLS.find((d) => d.id === id)!;
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'm-tool';
+        // A group's tools come in one after the other (mobile.css).
+        b.style.setProperty('--i', String(i));
         b.dataset.tool = id;
         b.innerHTML = ICONS[id as keyof typeof ICONS] ?? '';
         const label = document.createElement('span');

@@ -272,9 +272,27 @@ html.mobile .m-tabs .m-tab.on {
   height: 24px;
 }
 
-/* The tab on: a quiet raised fill, like the desktop's active chart tab. */
-.m-tab.on .m-tab-icon {
+/* The tab on: a quiet raised fill, like the desktop's active chart tab; it grows in. */
+.m-tab-icon::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   background: var(--glass-control-hover);
+  opacity: 0;
+  transform: scaleX(0.5);
+  transition:
+    opacity 200ms ease,
+    transform 300ms var(--ease-sheet);
+}
+
+.m-tab.on .m-tab-icon::before {
+  opacity: 1;
+  transform: none;
+}
+
+.m-tab-icon svg {
+  position: relative;
 }
 
 .m-tab-label {
@@ -613,7 +631,8 @@ body.light .press-layer.m-shade.full {
 }
 
 .m-sheet:not(.dragging) {
-  transition: transform var(--t-fast) ease-out;
+  /* Let go before far enough: it springs back. */
+  transition: transform 300ms var(--ease-sheet);
 }
 
 /* Over the chart's lower part, above the tab bar. */
@@ -1436,6 +1455,109 @@ html.mobile.touch select {
   }
 }
 
+/* --- motion (maintainer, 2026-12-27: "use animations generally") -----------------------------
+   Coming in, things rise or slide in on one curve (--ease-sheet, iOS's sheets'); going, their
+   picture leaves (ui/motion.ts, style.css). Toggles change their fill smoothly; a press gives a
+   little under the finger (style.css's button:active). Never on the chart's own drawing. */
+html.mobile.m-tools-open .m-tray,
+html.mobile .m-replay:not(.hidden) {
+  animation: m-rise 280ms var(--ease-sheet) both;
+}
+
+/* Leaving, a card's picture is solid: a picture has no frosting (ui/motion.ts). */
+html.mobile .m-leaving {
+  background: var(--panel) !important;
+}
+
+/* A group's tools come in one after the other (toolTray.ts gives each its --i). */
+html.mobile .m-tray .m-tool {
+  animation: m-tool-in 260ms var(--ease-sheet) both;
+  animation-delay: calc(min(var(--i, 0), 6) * 22ms);
+}
+
+html.mobile .m-tray .m-chip,
+html.mobile .m-tray .m-tool,
+html.mobile .m-tabs .m-tab,
+html.mobile .m-more .m-tile {
+  transition:
+    background-color 200ms ease,
+    color 200ms ease,
+    transform 90ms ease;
+}
+
+/* The header's timeframe on: one inverted fill that slides to the one picked (header.ts places it). */
+.m-tf-quick {
+  position: relative;
+}
+
+html.mobile .m-header .m-tf {
+  position: relative;
+  z-index: 1;
+  transition:
+    color 220ms ease,
+    transform 90ms ease;
+}
+
+html.mobile .m-header .m-tf.on {
+  background: none;
+}
+
+.m-tf-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--selected-bg);
+  pointer-events: none;
+}
+
+.m-tf-thumb.moving {
+  transition:
+    transform 300ms var(--ease-sheet),
+    width 300ms var(--ease-sheet);
+}
+
+/* The welcome card's tips come in one after the other (welcome.ts gives each its --i). */
+.m-welcome-tips li,
+.m-welcome-start,
+.m-welcome-go {
+  animation: m-rise 340ms var(--ease-sheet) both;
+  animation-delay: calc(80ms + var(--i, 5) * 45ms);
+}
+
+/* The long press's + pops in beside the price. */
+.touch-plus:not(.hidden) {
+  animation: m-pop 200ms var(--ease-sheet);
+}
+
+/* A card or a sheet comes in on the same curve. */
+.m-sheet {
+  animation-duration: 300ms;
+  animation-timing-function: var(--ease-sheet);
+}
+
+@keyframes m-rise {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+}
+
+@keyframes m-tool-in {
+  from {
+    transform: translateX(12px);
+    opacity: 0;
+  }
+}
+
+@keyframes m-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+
 @keyframes sheet-up {
   from {
     transform: translateY(24px);
@@ -1444,11 +1566,23 @@ html.mobile.touch select {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html.mobile.m-tools-open .m-tray,
+  html.mobile .m-replay:not(.hidden),
+  html.mobile .m-tray .m-tool,
+  .m-tab-icon::before,
+  .m-welcome-tips li,
+  .m-welcome-start,
+  .m-welcome-go,
+  .touch-plus:not(.hidden),
   .m-sheet,
   html.mobile .context-menu,
   html.mobile .symbol-sheet,
   html.mobile .indicator-dialog-box,
   html.mobile .indicator-settings {
     animation: none;
+  }
+
+  .m-tf-thumb.moving {
+    transition: none;
   }
 }

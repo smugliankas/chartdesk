@@ -1,3 +1,4 @@
+import { leave } from './motion';
 import type { DataProvider, SymbolInfo } from '../providers/types';
 import { sourceLabel } from '../providers/search';
 import { assetKey, CATEGORIES, categoryOf, type Category } from '../symbols/category';
@@ -196,7 +197,9 @@ export function createSymbolSheet(o: Options): { open: (text?: string) => void; 
   /** Each source's list: its count, or why it has none. */
   const sourceState = new Map<string, { count?: number; error?: string }>();
 
-  const isOpen = () => !overlay.classList.contains('hidden');
+  // Open from open() to close(); the overlay itself may still be on its way out (ui/motion.ts).
+  let opened = !overlay.classList.contains('hidden');
+  const isOpen = () => opened;
   const query = () => input.value.trim();
   const keyOf = (r: { providerId: string; symbol: string }) => `${r.providerId}:${r.symbol}`;
   const label = (providerId: string) => {
@@ -730,7 +733,10 @@ export function createSymbolSheet(o: Options): { open: (text?: string) => void; 
 
   function close(): void {
     if (!isOpen()) return;
-    overlay.classList.add('hidden');
+    opened = false;
+    leave([[sheet, 'leave-search'], [overlay, 'leave-shade']], () => {
+      if (!opened) overlay.classList.add('hidden');
+    });
     clearTimeout(timer);
     clearTimeout(detailTimer);
     seq++;
@@ -739,6 +745,7 @@ export function createSymbolSheet(o: Options): { open: (text?: string) => void; 
   }
 
   function open(text = ''): void {
+    opened = true;
     overlay.classList.remove('hidden');
     input.value = text;
     // The box opens on all markets; a view picked before stays while it is the same session.

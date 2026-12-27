@@ -74,8 +74,22 @@ export function installTooltips(): void {
     tip.classList.remove('visible');
   };
 
+  // Tooltips are for a mouse resting on a button. A finger never rests and never leaves: iOS
+  // turns a tap into mouse events for old pages, and after one it keeps a "mouse" where the
+  // finger was, so a layout change under it (full screen) sends a mouseover there, and the
+  // tooltip would stay over the buttons until the next tap. So only a device that can hover
+  // gets them (an iPad with a trackpad can), and only after a mouse's own pointer moved.
+  const canHover = window.matchMedia('(any-hover: hover)');
+  let lastPointer = 'mouse';
+  const notePointer = (e: PointerEvent) => {
+    lastPointer = e.pointerType || 'mouse';
+  };
+  document.addEventListener('pointermove', notePointer, true);
+  document.addEventListener('pointerdown', notePointer, true);
+
   document.addEventListener('mouseover', (e) => {
     if (e.buttons !== 0) return; // no tooltips while dragging
+    if (!canHover.matches || lastPointer !== 'mouse') return;
     const el = (e.target as HTMLElement | null)?.closest<HTMLElement>('[title], [data-tip]');
     if (!el || el === current) return;
     const text = textOf(el);
@@ -106,5 +120,6 @@ export function installTooltips(): void {
   document.addEventListener('mousedown', hide, true);
   document.addEventListener('keydown', hide, true);
   window.addEventListener('blur', hide);
+  window.addEventListener('resize', hide);
   document.addEventListener('scroll', hide, true);
 }

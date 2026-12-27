@@ -1,3 +1,4 @@
+import { leave } from '../ui/motion';
 import { t } from '../i18n';
 import { REPLAY_SPEEDS } from '../replay';
 import { menuJustClosedBy, showContextMenu } from '../ui/contextMenu';
@@ -66,7 +67,9 @@ export function createReplayBar(host: MobileHost): { el: HTMLElement; sync: () =
 
   const sync = (): void => {
     const shown = replay.active || replay.isSelecting;
-    el.classList.toggle('hidden', !shown);
+    // Leaving the replay, its controls slide down (ui/motion.ts).
+    if (!shown && !el.classList.contains('hidden')) leave([[el, 'leave-replay']], () => el.classList.toggle('hidden', !(replay.active || replay.isSelecting)));
+    else el.classList.toggle('hidden', !shown);
     el.classList.toggle('picking', replay.isSelecting);
     if (!shown) return;
     date.textContent = replay.clockText;
