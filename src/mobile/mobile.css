@@ -1,0 +1,926 @@
+/* The phone and tablet shell (src/mobile/shell.ts), only under `html.mobile` (mobile/mode.ts).
+   Loaded with the shell, apart from style.css (which hides the desktop's top bar and panels for
+   `html.mobile` itself, so they never flash). Text sizes come from style.css's --text-… scale.
+
+   The page is a column: the header, the charts (#body), the tool tray, the replay's controls,
+   the tab bar. Nothing scrolls the page itself: it is pinned to the screen, so a wide child can
+   never widen it or let a swipe slide it sideways. */
+
+.m-header,
+.m-tabs,
+.m-tray,
+.m-replay,
+.m-float {
+  display: none;
+}
+
+html.mobile {
+  --m-header-h: 52px;
+  --m-tabs-h: 56px;
+  /* The tab bar with the home indicator's strip under it. */
+  --m-tabs-total: calc(var(--m-tabs-h) + env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+
+html.mobile body {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* The charts keep clear of a notch on a phone held sideways. */
+html.mobile #body {
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+
+/* Buttons of the shell: plain, finger-sized, no pill frame of the desktop's buttons. */
+html.mobile .m-header button,
+html.mobile .m-tabs button,
+html.mobile .m-tray button,
+html.mobile .m-float button,
+html.mobile .m-replay button,
+html.mobile .m-sheet-head button {
+  height: auto;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-md);
+  corner-shape: var(--corner);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+}
+
+html.mobile .m-icon {
+  width: 44px;
+  height: 44px !important;
+  flex-shrink: 0;
+}
+
+html.mobile .m-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* --- header --------------------------------------------------------------------------------- */
+
+html.mobile .m-header {
+  position: relative;
+  z-index: 12;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  height: calc(var(--m-header-h) + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) max(6px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left));
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+html.mobile .m-header .m-symbol {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 10px;
+  height: 44px;
+  padding: 0 8px 0 4px;
+  text-align: left;
+}
+
+html.mobile .m-symbol .sym-icon {
+  --size: 28px;
+}
+
+.m-symbol-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.m-symbol-text b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.m-symbol-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.m-symbol-text small.up {
+  color: var(--gain);
+}
+
+.m-symbol-text small.down {
+  color: var(--loss);
+}
+
+html.mobile .m-header .m-timeframe {
+  flex-shrink: 0;
+  gap: 6px;
+  height: 36px;
+  margin: 0 4px;
+  padding: 0 12px;
+  border: 1px solid var(--button-line);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+/* The status line: a pill under the header while it has something to say. */
+html.mobile #status {
+  position: fixed;
+  top: calc(var(--m-header-h) + env(safe-area-inset-top) + 44px);
+  left: 50%;
+  z-index: 25;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: var(--panel);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--text-sm);
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+html.mobile #status:empty {
+  display: none;
+}
+
+/* --- tab bar -------------------------------------------------------------------------------- */
+
+html.mobile .m-tabs {
+  position: relative;
+  z-index: 14;
+  flex-shrink: 0;
+  display: flex;
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+
+html.mobile .m-tabs .m-tab {
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  height: var(--m-tabs-h);
+  border-radius: 0;
+  color: var(--muted);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+}
+
+html.mobile .m-tabs .m-tab.on {
+  color: var(--text);
+}
+
+.m-tab-icon {
+  position: relative;
+  display: flex;
+  padding: 3px 16px;
+  border-radius: var(--r-pill);
+  transition: background-color var(--t-fast) ease;
+}
+
+.m-tab-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.m-tab.on .m-tab-icon {
+  background: var(--hover);
+}
+
+.m-tab-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m-badge {
+  position: absolute;
+  top: -1px;
+  right: 8px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: var(--r-pill);
+  background: var(--danger);
+  color: #fff;
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* --- tool tray ------------------------------------------------------------------------------ */
+
+html.mobile.m-tools-open .m-tray {
+  display: block;
+  position: relative;
+  z-index: 13;
+  flex-shrink: 0;
+  padding: 8px env(safe-area-inset-right) 4px env(safe-area-inset-left);
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+
+.m-chips,
+.m-tools {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0 10px;
+}
+
+.m-chips::-webkit-scrollbar,
+.m-tools::-webkit-scrollbar {
+  display: none;
+}
+
+html.mobile .m-tray .m-chip {
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  font-size: var(--text-md);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+html.mobile .m-tray .m-chip.on {
+  background: var(--selected-bg);
+  color: var(--selected-text);
+}
+
+.m-tools {
+  gap: 2px;
+  margin-top: 6px;
+}
+
+html.mobile .m-tray .m-tool {
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 4px;
+  width: 72px;
+  height: 62px;
+  color: var(--text);
+}
+
+.m-tool svg {
+  width: 24px;
+  height: 24px;
+}
+
+.m-tool span {
+  max-width: 68px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: var(--text-2xs);
+}
+
+html.mobile .m-tray .m-tool.on {
+  background: var(--selected-bg);
+  color: var(--selected-text);
+}
+
+html.mobile .m-tray .m-tool.on span {
+  color: var(--selected-text);
+}
+
+/* The magnet, undo and redo at the chart's top while the tray shows. */
+html.mobile.m-tools-open .m-float {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: var(--panel);
+  box-shadow: var(--shadow-sm);
+  transform: translateX(-50%);
+}
+
+html.mobile .m-float button {
+  gap: 6px;
+  height: 36px;
+  min-width: 40px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  font-size: var(--text-md);
+}
+
+html.mobile .m-float button svg {
+  width: 20px;
+  height: 20px;
+}
+
+html.mobile .m-float .m-magnet {
+  padding: 0 12px 0 10px;
+}
+
+html.mobile .m-float .m-magnet.on {
+  background: var(--selected-bg);
+  color: var(--selected-text);
+}
+
+/* A drawing selected while the tray shows: its style bar takes the top, the actions step down. */
+html.mobile.m-tools-open #chartWrap:has(#styleBar:not(.hidden)) .m-float {
+  top: 60px;
+}
+
+/* --- replay --------------------------------------------------------------------------------- */
+
+html.mobile .m-replay:not(.hidden) {
+  display: block;
+  position: relative;
+  z-index: 13;
+  flex-shrink: 0;
+  padding: 6px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+
+.m-replay-controls,
+.m-replay-picking {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 52px;
+}
+
+.m-replay.picking .m-replay-controls,
+.m-replay:not(.picking) .m-replay-picking {
+  display: none;
+}
+
+.m-replay-picking span {
+  flex: 1;
+  padding-left: 10px;
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+.m-replay-clock {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.m-replay-clock b {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+html.mobile .m-replay .m-replay-speed {
+  height: 24px;
+  margin-top: 2px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+html.mobile .m-replay .m-replay-play {
+  width: 48px;
+  height: 48px;
+  margin: 0 4px;
+  border-radius: 50%;
+  background: var(--selected-bg);
+  color: var(--selected-text);
+}
+
+.m-replay-play svg {
+  width: 24px;
+  height: 24px;
+}
+
+/* The order ticket, folded, at the chart's top right under the legend (dragging it is for a mouse). */
+html.mobile #orderTicket {
+  top: 34px !important;
+  right: 8px !important;
+  left: auto !important;
+}
+
+/* --- sheets --------------------------------------------------------------------------------- */
+
+.m-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(0, 0, 0, 0.45);
+  animation: fade-in var(--t-fast) ease-out;
+}
+
+body.light .m-shade {
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.m-sheet {
+  position: fixed;
+  right: 0;
+  left: 0;
+  z-index: 81;
+  display: flex;
+  flex-direction: column;
+  max-width: 640px;
+  margin: 0 auto;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: var(--r-xl) var(--r-xl) 0 0;
+  corner-shape: var(--corner);
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.35);
+  animation: sheet-up var(--t-med) var(--ease-out);
+}
+
+.m-sheet.dragging {
+  animation: none;
+}
+
+.m-sheet:not(.dragging) {
+  transition: transform var(--t-fast) ease-out;
+}
+
+/* Over the chart's lower part, above the tab bar. */
+.m-sheet.dock {
+  z-index: 11;
+  bottom: var(--m-tabs-total);
+  height: min(58%, 560px);
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.3);
+}
+
+/* Over everything, up to just under the phone's status bar. */
+.m-sheet.full {
+  top: calc(env(safe-area-inset-top) + 8px);
+  bottom: 0;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.m-sheet-head {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 0 10px 6px 18px;
+  touch-action: none;
+}
+
+.m-grab {
+  flex-basis: 100%;
+  padding: 8px 0 4px;
+}
+
+.m-grab::before {
+  content: '';
+  display: block;
+  width: 36px;
+  height: 5px;
+  margin: 0 auto;
+  border-radius: var(--r-pill);
+  background: var(--muted);
+  opacity: 0.5;
+}
+
+.m-sheet-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+
+html.mobile .m-sheet-head .m-sheet-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.m-sheet-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.m-sheet-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The watchlist's "add a section" button: in the sheet's head, beside its ×. */
+html.mobile .m-sheet .wl-title {
+  position: absolute;
+  top: 20px;
+  right: 52px;
+}
+
+html.mobile .m-sheet .wl-title button {
+  width: 34px;
+  height: 34px;
+}
+
+/* The app's views in a sheet: the sheet has the title. */
+.m-sheet .panel-view {
+  flex: 1;
+  min-height: 0;
+}
+
+.m-sheet .wl-title h3,
+.m-sheet #drawingsList > h3,
+.m-sheet #tradesPanel > h3,
+.m-sheet #alertsPanel > h3 {
+  display: none;
+}
+
+/* The alerts' list in its sheet (its place under the bell is away). */
+html.mobile .m-sheet #alertsPanel {
+  position: static;
+  display: block !important;
+  width: auto;
+  max-height: none;
+  padding: 0 16px 16px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+html.mobile .m-sheet #alertsPanel .alert-add input,
+html.mobile .m-sheet #alertsPanel .alert-add button {
+  height: 42px;
+}
+
+html.mobile .m-sheet #alertsPanel .alert-row {
+  min-height: 52px;
+}
+
+html.mobile .m-sheet #alertsPanel .alert-actions button {
+  width: 40px;
+  height: 40px;
+  font-size: var(--text-xl);
+}
+
+html.mobile .m-sheet .wl-row,
+html.mobile .m-sheet .dl-row {
+  min-height: 48px;
+}
+
+/* --- menus as sheets from the bottom (the timeframes, More, the chart type…) ------------------ */
+
+html.mobile .context-menu {
+  top: auto !important;
+  /* Solid on a phone: a busy chart under frosted glass is harder to read in daylight. */
+  background: var(--panel);
+  right: 0;
+  bottom: 0;
+  left: 0 !important;
+  width: auto;
+  min-width: 0;
+  max-width: 640px;
+  max-height: 82vh;
+  margin: 0 auto;
+  padding: 10px 8px calc(10px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  border-width: 1px 1px 0;
+  border-radius: var(--r-xl) var(--r-xl) 0 0;
+  /* The page under it dims. */
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.35);
+  animation: sheet-up var(--t-med) var(--ease-out);
+}
+
+html.mobile .context-menu .context-item {
+  min-height: 46px;
+  font-size: var(--text-md);
+}
+
+/* The timeframes and replay speeds: a grid of keys rather than a long list. */
+html.mobile .context-menu.grid-menu {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+html.mobile .context-menu.grid-menu .context-heading {
+  grid-column: 1 / -1;
+}
+
+html.mobile .context-menu.grid-menu .context-item {
+  justify-content: center;
+  padding: 0;
+}
+
+html.mobile .context-menu.grid-menu .context-label {
+  flex: none;
+}
+
+html.mobile .context-menu.grid-menu .context-item.checked {
+  background: var(--selected-bg);
+  color: var(--selected-text);
+}
+
+/* --- the app's dialogs, sized for a phone ---------------------------------------------------- */
+
+/* The symbol search: the whole screen, its list only (the detail column is for wide screens). */
+html.mobile .symbol-sheet {
+  top: calc(env(safe-area-inset-top) + 8px);
+  background: var(--panel);
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
+  max-width: 640px;
+  margin: 0 auto;
+  border-width: 1px 1px 0;
+  border-radius: var(--r-xl) var(--r-xl) 0 0;
+  transform: none;
+  animation: sheet-up var(--t-med) var(--ease-out);
+}
+
+html.mobile .symbol-sheet .ss-cols {
+  flex-direction: column;
+}
+
+html.mobile .symbol-sheet .ss-detail,
+html.mobile .symbol-sheet kbd,
+html.mobile .symbol-sheet .ss-label {
+  display: none;
+}
+
+html.mobile .symbol-sheet .ss-close {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+/* The left column (watchlist, recent, movers, each source) as a row of chips. */
+html.mobile .symbol-sheet .ss-browse {
+  display: flex;
+  flex-direction: row;
+  gap: 6px;
+  width: auto;
+  padding: 2px 16px 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  border-right: none;
+  border-bottom: 1px solid var(--border);
+}
+
+html.mobile .symbol-sheet button.ss-nav {
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+}
+
+html.mobile .symbol-sheet button.ss-nav.on {
+  background: var(--selected-bg);
+  color: var(--selected-text);
+}
+
+html.mobile .symbol-sheet .ss-nav.on::before {
+  display: none;
+}
+
+html.mobile .symbol-sheet .ss-nav .n {
+  margin-left: 2px;
+  color: inherit;
+  opacity: 0.6;
+}
+
+html.mobile .symbol-sheet .ss-nav.on .ss-nav-text {
+  color: inherit;
+}
+
+html.mobile .symbol-sheet .ss-chips {
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  scrollbar-width: none;
+}
+
+/* The indicators: a sheet over the whole screen. */
+html.mobile .indicator-dialog {
+  align-items: flex-end;
+  padding: 0;
+}
+
+html.mobile .indicator-dialog-box {
+  width: 100%;
+  background: var(--panel);
+  max-width: 640px;
+  height: calc(100% - env(safe-area-inset-top) - 8px);
+  box-sizing: border-box;
+  padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  border-width: 1px 1px 0;
+  border-radius: var(--r-xl) var(--r-xl) 0 0;
+  animation: sheet-up var(--t-med) var(--ease-out);
+}
+
+html.mobile .indicator-dialog-body {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+html.mobile .indicator-groups {
+  flex-direction: row;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0 0 8px;
+  border-right: none;
+  border-bottom: 1px solid var(--border);
+}
+
+html.mobile .indicator-group {
+  width: auto;
+  flex-shrink: 0;
+}
+
+/* An indicator's settings: a sheet from the bottom. */
+html.mobile .indicator-settings {
+  position: fixed;
+  top: auto !important;
+  right: 0 !important;
+  bottom: 0;
+  left: 0 !important;
+  width: auto;
+  max-width: 640px;
+  max-height: 75vh;
+  margin: 0 auto;
+  padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  border-radius: var(--r-xl) var(--r-xl) 0 0;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.35);
+  animation: sheet-up var(--t-med) var(--ease-out);
+}
+
+/* Dialogs: nearly the whole width. */
+html.mobile dialog {
+  max-width: calc(100vw - 16px);
+  padding: 16px;
+}
+
+html.mobile .settings-body,
+html.mobile .settings-body.staged {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+html.mobile .settings-tabs {
+  flex-direction: row;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+html.mobile .settings-tab {
+  flex-shrink: 0;
+}
+
+html.mobile .settings-pages {
+  height: min(560px, 62vh);
+}
+
+html.mobile .setting {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+html.mobile .setting-text {
+  flex: 1 1 180px;
+}
+
+/* The style bar of a selected drawing: across the top, scrolling sideways when it is longer. */
+html.mobile #styleBar {
+  top: 6px !important;
+  right: 8px;
+  left: 8px !important;
+  max-width: max-content;
+  margin: 0 auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+  transform: none;
+  /* Solid: it lies over the legend, whose text would read through the glass. */
+  background: var(--panel);
+  animation: fade-in var(--t-fast) ease-out;
+}
+
+html.mobile #styleBar .drag-grip {
+  display: none;
+}
+
+html.mobile #styleBar > * {
+  flex-shrink: 0;
+}
+
+/* A box typed in on a touch screen: 16 px at least, or iOS Safari zooms the page into it (and
+   leaves it zoomed and slid aside). */
+html.mobile.touch input[type='text'],
+html.mobile.touch input[type='number'],
+html.mobile.touch input[type='search'],
+html.mobile.touch input:not([type]),
+html.mobile.touch textarea,
+html.mobile.touch select {
+  font-size: var(--text-touch);
+}
+
+/* --- a phone on its side (shell.ts SIDEWAYS): short, so the bars are slimmer, the tabs icons only --- */
+
+@media (orientation: landscape) and (max-height: 499px) {
+  html.mobile {
+    --m-header-h: 44px;
+    --m-tabs-h: 44px;
+  }
+
+  html.mobile .m-tab-label,
+  .m-tool span {
+    display: none;
+  }
+
+  html.mobile .m-tray .m-tool {
+    width: 48px;
+    height: 44px;
+  }
+
+  /* The magnet, undo and redo at the tool row's right end (shell.ts SIDEWAYS moves them into the tray):
+     the chart is short enough. */
+  html.mobile.m-tools-open .m-tray .m-float {
+    top: auto;
+    right: calc(8px + env(safe-area-inset-right));
+    bottom: 6px;
+    left: auto;
+    transform: none;
+  }
+
+  html.mobile .m-tools {
+    padding-right: 210px;
+  }
+
+  .m-sheet.dock {
+    height: 70%;
+  }
+
+  html.mobile .m-header .m-symbol .sym-icon {
+    --size: 22px;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-sheet,
+  html.mobile .context-menu,
+  html.mobile .symbol-sheet,
+  html.mobile .indicator-dialog-box,
+  html.mobile .indicator-settings {
+    animation: none;
+  }
+}

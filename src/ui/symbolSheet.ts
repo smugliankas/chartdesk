@@ -8,6 +8,7 @@ import { locale, t, type Key } from '../i18n';
 import type { WatchItem } from './watchlistModel';
 import { symbolCase, upperCaseTyping } from './upperCaseInput';
 import { starIcon } from './contextMenu';
+import { ICONS } from './tools';
 
 /**
  * The symbol search, after openmarket.xyz's: one glass sheet over the chart with the search box,
@@ -147,7 +148,7 @@ export function createSymbolSheet(o: Options): { open: (text?: string) => void; 
   const overlay = el('div', 'symbol-sheet-overlay hidden');
   overlay.innerHTML = `
     <div class="symbol-sheet" role="dialog" aria-label="${t('search.title')}">
-      <div class="ss-field">${SEARCH_ICON}<input type="text" spellcheck="false" autocomplete="off" placeholder="${t('search.placeholder')}" aria-label="${t('search.title')}" /><kbd>Esc</kbd></div>
+      <div class="ss-field">${SEARCH_ICON}<input type="text" spellcheck="false" autocomplete="off" placeholder="${t('search.placeholder')}" aria-label="${t('search.title')}" /><kbd>Esc</kbd><button type="button" class="ss-close" aria-label="${t('search.close')}">${ICONS.close}</button></div>
       <div class="ss-chips" role="tablist"></div>
       <div class="ss-cols">
         <nav class="ss-browse"></nav>
@@ -168,6 +169,8 @@ export function createSymbolSheet(o: Options): { open: (text?: string) => void; 
   const sheet = overlay.querySelector<HTMLElement>('.symbol-sheet')!;
   const input = overlay.querySelector<HTMLInputElement>('.ss-field input')!;
   upperCaseTyping(input);
+  // The phone shell's way out (a phone has no Esc key); hidden on a wide screen.
+  overlay.querySelector('.ss-close')!.addEventListener('click', () => close());
   const chipsEl = overlay.querySelector<HTMLElement>('.ss-chips')!;
   const browseEl = overlay.querySelector<HTMLElement>('.ss-browse')!;
   const headEl = overlay.querySelector<HTMLElement>('.ss-listhead')!;

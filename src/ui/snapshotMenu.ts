@@ -3,7 +3,7 @@ import { effectiveTextColor, readable } from '../chart/appearance';
 import { saveFile } from '../desktop';
 import type { DrawingManager } from '../drawings/DrawingManager';
 import { IS_MAC, modifierHeld } from '../platform';
-import { menuJustClosedBy, showContextMenu } from './contextMenu';
+import { menuJustClosedBy, showContextMenu, type MenuEntry } from './contextMenu';
 import { canvasToBlob, copyImage, renderLayoutSnapshot, renderSnapshot, snapshotFileName } from './snapshot';
 import { ICONS } from './tools';
 import { t } from '../i18n';
@@ -31,7 +31,8 @@ interface SnapshotOptions extends SnapshotChart {
 }
 
 /** The camera button and its shortcuts: the chart as an image, downloaded or copied. */
-export function setupSnapshot({ button, cc, drawings, describe, layout, gap, report, fail }: SnapshotOptions): void {
+/** Returns the menu's entries (download, copy), for the phone shell's More. */
+export function setupSnapshot({ button, cc, drawings, describe, layout, gap, report, fail }: SnapshotOptions): () => MenuEntry[] {
   const make = (): HTMLCanvasElement => {
     const charts = layout();
     if (charts.length < 2) return shoot({ cc, drawings, describe });
@@ -76,14 +77,15 @@ export function setupSnapshot({ button, cc, drawings, describe, layout, gap, rep
     }
   };
 
+  const entries = (): MenuEntry[] => [
+    { label: t('app.downloadImage'), shortcut: SNAPSHOT_DOWNLOAD_KEYS, disabled: cc.barCount === 0, action: () => void download() },
+    { label: t('app.copyImage'), shortcut: SNAPSHOT_COPY_KEYS, disabled: cc.barCount === 0, action: () => void copy() },
+  ];
   button.innerHTML = ICONS.camera;
   button.addEventListener('click', () => {
     if (menuJustClosedBy(button)) return; // a second click closes the menu
     const r = button.getBoundingClientRect();
-    showContextMenu(r.left, r.bottom + 4, [
-      { label: t('app.downloadImage'), shortcut: SNAPSHOT_DOWNLOAD_KEYS, disabled: cc.barCount === 0, action: () => void download() },
-      { label: t('app.copyImage'), shortcut: SNAPSHOT_COPY_KEYS, disabled: cc.barCount === 0, action: () => void copy() },
-    ], undefined, { opener: button });
+    showContextMenu(r.left, r.bottom + 4, entries(), undefined, { opener: button });
   });
 
   window.addEventListener('keydown', (e) => {
@@ -96,4 +98,5 @@ export function setupSnapshot({ button, cc, drawings, describe, layout, gap, rep
       void copy();
     }
   });
+  return entries;
 }

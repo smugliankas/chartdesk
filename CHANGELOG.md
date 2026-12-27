@@ -2,14 +2,20 @@
 
 ## Unreleased
 
-- **Phones and tablets**: the browser version works with a finger. On a phone, a tablet held
-  upright or a window narrower than 900 px, a compact layout: the chart takes the whole width, a
-  slim top bar keeps the symbol, the timeframe (one button opening the list), the chart type and
-  the indicators, and a tab bar at the bottom holds Draw (the tools in a strip under the chart,
-  with undo and redo), Watchlist (a sheet under the chart; a symbol picked there closes it),
-  Alerts, Replay and More (the tabs, the data source, vol / log / auto, the layout, the drawings
-  list, chart image, settings). Menus open as sheets from the bottom. Held sideways, a phone keeps
-  the tools and the watchlist at the sides and a slimmer tab bar. The desktop app never shows it.
+- **Phones and tablets**: the browser version has a layout of its own for a finger. On a phone,
+  a tablet held upright or a window narrower than 900 px: a header with the symbol, its last
+  price and the day's change (a tap opens the symbol search, full screen with a × to leave it),
+  the timeframe, the chart type and the indicators; the chart over the whole width; and a tab bar
+  at the bottom: Draw (the tools in a tray above the tab bar, by group, each with its name; the
+  magnet, undo and redo float over the chart), Watchlist and Alerts (sheets over the chart's
+  lower part; swipe one down or tap the chart to close it; the bell's tab counts the alerts
+  waiting), Replay (tap a bar to start; play, step, speed and exit in a bar of its own above the
+  tabs) and More (the tabs, the data source, vol / log / auto, two or four charts, the drawings
+  list, trades, chart image, full screen, settings, about). Menus and dialogs open as sheets from
+  the bottom; boxes you type in are big enough that iOS Safari does not zoom the page into them,
+  and the page is pinned to the screen, so nothing can slide it aside. Held sideways, a phone
+  keeps it with slimmer bars and icon-only tabs; a tablet held sideways keeps the desktop layout,
+  used by finger. The desktop app never shows it, and a desktop browser never loads it.
 - **Drawing with a finger**, as in TradingView's app, on phones and tablets: with a tool on, its
   crosshair sits a little above the finger, so the finger never hides where the point goes; lift
   it to place the point. The brush draws above the finger too. With the cursor, a tap selects a

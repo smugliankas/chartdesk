@@ -21,7 +21,7 @@ export function setupIndicatorsDialog(opts: {
   manager: () => IndicatorManager;
   openSettings: (id: string) => void;
   closeSettings: () => void;
-}): void {
+}): { open: () => void } {
   const { button, openSettings, closeSettings } = opts;
 
   // --- the "Indicators" button and its dialog ---------------------------------------------
@@ -161,7 +161,8 @@ export function setupIndicatorsDialog(opts: {
     filter();
     dialog.classList.remove('hidden');
     button.classList.add('active');
-    search.focus();
+    // A finger came to browse the list: the keyboard would cover half of it.
+    if (!document.documentElement.classList.contains('touch')) search.focus();
   };
   button.addEventListener('click', () => (isOpen() ? closeMenu() : openMenu()));
   // "/" opens it, as in TradingView (not while typing somewhere, or with another dialog open).
@@ -175,6 +176,7 @@ export function setupIndicatorsDialog(opts: {
   });
   // Esc closes it.
   document.addEventListener('keydown', (e) => e.key === 'Escape' && closeMenu());
+  return { open: openMenu };
 }
 
 /**

@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error: Node's own module; the app's type check leaves out Node's types
 import { readFileSync } from 'node:fs';
 
-// Read as a file: imported, the test runner would hand over the stylesheet empty.
-const css: string = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+// Read as files: imported, the test runner would hand over the stylesheets empty. The phone
+// shell's stylesheet (loaded with it) takes its sizes from the same scale.
+const css: string = ['../src/style.css', '../src/mobile/mobile.css'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
 
 // Every text size in the app comes from the scale at the top of style.css (--text-…), so sizes
 // stay few and the same kind of text looks the same everywhere.

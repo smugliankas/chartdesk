@@ -98,10 +98,12 @@ gaps, liquidity), and it follows TradingView's habits, so it feels familiar from
 
 ### On a phone or a tablet
 
-- The browser version works with a finger. On a phone (and a tablet held upright) the chart gets
-  the whole screen: a slim top bar with the symbol, timeframe, chart type and indicators, and a
-  tab bar at the bottom for the drawing tools, the watchlist, alerts, bar replay and the rest.
-  Menus open from the bottom, within the thumb's reach.
+- The browser version has a layout made for a finger. On a phone (and a tablet held upright) the
+  chart gets the whole width: a header with the symbol, its price and the day's change, the
+  timeframe, chart type and indicators, and a tab bar at the bottom: Draw (the tools in a tray,
+  by group and by name), Watchlist, Alerts, Replay and More. Lists open as sheets over the chart's
+  lower part, menus from the bottom, within the thumb's reach. Turned sideways, a tablet shows
+  the desktop layout, used by finger.
 - **Drawing with a finger**, as in TradingView's app: the tool's crosshair sits a little above
   your finger, so you see where the point goes; lift the finger to place it. Tap a drawing to
   select it, then drag it or its handles. Pinch and swipe move the chart.

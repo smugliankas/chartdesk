@@ -82,13 +82,7 @@ export class Replay {
     this.speedSelect.dataset.tip = t('trading.speed');
     for (const [i, s] of REPLAY_SPEEDS.entries()) this.speedSelect.append(new Option(`${s}×`, String(i)));
     this.speedSelect.value = String(this.speedIndex);
-    this.speedSelect.addEventListener('change', () => {
-      this.speedIndex = Number(this.speedSelect.value);
-      if (this.timer !== undefined) {
-        this.pause();
-        this.play();
-      }
-    });
+    this.speedSelect.addEventListener('change', () => (this.speed = Number(this.speedSelect.value)));
     this.dateLabel = document.createElement('span');
     this.dateLabel.className = 'rp-date';
     const exitButton = btn(ICONS.close, t('trading.backToRealTime'), () => this.exit());
@@ -140,6 +134,26 @@ export class Replay {
   }
 
   /** Close time of the last bar shown. */
+  /** The speed, as an index into REPLAY_SPEEDS. */
+  get speed(): number {
+    return this.speedIndex;
+  }
+
+  set speed(index: number) {
+    this.speedIndex = Math.max(0, Math.min(REPLAY_SPEEDS.length - 1, index));
+    this.speedSelect.value = String(this.speedIndex);
+    if (this.timer !== undefined) {
+      this.pause();
+      this.play();
+    }
+    this.host.onChange();
+  }
+
+  /** The time of the last bar shown, as the replay bar writes it. */
+  get clockText(): string {
+    return this.formatClock();
+  }
+
   get time(): number {
     return this.clock;
   }
@@ -259,6 +273,7 @@ export class Replay {
     if (this.shown >= this.full.length) return;
     this.timer = setInterval(() => this.step(), 1000 / REPLAY_SPEEDS[this.speedIndex]);
     this.syncPlayButton();
+    this.host.onChange();
   }
 
   pause(): void {

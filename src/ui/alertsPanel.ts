@@ -23,7 +23,13 @@ interface Options {
 }
 
 /** The bell button's dropdown: add an alert, see all alerts, re-arm or delete them. */
-export function createAlertsPanel({ button, manager, context, onAdd, onSelect }: Options): { sync: () => void } {
+export function createAlertsPanel({ button, manager, context, onAdd, onSelect }: Options): {
+  sync: () => void;
+  /** The panel, for the phone shell to show in a sheet of its own. */
+  element: HTMLElement;
+  /** Fills the panel again, its price box with the chart's price. */
+  refresh: () => void;
+} {
   button.innerHTML = `${ICONS.bell}<span class="badge hidden"></span>`;
   button.title = t('alerts.alerts');
   const badge = button.querySelector<HTMLSpanElement>('.badge')!;
@@ -39,9 +45,7 @@ export function createAlertsPanel({ button, manager, context, onAdd, onSelect }:
   };
   button.addEventListener('click', toggle);
   document.addEventListener('mousedown', (e) => {
-    // Another button that opens the panel too (the compact layout's tab bar) toggles it itself.
-    const opener = (e.target as Element | null)?.closest?.('[data-opens="alertsPanel"]');
-    if (!panel.contains(e.target as Node) && !button.contains(e.target as Node) && !opener) panel.classList.add('hidden');
+    if (!panel.contains(e.target as Node) && !button.contains(e.target as Node)) panel.classList.add('hidden');
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') panel.classList.add('hidden');
@@ -146,8 +150,9 @@ export function createAlertsPanel({ button, manager, context, onAdd, onSelect }:
     const n = manager.activeCount;
     badge.textContent = String(n);
     badge.classList.toggle('hidden', n === 0);
-    if (!panel.classList.contains('hidden')) render();
+    // Shown (in its place under the bell, or in the phone shell's sheet): filled again.
+    if (panel.getClientRects().length) render();
   };
   sync();
-  return { sync };
+  return { sync, element: panel, refresh: () => render(true) };
 }

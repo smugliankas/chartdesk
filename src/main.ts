@@ -39,7 +39,7 @@ import { setupAboutDialogs } from './ui/aboutDialogs';
 import { setupBackgroundAlerts } from './ui/backgroundSettings';
 import { setupAccountButton } from './ui/accountButton';
 import { createAlertsPanel } from './ui/alertsPanel';
-import { menuJustClosedBy, showContextMenu } from './ui/contextMenu';
+import { menuJustClosedBy, showContextMenu, type MenuEntry } from './ui/contextMenu';
 import { openIndicatorAlertDialog } from './ui/indicatorAlertDialog';
 import { makeDraggable } from './ui/draggable';
 import { createDrawingsList } from './ui/drawingsList';
@@ -69,8 +69,9 @@ import { setupUpdates } from './ui/updates';
 import { createWatchlist } from './ui/watchlist';
 import { setupGlassTop } from './layout/glassTop';
 import { setupScrollbars } from './ui/scrollbars';
-import { setupCompact } from './ui/compact';
-import { createBottomBar, DOTS_ICON } from './ui/bottomBar';
+import { setupMobileMode } from './mobile/mode';
+import type { MobileHost } from './mobile/host';
+import type { MobileShell } from './mobile/shell';
 
 // This file puts the app together: the chart panels (src/layout/ChartPanel.ts: one chart each,
 // with its drawings, indicators and loading), the top bar that shows the active panel, the tabs
@@ -82,8 +83,9 @@ import { createBottomBar, DOTS_ICON } from './ui/bottomBar';
 translatePage();
 // Windows: scroll bars drawn like the Mac's (the Mac keeps its own).
 setupScrollbars();
-// Phones and narrow windows: the compact layout (`html.compact`, see the end of this file).
-const compact = setupCompact();
+// Phones, tablets held upright and narrow windows: the phone shell (`html.mobile`; src/mobile/,
+// put together at the end of this file). Never in the desktop app.
+const mobile = setupMobileMode(!IS_DESKTOP);
 
 const providerSelect = $<HTMLSelectElement>('provider');
 const symbolInput = $<HTMLInputElement>('symbol');
@@ -258,6 +260,7 @@ function syncReplay(): void {
   for (const p of shownPanelList()) if (p !== first) p.followReplay(panelHost.replayClock(p));
   if (replay.active) status.ready();
   syncOrderTicket();
+  shellChanged();
 }
 
 // Shift + → shows the next bar (when no drawing is selected; then the arrows move the drawing).
@@ -361,7 +364,7 @@ for (const p of PROVIDERS) {
 }
 enhanceSelect(providerSelect);
 
-/** A timeframe picked in the top bar (or the compact layout's list) for the active chart. */
+/** A timeframe picked in the top bar (or the phone shell's list) for the active chart. */
 function pickTimeframe(tf: Timeframe): void {
   if (active.showing(active.provider.id, active.symbol, tf)) return;
   active.setChart({ timeframe: tf });
@@ -370,25 +373,15 @@ function pickTimeframe(tf: Timeframe): void {
   void active.load();
   if (layout.links.interval) followLinks({ timeframe: tf });
 }
-const syncTimeframeBar = createTimeframeBar($('timeframes'), pickTimeframe);
-// The compact layout has one button for it, opening the list.
-const timeframeButton = $<HTMLButtonElement>('timeframeButton');
-timeframeButton.title = t('page.timeframe');
-timeframeButton.addEventListener('click', () => {
-  if (menuJustClosedBy(timeframeButton)) return;
-  const r = timeframeButton.getBoundingClientRect();
-  const items = TIMEFRAMES.map((tf) => ({ label: TF_LABELS[tf], checked: tf === active.timeframe, action: () => pickTimeframe(tf) }));
-  showContextMenu(r.left, r.bottom + 4, [{ heading: t('page.timeframe') }, ...items], undefined, { opener: timeframeButton, className: 'grid-menu' });
-});
-function syncTimeframeUi(tf: Timeframe): void {
-  syncTimeframeBar(tf);
-  timeframeButton.innerHTML = `<span>${TF_LABELS[tf]}</span>${ICONS.chevronDown}`;
-}
+const syncTimeframeUi = createTimeframeBar($('timeframes'), pickTimeframe);
 
 const syncChartTypeUi = createChartTypeButton(
   $<HTMLButtonElement>('chartTypeButton'),
   () => active.chartType,
-  (type) => active.setChartType(type),
+  (type) => {
+    active.setChartType(type);
+    shellChanged();
+  },
 );
 
 undoButton.innerHTML = ICONS.undo;
@@ -503,7 +496,7 @@ function syncSymbolIcon(): void {
 
 // --- the Indicators button: the active panel's --------------------------------------------
 
-setupIndicatorsDialog({
+const indicatorsDialog = setupIndicatorsDialog({
   button: $<HTMLButtonElement>('indicatorsButton'),
   manager: () => active.indicators,
   openSettings: (id) => active.indicatorLegend.openSettings(id),
@@ -525,7 +518,10 @@ const alertsPanel = createAlertsPanel({
   manager: alerts,
   context: () => ({ canAlert: !!active.provider.subscribe && active.cc.barCount > 0, price: active.cc.lastCandle?.close, format: (p) => active.cc.formatPrice(p) }),
   onAdd: (price) => active.chartAlerts.addAt(price),
-  onSelect: (a) => selectSymbol(a.providerId, a.symbol),
+  onSelect: (a) => {
+    selectSymbol(a.providerId, a.symbol);
+    mobileShell?.closeSheet();
+  },
 });
 
 const syncStyleBar = createStyleBar(chartWrap, drawings, {
@@ -597,7 +593,7 @@ function describePanel(p: ChartPanel): { symbol: string; timeframe: string; sour
   return { symbol: p.symbol, timeframe: TF_LABELS[p.timeframe], source: shortSourceName(p.provider.id) };
 }
 
-setupSnapshot({
+const snapshotEntries = setupSnapshot({
   button: $<HTMLButtonElement>('snapshot'),
   cc,
   drawings,
@@ -659,8 +655,8 @@ const watchlist = createWatchlist({
   current: () => ({ providerId: active.provider.id, symbol: active.symbol }),
   onSelect: (item) => {
     selectSymbol(item.providerId, item.symbol);
-    // The compact layout: the watchlist is a sheet over the chart, which shows the symbol now.
-    if (compact.on) closeSheets();
+    // The phone shell: the watchlist is a sheet over the chart, which shows the symbol now.
+    mobileShell?.closeSheet();
   },
 });
 const drawingsList = createDrawingsList({ drawings, formatPrice: (p) => active.cc.formatPrice(p), symbol: () => active.symbol });
@@ -688,33 +684,32 @@ const LAYOUT_ICONS: Record<LayoutKind, string> = { '1': ICONS.layout1, '2v': ICO
 layoutButton.addEventListener('click', () => {
   if (menuJustClosedBy(layoutButton)) return; // a second click closes the menu
   const r = layoutButton.getBoundingClientRect();
-  showContextMenu(
-    r.left,
-    r.bottom + 4,
-    [
-      ...LAYOUT_KINDS.map((kind) => ({ label: LAYOUT_NAMES[kind], icon: LAYOUT_ICONS[kind], checked: kind === layout.kind, action: () => setLayoutKind(kind) })),
-      null,
-      {
-        label: t(maximized ? 'app.restoreLayout' : 'app.maximizeChart'),
-        icon: maximized ? ICONS.exitFullscreen : ICONS.fullscreen,
-        shortcut: MAXIMIZE_KEYS,
-        disabled: layout.kind === '1',
-        action: toggleMaximize,
-      },
-      null,
-      { heading: t('app.syncHeading') },
-      ...LINKS.map(([link, label]) => ({
-        label: t(label),
-        icon: layout.links[link] ? ICONS.check : ICONS.blank,
-        checked: layout.links[link],
-        disabled: layout.kind === '1',
-        action: () => setLink(link, !layout.links[link]),
-      })),
-    ],
-    undefined,
-    { opener: layoutButton },
-  );
+  showContextMenu(r.left, r.bottom + 4, layoutEntries(), undefined, { opener: layoutButton });
 });
+
+/** The layout menu: one, two or four charts, maximize, and what the charts share. */
+function layoutEntries(): MenuEntry[] {
+  return [
+    ...LAYOUT_KINDS.map((kind) => ({ label: LAYOUT_NAMES[kind], icon: LAYOUT_ICONS[kind], checked: kind === layout.kind, action: () => setLayoutKind(kind) })),
+    null,
+    {
+      label: t(maximized ? 'app.restoreLayout' : 'app.maximizeChart'),
+      icon: maximized ? ICONS.exitFullscreen : ICONS.fullscreen,
+      shortcut: MAXIMIZE_KEYS,
+      disabled: layout.kind === '1',
+      action: toggleMaximize,
+    },
+    null,
+    { heading: t('app.syncHeading') },
+    ...LINKS.map(([link, label]) => ({
+      label: t(label),
+      icon: layout.links[link] ? ICONS.check : ICONS.blank,
+      checked: layout.links[link],
+      disabled: layout.kind === '1',
+      action: () => setLink(link, !layout.links[link]),
+    })),
+  ];
+}
 
 const LINKS: [keyof LayoutLinks, 'app.syncCrosshair' | 'app.syncTime' | 'app.syncSymbol' | 'app.syncInterval'][] = [
   ['crosshair', 'app.syncCrosshair'],
@@ -769,6 +764,7 @@ function panelChartChanged(p: ChartPanel): void {
   if (p !== active) return;
   syncSymbolIcon();
   syncTimeframeUi(p.timeframe);
+  shellChanged();
 }
 
 /** Puts the panels of a layout in place, the others away (without loading anything). */
@@ -866,6 +862,7 @@ function syncActiveUi(): void {
   syncScaleModes();
   watchlist.sync();
   requestAnimationFrame(keepFloatingBarsClear);
+  shellChanged();
 }
 
 /** A press in another panel makes it active (not while a replay's start bar is being picked). */
@@ -921,152 +918,137 @@ function setTabs(next: TabsState): void {
   if (now.id !== before.id || !sameLayout(nowLayout, layout)) showLayout(nowLayout);
 }
 
-// --- the compact layout (phones, narrow windows; ui/compact.ts) -------------------------------
-// A slim top bar (symbol, timeframe, chart type, indicators); the rest behind the tab bar at the
-// bottom: Draw shows the drawing tools in a strip above it, Watchlist and Alerts open their
-// panels as sheets, More lists what else the top bar holds. Menus open as sheets (style.css).
+// --- the phone shell (phones, tablets held upright, narrow windows; src/mobile/) ---------------
+// Its own header, tab bar, tool tray and sheets around the same charts, drawings, alerts and
+// replay; the desktop's top bar, toolbar and panels are away (style.css hides them for
+// `html.mobile`). It is loaded only when needed, as a file of its own.
 
-const root = document.documentElement;
-const alertsButton = $<HTMLButtonElement>('alerts');
-const alertsPanelEl = $<HTMLElement>('alertsPanel');
-const setToolsOpen = (on: boolean): void => {
-  root.classList.toggle('tools-open', on);
+const shellListeners: (() => void)[] = [];
+/** Tells the phone shell that the active chart, or what it shows, changed. */
+function shellChanged(): void {
+  for (const fn of shellListeners) fn();
+}
+
+const alertsPanelHome = alertsPanel.element.parentElement!;
+const mobileHost: MobileHost = {
+  chart: () => ({
+    providerId: active.provider.id,
+    symbol: active.symbol,
+    timeframe: active.timeframe,
+    chartType: active.chartType,
+    canSearch: !symbolInput.disabled,
+  }),
+  cc,
+  drawings,
+  alerts,
+  replay,
+  statusEl: $('status'),
+  onChange: (fn) => shellListeners.push(fn),
+  pickTimeframe,
+  setChartType: (type) => {
+    active.setChartType(type);
+    syncChartTypeUi();
+    shellChanged();
+  },
+  openSymbolSearch: () => symbolSheet.open(),
+  openIndicators: () => indicatorsDialog.open(),
+  toggleReplay: () => replayButton.click(),
+  lend: (view) => {
+    if (view !== 'alerts') return rightPanel.lend(view);
+    alertsPanel.element.classList.remove('hidden');
+    alertsPanel.refresh();
+    return {
+      element: alertsPanel.element,
+      done: () => {
+        alertsPanel.element.classList.add('hidden');
+        alertsPanelHome.append(alertsPanel.element);
+      },
+    };
+  },
+  moreEntries,
 };
-/** Closes the sheets (watchlist, alerts) of the compact layout. */
-function closeSheets(): void {
-  if (rightPanel.open) rightPanel.close(false);
-  alertsPanelEl.classList.add('hidden');
-}
 
-// Undo and redo sit at the end of the tool strip (the top bar has no room for them).
-const undoTool = document.createElement('button');
-const redoTool = document.createElement('button');
-for (const [b, icon, title, act] of [
-  [undoTool, ICONS.undo, undoButton.title, () => drawings.undo()],
-  [redoTool, ICONS.redo, redoButton.title, () => drawings.redo()],
-] as const) {
-  b.className = 'tool compact-only';
-  b.innerHTML = icon;
-  b.setAttribute('aria-label', title);
-  b.addEventListener('click', act);
-  $('sidebar').append(b);
-}
-drawings.onChange(() => {
-  undoTool.disabled = !drawings.canUndo;
-  redoTool.disabled = !drawings.canRedo;
-});
-
-const syncBottomBar = createBottomBar($('bottomBar'), [
-  {
-    id: 'draw',
-    icon: ICONS.trend,
-    label: t('page.draw'),
-    press: () => {
-      const on = !root.classList.contains('tools-open');
-      if (on) closeSheets();
-      setToolsOpen(on);
-    },
-    on: () => root.classList.contains('tools-open'),
-  },
-  {
-    id: 'watchlist',
-    icon: ICONS.list,
-    label: t('page.watchlistTab'),
-    press: () => {
-      setToolsOpen(false);
-      alertsPanelEl.classList.add('hidden');
-      if (rightPanel.open && !watchlistButton.classList.contains('active')) rightPanel.show('watchlist');
-      else watchlistButton.click();
-    },
-    on: () => watchlistButton.classList.contains('active'),
-  },
-  {
-    id: 'alerts',
-    icon: ICONS.bell,
-    label: t('page.alertsTab'),
-    opens: 'alertsPanel',
-    press: () => {
-      setToolsOpen(false);
-      if (rightPanel.open) rightPanel.close(false);
-      alertsButton.click();
-    },
-    on: () => !alertsPanelEl.classList.contains('hidden'),
-  },
-  { id: 'replay', icon: ICONS.replay, label: t('page.replayTab'), press: () => replayButton.click(), on: () => replayButton.classList.contains('active') },
-  { id: 'more', icon: DOTS_ICON, label: t('page.more'), press: (b) => openMoreMenu(b), on: () => false },
-]);
-// The tabs follow what their panels and the replay do, however they were opened or closed.
-const bottomBarWatch = new MutationObserver(() => syncBottomBar());
-for (const el of [root, $('rightPanel'), alertsPanelEl, replayButton, watchlistButton]) bottomBarWatch.observe(el, { attributes: true, attributeFilter: ['class'] });
-
-/** The compact layout's More: the tabs, the data source, the scale, the layout and what else the top bar holds. */
-function openMoreMenu(opener: HTMLElement): void {
-  if (menuJustClosedBy(opener)) return;
-  closeSheets();
-  const r = opener.getBoundingClientRect();
+/** The phone shell's More: the tabs, the data source, the scale, the layout and what else the top bar holds. */
+function moreEntries(): MenuEntry[] {
   const mark = (on: boolean) => (on ? ICONS.check : ICONS.blank);
-  const scaleButton = (cls: string) => $('scaleModes').querySelector<HTMLButtonElement>(`.${cls}`)!;
-  const scaleItem = (cls: string, label: string) => {
-    const on = scaleButton(cls).classList.contains('active');
-    return { label, icon: mark(on), checked: on, action: () => scaleButton(cls).click() };
-  };
   const fullscreenOk = !!(document.fullscreenEnabled ?? (document as Document & { webkitFullscreenEnabled?: boolean }).webkitFullscreenEnabled);
-  showContextMenu(
-    r.left,
-    r.top,
-    [
-      { heading: t('page.tabs') },
-      ...tabs.tabs.map((tab) => ({
-        label: `${tab.symbol || t('watchlist.newChart')} · ${TF_LABELS[tab.timeframe]}`,
-        icon: mark(tab.id === tabs.active),
-        checked: tab.id === tabs.active,
-        action: () => setTabs({ ...tabs, active: tab.id }),
-      })),
-      { label: t('watchlist.newTab'), icon: ICONS.add, action: newTab },
-      { label: t('watchlist.closeTab'), icon: ICONS.close, disabled: tabs.tabs.length < 2, action: () => setTabs(closeTab(tabs, tabs.active)) },
-      null,
-      { label: t('page.dataSource'), icon: ICONS.blank, value: shortSourceName(active.provider.id), action: openSourceMenu },
-      scaleItem('volume', t('page.scaleVolume')),
-      scaleItem('log-scale', t('page.scaleLog')),
-      scaleItem('auto-scale', t('page.scaleAuto')),
-      null,
-      { label: t('app.layout'), icon: LAYOUT_ICONS[layout.kind], value: LAYOUT_NAMES[layout.kind], action: () => layoutButton.click() },
-      { label: t('page.drawingsOnSymbol'), icon: ICONS.layers, action: () => rightPanel.show('drawings') },
-      { label: t('page.tradesInReplay'), icon: ICONS.trades, action: () => rightPanel.show('trades') },
-      { label: t('page.chartImage'), icon: ICONS.camera, action: () => $('snapshot').click() },
-      ...(fullscreenOk ? [{ label: t('page.fullScreen'), icon: ICONS.fullscreen, action: () => fullscreen.toggle() }] : []),
-      null,
-      { label: t('page.settings'), icon: ICONS.settings, action: () => settingsDialog.open() },
-      { label: t('page.about'), icon: ICONS.info, action: () => $('about').click() },
-    ],
-    undefined,
-    { opener },
-  );
-}
-
-/** The data sources, for the compact layout (its top bar leaves the source menu out). */
-function openSourceMenu(): void {
-  const items = PROVIDERS.map((p) => ({
-    label: shortSourceName(p.id),
-    icon: p.id === active.provider.id ? ICONS.check : ICONS.blank,
-    checked: p.id === active.provider.id,
+  const scale = (on: boolean, label: string, act: () => void): MenuEntry => ({
+    label,
+    icon: mark(on),
+    checked: on,
     action: () => {
-      if (p.id === providerSelect.value) return;
-      providerSelect.value = p.id;
-      providerSelect.dispatchEvent(new Event('change'));
+      act();
+      syncScaleModes();
     },
-  }));
-  showContextMenu(0, 0, [{ heading: t('page.dataSource') }, ...items]);
+  });
+  return [
+    { heading: t('page.tabs') },
+    ...tabs.tabs.map((tab) => ({
+      label: `${tab.symbol || t('watchlist.newChart')} · ${TF_LABELS[tab.timeframe]}`,
+      icon: mark(tab.id === tabs.active),
+      checked: tab.id === tabs.active,
+      action: () => setTabs({ ...tabs, active: tab.id }),
+    })),
+    { label: t('watchlist.newTab'), icon: ICONS.add, action: newTab },
+    { label: t('watchlist.closeTab'), icon: ICONS.close, disabled: tabs.tabs.length < 2, action: () => setTabs(closeTab(tabs, tabs.active)) },
+    null,
+    { label: t('page.dataSource'), icon: ICONS.blank, value: shortSourceName(active.provider.id), action: () => showContextMenu(0, 0, sourceEntries()) },
+    scale(active.cc.appearance.showVolume, t('page.scaleVolume'), () => {
+      applyAppearance({ ...active.cc.appearance, showVolume: !active.cc.appearance.showVolume });
+      settingsDialog.sync();
+    }),
+    scale(active.cc.isLogScale(), t('page.scaleLog'), () => active.controls.toggleLogScale()),
+    scale(active.cc.isAutoScale(), t('page.scaleAuto'), () => active.controls.toggleAutoScale()),
+    null,
+    { label: t('app.layout'), icon: LAYOUT_ICONS[layout.kind], value: LAYOUT_NAMES[layout.kind], action: () => showContextMenu(0, 0, layoutEntries()) },
+    { label: t('page.drawingsOnSymbol'), icon: ICONS.layers, action: () => showLentView('drawings', t('page.drawingsOnSymbol')) },
+    { label: t('page.tradesInReplay'), icon: ICONS.trades, action: () => showLentView('trades', t('page.tradesInReplay')) },
+    { label: t('page.chartImage'), icon: ICONS.camera, action: () => showContextMenu(0, 0, [{ heading: t('page.chartImage') }, ...snapshotEntries()]) },
+    ...(fullscreenOk ? [{ label: t('page.fullScreen'), icon: ICONS.fullscreen, action: () => fullscreen.toggle() }] : []),
+    null,
+    { label: t('page.settings'), icon: ICONS.settings, action: () => settingsDialog.open() },
+    { label: t('page.about'), icon: ICONS.info, action: () => $('about').click() },
+  ];
 }
 
-// A press on the chart closes a sheet over it; a symbol picked in the watchlist shows its chart.
-chartWrap.addEventListener('pointerdown', () => compact.on && closeSheets(), true);
-compact.onChange((on) => {
-  setToolsOpen(false);
-  // The watchlist was open beside the chart on a wide screen: a sheet over it now.
-  if (on) closeSheets();
-});
-if (compact.on) closeSheets();
+/** The data sources, for the phone shell (its header leaves the source out). */
+function sourceEntries(): MenuEntry[] {
+  return [
+    { heading: t('page.dataSource') },
+    ...PROVIDERS.map((p) => ({
+      label: shortSourceName(p.id),
+      icon: p.id === active.provider.id ? ICONS.check : ICONS.blank,
+      checked: p.id === active.provider.id,
+      action: () => {
+        if (p.id === providerSelect.value) return;
+        providerSelect.value = p.id;
+        providerSelect.dispatchEvent(new Event('change'));
+      },
+    })),
+  ];
+}
+
+let mobileShell: MobileShell | null = null;
+/** The drawings list and the trades, from More: shown in a sheet of the shell. */
+function showLentView(view: 'drawings' | 'trades', title: string): void {
+  mobileShell?.showView(view, title);
+}
+
+function syncMobile(on: boolean): void {
+  if (on) {
+    // The desktop's dropdowns and panels are away in the shell.
+    rightPanel.close(false);
+    alertsPanel.element.classList.add('hidden');
+  }
+  if (mobileShell) return mobileShell.setOn(on);
+  if (!on) return;
+  void import('./mobile/shell').then(({ createMobileShell }) => {
+    mobileShell = createMobileShell(mobileHost);
+    mobileShell.setOn(mobile.on);
+  });
+}
+mobile.onChange(syncMobile);
+syncMobile(mobile.on);
 
 // --- start ----------------------------------------------------------------------------
 

@@ -131,7 +131,7 @@ interface MenuOptions {
   layered?: boolean;
   /** The button that opened the menu: a press on it closes the menu (see menuJustClosedBy). */
   opener?: Element;
-  /** A class for the menu's own look (the compact layout's timeframes: `grid-menu`). */
+  /** A class for the menu's own look (the phone shell's timeframes and speeds: `grid-menu`). */
   className?: string;
 }
 

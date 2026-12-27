@@ -43,7 +43,12 @@ export function createRightPanel(
   host: HTMLElement,
   views: PanelView[],
   onToggle?: () => void,
-): { show: (id: string) => void; close: (persist?: boolean) => void; readonly open: boolean } {
+): {
+  show: (id: string) => void;
+  close: (persist?: boolean) => void;
+  readonly open: boolean;
+  lend: (id: string) => { element: HTMLElement; done: () => void };
+} {
   const state = load(views[0].id);
   const save = () => {
     try {
@@ -135,7 +140,7 @@ export function createRightPanel(
       save();
       apply();
     },
-    /** Closes the panel; `persist` false leaves it open for the next start (the compact layout's sheet). */
+    /** Closes the panel; `persist` false leaves it as it was for the next start (the phone shell hides it). */
     close: (persist = true) => {
       if (!state.open) return;
       state.open = false;
@@ -144,6 +149,23 @@ export function createRightPanel(
     },
     get open() {
       return state.open;
+    },
+    /**
+     * A view for the phone shell to show in a sheet of its own (the panel itself is away there):
+     * shown until `done`, which puts it back in the panel, hidden.
+     */
+    lend: (id) => {
+      const view = views.find((v) => v.id === id)!;
+      view.element.classList.remove('hidden');
+      view.show?.();
+      return {
+        element: view.element,
+        done: () => {
+          view.hide?.();
+          view.element.classList.add('hidden');
+          panel.append(view.element);
+        },
+      };
     },
   };
 }

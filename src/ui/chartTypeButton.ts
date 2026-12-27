@@ -3,7 +3,8 @@ import { t } from '../i18n';
 import { menuJustClosedBy, showContextMenu } from './contextMenu';
 import { ICONS } from './tools';
 
-const NAMES: Record<ChartType, () => string> = {
+/** Each chart type's name, in the UI's language. */
+export const CHART_TYPE_NAMES: Record<ChartType, () => string> = {
   candles: () => t('app.chartCandles'),
   heikinashi: () => t('app.chartHeikinAshi'),
   bars: () => t('app.chartBars'),
@@ -11,7 +12,7 @@ const NAMES: Record<ChartType, () => string> = {
   area: () => t('app.chartArea'),
 };
 
-const ICON: Record<ChartType, string> = {
+export const CHART_TYPE_ICONS: Record<ChartType, string> = {
   candles: ICONS.chartCandles,
   heikinashi: ICONS.chartHeikinAshi,
   bars: ICONS.chartBars,
@@ -27,8 +28,8 @@ const ICON: Record<ChartType, string> = {
 export function createChartTypeButton(button: HTMLButtonElement, current: () => ChartType, pick: (type: ChartType) => void): () => void {
   const sync = (): void => {
     const type = current();
-    button.innerHTML = ICON[type];
-    button.title = `${t('app.chartType')}: ${NAMES[type]()}`;
+    button.innerHTML = CHART_TYPE_ICONS[type];
+    button.title = `${t('app.chartType')}: ${CHART_TYPE_NAMES[type]()}`;
     button.setAttribute('aria-label', t('app.chartType'));
     button.dataset.type = type;
   };
@@ -40,8 +41,8 @@ export function createChartTypeButton(button: HTMLButtonElement, current: () => 
       r.left,
       r.bottom + 4,
       CHART_TYPES.map((type) => ({
-        label: NAMES[type](),
-        icon: ICON[type],
+        label: CHART_TYPE_NAMES[type](),
+        icon: CHART_TYPE_ICONS[type],
         checked: type === now,
         action: () => {
           pick(type);
