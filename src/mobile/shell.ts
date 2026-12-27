@@ -1,12 +1,13 @@
 import './mobile.css';
 import { t } from '../i18n';
-import { showContextMenu } from '../ui/contextMenu';
 import { ICONS } from '../ui/tools';
 import { createHeader } from './header';
 import type { Lent, LentView, MobileHost } from './host';
+import { moreContent } from './more';
 import { createReplayBar } from './replayBar';
-import { closeSheet, openSheet, openSheetSize } from './sheet';
+import { closeSheet, openSheet } from './sheet';
 import { createToolTray } from './toolTray';
+import { trackVisualViewport } from './viewport';
 
 /** Three dots: "more". */
 const DOTS_ICON =
@@ -51,7 +52,11 @@ export function createMobileShell(host: MobileHost): MobileShell {
   // short, they go to the tray's tool row instead (mobile.css: a phone on its side).
   const chartWrap = document.getElementById('chartWrap')!;
   const sideways = window.matchMedia(SIDEWAYS);
-  const placeActions = () => (sideways.matches ? tray.el : chartWrap).append(tray.actions);
+  const placeActions = (): void => {
+    (sideways.matches ? tray.el : chartWrap).append(tray.actions);
+    // Beside the price scale (mobile.css).
+    chartWrap.style.setProperty('--m-scale-w', `${host.cc.priceScaleWidth()}px`);
+  };
   placeActions();
   sideways.addEventListener('change', placeActions);
 
@@ -64,6 +69,7 @@ export function createMobileShell(host: MobileHost): MobileShell {
 
   const setToolsOpen = (on: boolean): void => {
     toolsOpen = on;
+    if (on) placeActions();
     document.documentElement.classList.toggle('m-tools-open', on);
     // Closed: back to the cursor, so a tap on the chart doesn't draw.
     if (!on && host.drawings.currentTool !== 'cursor') host.drawings.setTool('cursor');
@@ -130,10 +136,22 @@ export function createMobileShell(host: MobileHost): MobileShell {
       icon: DOTS_ICON,
       label: t('page.more'),
       press: () => {
-        closeSheet();
-        showContextMenu(0, 0, host.moreEntries());
+        if (sheetOf === 'more') return closeSheet();
+        setToolsOpen(false);
+        sheetOf = 'more';
+        openSheet({
+          title: t('page.more'),
+          content: moreContent(host.more, closeSheet),
+          size: 'fit',
+          className: 'm-more-sheet',
+          onClose: () => {
+            if (sheetOf === 'more') sheetOf = null;
+            syncTabs();
+          },
+        });
+        syncTabs();
       },
-      on: () => false,
+      on: () => sheetOf === 'more',
     },
   ];
   const tabButtons = tabs.map((tab) => {
@@ -172,9 +190,6 @@ export function createMobileShell(host: MobileHost): MobileShell {
   };
   host.onChange(sync);
 
-  // A press on the chart closes a sheet over its lower part (the watchlist, the alerts).
-  document.getElementById('chartWrap')!.addEventListener('pointerdown', () => openSheetSize() === 'dock' && closeSheet(), true);
-
   let on = false;
   const setOn = (next: boolean): void => {
     if (next === on) return;
@@ -185,6 +200,9 @@ export function createMobileShell(host: MobileHost): MobileShell {
     else statusHome.parent.insertBefore(status, statusHome.next);
     sync();
   };
+
+  // The sheets keep above the keyboard (mobile.css).
+  trackVisualViewport();
 
   syncBadge();
   sync();

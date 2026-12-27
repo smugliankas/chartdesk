@@ -158,4 +158,9 @@ export default {
   hideFavorites: 'Hide favorite tools',
   noFavorites: 'Favorite tools: star a tool in the tool menus to keep it at hand',
   favoritesBar: 'Favorite tools',
+  lineWidth: 'Line width',
+  lineStyle: 'Line style',
+  more: 'More',
+  allStyleOptions: 'All style options',
+  fewerStyleOptions: 'Fewer style options',
 };

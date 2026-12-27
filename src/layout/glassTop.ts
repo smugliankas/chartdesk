@@ -6,11 +6,24 @@
  * - each shown panel's inset: how much of its top the bar covers (a panel of the top row all of
  *   it, a lower one none), so its legend starts below the bar and its candles stay clear of it.
  */
-export function setupGlassTop(top: HTMLElement, wrap: HTMLElement, panels: readonly { el: HTMLElement; setTopInset(px: number): void }[]): () => void {
+export function setupGlassTop(
+  top: HTMLElement,
+  wrap: HTMLElement,
+  panels: readonly { el: HTMLElement; setTopInset(px: number): void }[],
+  /**
+   * The bar the charts run under now, when not `top`: the phone shell's header (src/mobile/), or
+   * null for none (the shell before it is loaded).
+   */
+  current: () => HTMLElement | null = () => top,
+): () => void {
   let frame = 0;
+  let watched: HTMLElement | null = top;
   const sync = (): void => {
     frame = 0;
-    const bottom = top.getBoundingClientRect().bottom;
+    const bar = current();
+    if (bar && bar !== watched) observer.observe(bar);
+    watched = bar ?? watched;
+    const bottom = bar && bar.offsetParent !== null ? bar.getBoundingClientRect().bottom : 0;
     document.documentElement.style.setProperty('--top-h', `${Math.round(bottom)}px`);
     for (const p of panels) {
       if (p.el.offsetParent === null) continue; // not shown

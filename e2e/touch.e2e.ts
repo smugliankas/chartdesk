@@ -63,7 +63,10 @@ test.describe('on a phone', () => {
     expect(chart.width).toBeGreaterThan(385);
     const header = (await app.locator('#mobileHeader').boundingBox())!;
     const bar = (await app.locator('#mobileTabs').boundingBox())!;
-    expect(chart.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
+    // The chart runs up under the glass header, as the desktop's under its top bar; its legend
+    // and candles stay below the header.
+    expect(chart.y).toBeLessThanOrEqual(1);
+    expect((await app.locator('.chart-panel.active .legend').boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height);
     expect(chart.y + chart.height).toBeLessThanOrEqual(bar.y + 1);
     expect(bar.y + bar.height).toBeCloseTo(852, 0);
 
@@ -103,6 +106,80 @@ test.describe('on a phone', () => {
     await expect(app.locator('.chart-panel.active .indicator-row', { hasText: 'RSI' })).toHaveCount(1);
   });
 
+  test('a tap outside an open menu, sheet or search only closes it: nothing under the finger gets it', async ({ app }) => {
+    const header = (await app.locator('#mobileHeader .m-symbol').boundingBox())!;
+    const onSymbol = [header.x + 40, header.y + header.height / 2] as const;
+    // More open, the header's symbol tapped: More closes, the search stays shut.
+    await tab(app, 'more').tap();
+    await expect(app.locator('.m-sheet .m-more')).toBeVisible();
+    await app.touchscreen.tap(...onSymbol);
+    await expect(app.locator('.m-sheet')).toHaveCount(0);
+    await app.waitForTimeout(500);
+    await expect(app.locator('.symbol-sheet-overlay')).toBeHidden();
+
+    // The watchlist's sheet open, the same tap: the sheet goes, nothing opens.
+    await tab(app, 'watchlist').tap();
+    await expect(app.locator('.m-sheet.dock')).toBeVisible();
+    await app.touchscreen.tap(...onSymbol);
+    await expect(app.locator('.m-sheet')).toHaveCount(0);
+    await app.waitForTimeout(500);
+    await expect(app.locator('.symbol-sheet-overlay')).toBeHidden();
+
+    // A selected line stays selected when a tap on the chart closes the timeframes.
+    await pickTool(app, 'Lines', 'trend');
+    const area = await plotArea(app);
+    await fingerTap(app, [area.x + 80, area.y + 300 + AIM]);
+    await fingerTap(app, [area.x + 260, area.y + 180 + AIM]);
+    await expect(app.locator('#styleBar')).toBeVisible();
+    await tab(app, 'draw').tap();
+    await app.locator('#mobileHeader .m-timeframe').tap();
+    await expect(app.locator('.context-menu.grid-menu')).toBeVisible();
+    await app.touchscreen.tap(area.x + 30, area.y + 120);
+    await expect(app.locator('.context-menu')).toHaveCount(0);
+    await app.waitForTimeout(500);
+    await expect(app.locator('#styleBar')).toBeVisible();
+
+    // The search open, a tap above it (where the header's timeframe is): it closes, no timeframes open.
+    const tf = (await app.locator('#mobileHeader .m-timeframe').boundingBox())!;
+    await app.locator('#mobileHeader .m-symbol').tap();
+    await expect(app.locator('.symbol-sheet')).toBeVisible();
+    expect((await app.locator('.symbol-sheet').boundingBox())!.y).toBeGreaterThan(tf.y + tf.height / 2);
+    await app.touchscreen.tap(tf.x + tf.width / 2, tf.y + tf.height / 2);
+    await expect(app.locator('.symbol-sheet-overlay')).toBeHidden();
+    await app.waitForTimeout(500);
+    await expect(app.locator('.context-menu')).toHaveCount(0);
+  });
+
+  test('the keyboard comes only when a text box itself is tapped; the search then ends above it', async ({ app }) => {
+    const typing = () => app.evaluate(() => document.activeElement instanceof HTMLInputElement);
+    await app.locator('#mobileHeader .m-symbol').tap();
+    const sheet = app.locator('.symbol-sheet');
+    await expect(sheet.locator('.ss-row').first()).toBeVisible();
+    expect(await typing()).toBe(false);
+    // Down to the screen's bottom, its last rows clear of the home indicator's strip.
+    await expect.poll(async () => Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height)).toBe(852);
+    // A keyboard 336 px high (what iOS gives the visual viewport): the sheet ends above it.
+    await app.evaluate(() => {
+      const vv = window.visualViewport!;
+      Object.defineProperty(vv, 'height', { configurable: true, get: () => 852 - 336 });
+      vv.dispatchEvent(new Event('resize'));
+    });
+    await expect.poll(async () => Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height)).toBe(852 - 336);
+    await expect(sheet.locator('.ss-row').first()).toBeInViewport();
+    await sheet.locator('.ss-field input').tap();
+    expect(await typing()).toBe(true);
+    await sheet.locator('.ss-close').tap();
+
+    // Elsewhere neither: the indicators' groups, the watchlist, the alerts.
+    await app.locator('#mobileHeader .m-indicators').tap();
+    await app.locator('.indicator-group').nth(1).tap();
+    expect(await typing()).toBe(false);
+    await app.locator('.indicator-dialog-close').tap();
+    await tab(app, 'alerts').tap();
+    await expect(app.locator('.m-sheet #alertsPanel')).toBeVisible();
+    expect(await typing()).toBe(false);
+  });
+
   test('Watchlist and Alerts open sheets over the chart’s lower part; a symbol picked shows its chart', async ({ app }) => {
     await tab(app, 'watchlist').tap();
     const sheet = app.locator('.m-sheet.dock');
@@ -138,29 +215,77 @@ test.describe('on a phone', () => {
     await expect(app.locator('#alertsPanel')).toBeHidden();
   });
 
-  test('More: the tabs, the source, the scale, the layout, settings', async ({ app }) => {
+  test('More: the tabs as cards with × and +, vol / log / auto in one row, the rest as an icon grid', async ({ app }) => {
     await tab(app, 'more').tap();
-    const more = app.locator('.context-menu');
-    await expect(more).toContainText('BTCUSDT · 1H');
-    // A sheet from the bottom over the whole width (polled: it slides up into place).
-    await expect.poll(async () => Math.round((await more.boundingBox())!.y + (await more.boundingBox())!.height)).toBe(852);
-    expect((await more.boundingBox())!.width).toBeCloseTo(393, 0);
-    await more.getByText('Layout', { exact: true }).tap();
+    const sheet = app.locator('.m-sheet.fit');
+    const more = sheet.locator('.m-more');
+    await expect(tab(app, 'more')).toHaveClass(/\bon\b/);
+    // From the screen's bottom (polled: it slides up into place), over the whole width.
+    await expect.poll(async () => Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height)).toBe(852);
+    expect((await sheet.boundingBox())!.width).toBeCloseTo(393, 0);
+    await expect(more.locator('.m-card')).toHaveCount(1);
+    await expect(more.locator('.m-card.on')).toContainText('BTCUSDT');
+    await expect(more.locator('.m-card.on')).toContainText('1H');
+    // The last tab stays: no × on it.
+    await expect(more.locator('.m-card-close')).toHaveCount(0);
+
+    // "+": a new tab, whose symbol the search picks.
+    await more.locator('.m-card-add').tap();
+    await expect(app.locator('.m-sheet')).toHaveCount(0);
+    await app.locator('.symbol-sheet .ss-row', { hasText: 'ETHUSDT' }).tap();
+    await expect(app.locator('#mobileHeader .m-symbol')).toContainText('ETHUSDT');
+    await tab(app, 'more').tap();
+    await expect(more.locator('.m-card')).toHaveCount(2);
+    await expect(more.locator('.m-card.on')).toContainText('ETHUSDT');
+    // A card picks its tab; its × closes it and the sheet stays.
+    await more.locator('.m-card', { hasText: 'BTCUSDT' }).locator('.m-card-pick').tap();
+    await expect(app.locator('.m-sheet')).toHaveCount(0);
+    await expect(app.locator('#mobileHeader .m-symbol')).toContainText('BTCUSDT');
+    await tab(app, 'more').tap();
+    await more.locator('.m-card', { hasText: 'ETHUSDT' }).locator('.m-card-close').tap();
+    await expect(more.locator('.m-card')).toHaveCount(1);
+    await expect(sheet).toBeVisible();
+
+    // vol / log / auto: one row.
+    const scales = more.locator('.m-scale');
+    await expect(scales).toHaveText(['vol', 'log', 'auto']);
+    const ys = await scales.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    expect(new Set(ys).size).toBe(1);
+    await expect(more.locator('.m-scale[data-scale="log"]')).toHaveAttribute('aria-pressed', 'false');
+    await more.locator('.m-scale[data-scale="log"]').tap();
+    await expect(more.locator('.m-scale[data-scale="log"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(app.locator('#scaleModes .log-scale')).toHaveClass(/\bactive\b/);
+
+    // The rest: an icon grid, four to a row.
+    const tiles = more.locator('.m-tile');
+    expect(await tiles.count()).toBeGreaterThanOrEqual(7);
+    const rows = await tiles.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    expect(rows.slice(0, 4).every((y) => y === rows[0])).toBe(true);
+    expect(rows[4]).toBeGreaterThan(rows[0]);
+    await expect(more.locator('.m-tile[data-tile="source"]')).toHaveText('Binance');
+    await more.locator('.m-tile[data-tile="layout"]').tap();
     await app.locator('.context-menu').getByText('Two charts stacked').tap();
     await expect(app.locator('.chart-panel:not(.hidden)')).toHaveCount(2);
     await tab(app, 'more').tap();
-    await app.locator('.context-menu').getByText('Settings', { exact: true }).tap();
+    await more.locator('.m-tile[data-tile="settings"]').tap();
     await expect(app.locator('#settingsDialog')).toBeVisible();
   });
 
   test('a finger draws with a tool from the tray, aiming above it: the crosshair there while it moves, the point placed where it lifts', async ({ app }) => {
     const before = await chartBox(app);
     await tab(app, 'draw').tap();
-    // The tray sits above the tab bar; the chart gives it the room.
+    // The tray floats over the chart's lower part, just above the tab bar: the chart keeps its
+    // size (no rescale when Draw opens).
     const tray = (await app.locator('#mobileTools').boundingBox())!;
     const chart = await chartBox(app);
-    expect(chart.height).toBeLessThan(before.height - 60);
-    expect(tray.y).toBeGreaterThanOrEqual(chart.y + chart.height - 1);
+    expect(chart.height).toBeCloseTo(before.height, 0);
+    expect(tray.y).toBeLessThan(chart.y + chart.height - 60);
+    expect(Math.abs(tray.y + tray.height - (await app.locator('#mobileTabs').boundingBox())!.y)).toBeLessThanOrEqual(1);
+    // The magnet, undo and redo: a small pill of icons at the chart's top right, below the header.
+    const actions = (await app.locator('#mobileToolActions').boundingBox())!;
+    expect(actions.width).toBeLessThan(120);
+    expect(actions.x + actions.width).toBeGreaterThan(393 - 140);
+    expect(actions.y).toBeGreaterThan((await app.locator('#mobileHeader').boundingBox())!.height);
     await expect(app.locator('#mobileToolActions')).toBeVisible();
     await expect(app.locator('#mobileTools .m-chip.on')).toHaveText('Lines');
     await app.locator('#mobileTools .m-tool[data-tool="trend"]').tap();
@@ -240,6 +365,88 @@ test.describe('on a phone', () => {
     expect(Math.abs(moved - want)).toBeLessThan(2 * perPixel);
   });
 
+  test('a long press puts the dashed crosshair lines under the finger; a drag moves them, a tap takes them away; “+” opens the chart’s menu', async ({ app }) => {
+    const area = await plotArea(app);
+    const chart = await chartBox(app);
+    const lineH = app.locator('.chart-panel.active .crosshair-line.horizontal');
+    const lineV = app.locator('.chart-panel.active .crosshair-line.vertical');
+    const at = (el: typeof lineH, side: 'top' | 'left') => el.evaluate((e, s) => e.getBoundingClientRect()[s as 'top' | 'left'] + 0.5, side);
+    const legendBefore = await app.locator('.chart-panel.active .legend').textContent();
+    const p: [number, number] = [area.x + 120, area.y + 260];
+    // A short tap shows nothing.
+    await fingerTap(app, p);
+    await app.waitForTimeout(350);
+    await expect(lineH).toBeHidden();
+    // Held: the lines right under the finger (not above it, as a drawing tool aims).
+    await touch(app, 'touchstart', p);
+    await app.waitForTimeout(400);
+    await expect(lineH).toBeVisible();
+    expect(Math.abs((await at(lineH, 'top')) - p[1])).toBeLessThanOrEqual(1.5);
+    // The vertical line on the bar under the finger: within half a bar.
+    expect(Math.abs((await at(lineV, 'left')) - p[0])).toBeLessThanOrEqual(6);
+    // The legend shows that bar; the "+" sits beside the price scale at the line.
+    await expect(app.locator('.chart-panel.active .legend')).not.toHaveText(legendBefore!);
+    const plus = app.locator('.chart-panel.active .touch-plus');
+    await expect(plus).toBeVisible();
+    const pb = (await plus.boundingBox())!;
+    expect(Math.abs(pb.y + pb.height / 2 - p[1])).toBeLessThanOrEqual(1.5);
+    expect(pb.x + pb.width).toBeGreaterThan(chart.x + chart.width - 120);
+    // Dragged, they follow; lifted, they stay.
+    for (let i = 1; i <= 5; i++) await touch(app, 'touchmove', [p[0] - i * 8, p[1] + i * 12]);
+    await touch(app, 'touchend', [p[0] - 40, p[1] + 60]);
+    await app.waitForTimeout(100);
+    await expect(lineH).toBeVisible();
+    expect(Math.abs((await at(lineH, 'top')) - (p[1] + 60))).toBeLessThanOrEqual(1.5);
+    // "+": the chart's menu, an alert at that price first.
+    await plus.tap();
+    const first = app.locator('.context-menu .context-item').first();
+    await expect(first).toHaveText(/^Add alert at \d/);
+    await first.tap();
+    await expect(tab(app, 'alerts').locator('.m-badge')).toHaveText('1');
+    // One tap takes the lines away, and does nothing else.
+    await fingerTap(app, [area.x + 60, area.y + 140]);
+    await expect(lineH).toBeHidden();
+    await expect(plus).toBeHidden();
+    await expect(app.locator('#styleBar')).toBeHidden();
+  });
+
+  test('a selected drawing’s style bar fits a phone: color, width, line style, delete and ⋯ with the drawing’s menu', async ({ app }) => {
+    await pickTool(app, 'Lines', 'trend');
+    const area = await plotArea(app);
+    await fingerTap(app, [area.x + 80, area.y + 300 + AIM]);
+    await fingerTap(app, [area.x + 260, area.y + 180 + AIM]);
+    const bar = app.locator('#styleBar');
+    await expect(bar).toBeVisible();
+    // Short: no sideways scrolling, well inside the screen.
+    expect(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    expect((await bar.boundingBox())!.width).toBeLessThan(393 - 32);
+    const shown = await bar.locator('button').evaluateAll((els) => els.filter((el) => (el as HTMLElement).offsetParent !== null).length);
+    expect(shown).toBeLessThanOrEqual(6);
+    await expect(bar.locator('.sb-pick')).toHaveCount(2);
+
+    // Width and line style: one button each, a menu of choices.
+    await bar.locator('.sb-pick').first().tap();
+    await app.locator('.context-menu .context-item', { hasText: '3px' }).tap();
+    await expect.poll(async () => (await savedDrawings(app)).find((d) => d.type === 'trend') as unknown as { width?: number }).toMatchObject({ width: 3 });
+    await bar.locator('.sb-pick').nth(1).tap();
+    await app.locator('.context-menu .context-item', { hasText: 'Dashed' }).tap();
+    await expect.poll(async () => (await savedDrawings(app)).find((d) => d.type === 'trend') as unknown as { lineStyle?: string }).toMatchObject({ lineStyle: 'dashed' });
+
+    // ⋯: the drawing's own menu (a finger has no right-click), the rest of the bar first.
+    await bar.locator('.sb-more').tap();
+    const menu = app.locator('.context-menu');
+    await expect(menu.locator('.context-item').first()).toHaveText('All style options');
+    await expect(menu).toContainText('Duplicate');
+    await expect(menu).toContainText('Bring to front');
+    await menu.locator('.context-item', { hasText: 'Duplicate' }).tap();
+    await expect.poll(async () => (await savedDrawings(app)).filter((d) => d.type === 'trend').length).toBe(2);
+    await bar.locator('.sb-more').tap();
+    await menu.locator('.context-item', { hasText: 'All style options' }).tap();
+    await expect(bar).toHaveClass(/\bexpanded\b/);
+    await expect(bar.locator('.sb-pick').first()).toBeHidden();
+    await expect(bar.locator('.sb-more')).toBeVisible();
+  });
+
   test('bar replay: Replay says to tap a bar; the shell’s own controls play it, change its speed and leave it', async ({ app }) => {
     await tab(app, 'replay').tap();
     await expect(tab(app, 'replay')).toHaveClass(/\bon\b/);
@@ -280,8 +487,7 @@ test.describe('on a phone held sideways', () => {
     await tab(app, 'draw').tap();
     const actions = (await app.locator('#mobileToolActions').boundingBox())!;
     const tray = (await app.locator('#mobileTools').boundingBox())!;
-    const chart = await chartBox(app);
-    expect(actions.y).toBeGreaterThanOrEqual(chart.y + chart.height);
+    expect(actions.y).toBeGreaterThanOrEqual(tray.y);
     expect(actions.y + actions.height).toBeLessThanOrEqual(tray.y + tray.height);
     await app.locator('#mobileToolActions .m-magnet').tap();
     await expect(app.locator('#mobileToolActions .m-magnet')).toHaveAttribute('aria-pressed', 'true');

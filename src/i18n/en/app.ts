@@ -46,6 +46,7 @@ export default {
   addAlertAt: 'Add alert at {price}',
   showDrawings: 'Show drawings',
   hideDrawings: 'Hide all drawings',
+  chartMenuAt: 'Chart menu at {price}',
   resetView: 'Reset chart view',
   removeAllDrawings: 'Remove all drawings',
   // chart image

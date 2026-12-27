@@ -4,7 +4,7 @@ import type { ChartType } from '../chart/chartType';
 import type { DrawingManager } from '../drawings/DrawingManager';
 import type { Replay } from '../replay';
 import type { Timeframe } from '../types';
-import type { MenuEntry } from '../ui/contextMenu';
+import type { MoreModel } from './more';
 
 /** The active chart, as the phone shell's header shows it. */
 export interface ShellChart {
@@ -48,6 +48,6 @@ export interface MobileHost {
   /** Starts picking a replay's first bar (or says why it can't), or stops picking. */
   toggleReplay(): void;
   lend(view: LentView): Lent;
-  /** More's entries: the tabs, the data source, the scale, the layout, the image, settings… */
-  moreEntries(): MenuEntry[];
+  /** What More shows now: the tabs, the scale's modes, the data source, the layout, the image, settings… */
+  more(): MoreModel;
 }

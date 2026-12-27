@@ -41,6 +41,7 @@ import {
 } from '../drawings/model';
 import { shownOn } from '../drawings/model';
 import { TF_LABELS, TIMEFRAMES, type Timeframe } from '../types';
+import { menuJustClosedBy, showContextMenu, type MenuEntry } from './contextMenu';
 import { ICONS } from './tools';
 import { t } from '../i18n';
 
@@ -124,7 +125,25 @@ export interface LineAlertHooks {
  * positions, levels for Fibonacci, an alert toggle for lines, and delete.
  * Returns a function that refreshes it; call it whenever the drawings change.
  */
-export function createStyleBar(host: HTMLElement, drawings: DrawingManager, alerts?: LineAlertHooks): () => void {
+export interface StyleBarOptions {
+  /**
+   * The phone's ⋯ (mobile.css shows a short bar there): the drawing's own menu, with `first` at
+   * its top (the bar's other settings), at a point of the page.
+   */
+  drawingMenu?: (d: Drawing, clientX: number, clientY: number, first: MenuEntry[]) => void;
+}
+
+/** The phone's width button: three lines, thin to thick. */
+const WIDTHS_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M4 6h16" stroke-width="1"/><path d="M4 12h16" stroke-width="2"/><path d="M4 18.5h16" stroke-width="3.2"/></svg>';
+/** The phone's line style button: solid, dashed and dotted rows. */
+const STYLES_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16"/><path d="M4 12h16" stroke-dasharray="4 3"/><path d="M4 18h16" stroke-dasharray="0.1 3.4"/></svg>';
+
+const DOTS_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
+
+export function createStyleBar(host: HTMLElement, drawings: DrawingManager, alerts?: LineAlertHooks, options: StyleBarOptions = {}): () => void {
   const bar = document.createElement('div');
   bar.id = 'styleBar';
   bar.className = 'hidden';
@@ -210,12 +229,14 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
 
   // --- color --------------------------------------------------------------
   const colorGroup = group();
+  colorGroup.classList.add('sb-keep');
   const lineColor = swatchButton(colorGroup, t('drawings.color'), 'color');
   const fillColor = swatchButton(colorGroup, t('drawings.fillColor'), 'fillColor');
   fillColor.swatch.classList.add('fill');
 
   // --- position zones ---------------------------------------------------------
   const zoneGroup = group();
+  zoneGroup.classList.add('sb-keep');
   const profitColor = swatchButton(zoneGroup, t('drawings.profitColor'), 'profitColor');
   const lossColor = swatchButton(zoneGroup, t('drawings.lossColor'), 'lossColor');
 
@@ -280,6 +301,7 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
 
   // A highlighter's broad widths, in place of the line widths and styles.
   const thickGroup = group();
+  thickGroup.classList.add('sb-keep');
   const thickButtons = new Map<number, HTMLButtonElement>();
   for (const w of HIGHLIGHTER_WIDTHS) {
     thickButtons.set(w, button(thickGroup, lineIcon(Math.round(w / 2.5)), `${w}px`, () => drawings.setStyle({ width: w })));
@@ -640,13 +662,56 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
   const lockGroup = group();
   const lockButton = button(lockGroup, ICONS.unlock, t('drawings.lock'), () => drawings.toggleLock());
 
+  // --- the phone's short bar (mobile.css): width and line style as one button each ------
+  // The bar shows only color, these, delete and ⋯ there; ⋯ "All style options" shows the rest.
+  const pickGroup = group();
+  pickGroup.classList.add('sb-phone');
+  const pickMenu = (b: HTMLElement, entries: MenuEntry[]) => {
+    const r = b.getBoundingClientRect();
+    showContextMenu(r.left, r.bottom + 4, entries, undefined, { opener: b });
+  };
+  const widthPick = button(pickGroup, WIDTHS_ICON, t('drawings.lineWidth'), () => {
+    if (menuJustClosedBy(widthPick)) return;
+    const now = (withSupport('line') ?? drawings.styleTarget)?.width ?? DEFAULT_WIDTH;
+    pickMenu(widthPick, [{ heading: t('drawings.lineWidth') }, ...LINE_WIDTHS.map((w) => ({ label: `${w}px`, icon: lineIcon(w), checked: w === now, action: () => drawings.setStyle({ width: w }) }))]);
+  });
+  widthPick.classList.add('sb-pick');
+  const stylePick = button(pickGroup, STYLES_ICON, t('drawings.lineStyle'), () => {
+    if (menuJustClosedBy(stylePick)) return;
+    const now = (withSupport('line') ?? drawings.styleTarget)?.lineStyle ?? 'solid';
+    pickMenu(stylePick, [{ heading: t('drawings.lineStyle') }, ...LINE_STYLES.map((st) => ({ label: STYLE_NAMES[st], icon: STYLE_ICONS[st], checked: st === now, action: () => drawings.setStyle({ lineStyle: st }) }))]);
+  });
+  stylePick.classList.add('sb-pick');
+
   // --- delete -----------------------------------------------------------------
   const deleteGroup = group();
+  deleteGroup.classList.add('sb-keep');
   // With the brush on, nothing is selected: the trash deletes the stroke just drawn.
   const deleteButton = button(deleteGroup, ICONS.trash, t('drawings.deleteKey'), () =>
     drawings.styleTarget?.id === TOOL_STYLE_ID ? drawings.deleteLastStroke() : drawings.deleteSelected(),
   );
   deleteButton.classList.add('danger');
+
+  // --- ⋯ (phone): the rest of the bar and the drawing's own menu ----------------------------
+  const moreGroup = group();
+  moreGroup.classList.add('sb-phone');
+  const moreButton = button(moreGroup, DOTS_ICON, t('drawings.more'), () => {
+    const d = drawings.styleTarget;
+    if (!d || d.id === TOOL_STYLE_ID || menuJustClosedBy(moreButton)) return;
+    const r = moreButton.getBoundingClientRect();
+    const expanded = bar.classList.contains('expanded');
+    options.drawingMenu?.(d, r.left, r.bottom + 4, [
+      {
+        label: t(expanded ? 'drawings.fewerStyleOptions' : 'drawings.allStyleOptions'),
+        icon: ICONS.settings,
+        action: () => {
+          bar.classList.toggle('expanded', !expanded);
+          bar.scrollLeft = 0;
+        },
+      },
+    ]);
+  });
+  moreButton.classList.add('sb-more');
 
   // --- closing popovers ---------------------------------------------------------
   function closePopovers(): void {
@@ -677,10 +742,15 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     if (!bar.contains(e.target as Node)) closePopovers();
   });
 
+  let shownFor = '';
   return () => {
     const targets = drawings.styleTargets;
     const d = targets[0] ?? null;
     bar.classList.toggle('hidden', !d);
+    // Another drawing (or none): the phone's bar is short again.
+    const key = targets.map((x) => x.id).join();
+    if (key !== shownFor) bar.classList.remove('expanded');
+    shownFor = key;
     if (!d) {
       closePopovers();
       return;
@@ -727,6 +797,8 @@ export function createStyleBar(host: HTMLElement, drawings: DrawingManager, aler
     if (!vwap) bandsMenu.classList.add('hidden');
     else for (const [k, box] of bandChecks) box.checked = (vwap.bands ?? []).includes(k);
     lineStyleGroup.classList.toggle('hidden', !support.line);
+    pickGroup.classList.toggle('hidden', !support.line);
+    moreGroup.classList.toggle('hidden', toolMode || !options.drawingMenu);
     fibGroup.classList.toggle('hidden', !support.fib);
     const rects = targets.filter((t) => t.type === 'rect');
     midGroup.classList.toggle('hidden', rects.length === 0);

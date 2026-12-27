@@ -1,3 +1,5 @@
+import { outsideTapOnlyCloses, pressLayer, type PressLayer } from './pressLayer';
+
 export interface MenuItem {
   label: string;
   /** Shown on the right, e.g. "⌘D" (left out on a touch screen). */
@@ -60,7 +62,7 @@ export interface MenuHeading {
 export type MenuEntry = MenuItem | MenuHeading | null;
 
 let menu: HTMLDivElement | null = null;
-let backdrop: HTMLDivElement | null = null;
+let backdrop: PressLayer | null = null;
 let onClose: (() => void) | null = null;
 /** The button the open menu came from, if it said (MenuOptions.opener). */
 let opener: Element | null = null;
@@ -77,10 +79,11 @@ export function menuJustClosedBy(el: Element): boolean {
   return !!press && press.opener === el && performance.now() - press.at < 600 && el.contains(press.target as Node);
 }
 
-function close(keepBackdrop = false): void {
+function close(): void {
   menu?.remove();
   menu = null;
-  if (!keepBackdrop) backdrop?.remove();
+  // A press on the layer keeps it until that press is over (pressLayer.ts).
+  backdrop?.remove();
   backdrop = null;
   const fn = onClose;
   onClose = null;
@@ -97,7 +100,7 @@ function listen(): void {
   document.addEventListener(
     'pointerdown',
     (e) => {
-      if (menu && e.target !== backdrop && !menu.contains(e.target as Node)) {
+      if (menu && !backdrop?.el.contains(e.target as Node) && !menu.contains(e.target as Node)) {
         closedByPress = { opener, target: e.target, at: performance.now() };
         close();
       }
@@ -126,7 +129,7 @@ interface MenuOptions {
   /**
    * For a menu opened over another popup (e.g. the symbol search): a click outside only closes
    * the menu and does nothing else, so the popup under it stays open and nothing under the
-   * mouse is clicked.
+   * mouse is clicked. Always so on a touch screen and in the phone shell (pressLayer.ts).
    */
   layered?: boolean;
   /** The button that opened the menu: a press on it closes the menu (see menuJustClosedBy). */
@@ -141,23 +144,11 @@ export function showContextMenu(clientX: number, clientY: number, entries: MenuE
   close();
   onClose = closed ?? null;
   opener = options.opener ?? null;
-  if (options.layered) {
-    // A see-through layer over the page takes the click; cancelling its mousedown keeps the
-    // focus where it is (the search box stays focused, so its window stays open).
-    backdrop = document.createElement('div');
-    backdrop.className = 'context-backdrop';
-    backdrop.addEventListener('mousedown', (e) => e.preventDefault());
-    const layer = backdrop;
-    layer.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-      close(true);
-      // The layer stays until the press is over, so the rest of this click lands on it too.
-      const done = () => setTimeout(() => layer.remove(), 0);
-      window.addEventListener('pointerup', done, { once: true });
-      window.addEventListener('pointercancel', done, { once: true });
-    });
-    backdrop.addEventListener('contextmenu', (e) => e.preventDefault());
-    document.body.append(backdrop);
+  if (options.layered || outsideTapOnlyCloses()) {
+    // A see-through layer over the page takes the press, which closes the menu and lands
+    // nowhere else; cancelling it keeps the focus where it is (the search box stays focused,
+    // so its window stays open).
+    backdrop = pressLayer('context-backdrop', () => close());
   }
   menu = document.createElement('div');
   menu.className = 'context-menu' + (options.className ? ` ${options.className}` : '');

@@ -89,11 +89,12 @@ export function createToolTray(host: MobileHost): { el: HTMLElement; actions: HT
   const actions = document.createElement('div');
   actions.id = 'mobileToolActions';
   actions.className = 'm-float';
-  const action = (cls: string, icon: string, label: string, act: () => void, withText = false): HTMLButtonElement => {
+  // Icons only: a small pill that keeps out of the chart's way (maintainer, 2026-12-27).
+  const action = (cls: string, icon: string, label: string, act: () => void): HTMLButtonElement => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = cls;
-    b.innerHTML = icon + (withText ? `<span>${label}</span>` : '');
+    b.innerHTML = icon;
     b.setAttribute('aria-label', label);
     b.addEventListener('click', act);
     actions.append(b);
@@ -104,7 +105,7 @@ export function createToolTray(host: MobileHost): { el: HTMLElement; actions: HT
     settings.magnet = drawings.magnetOn;
     saveSettings();
     sync();
-  }, true);
+  });
   const undo = action('m-undo', ICONS.undo, t('page.undoShort'), () => drawings.undo());
   const redo = action('m-redo', ICONS.redo, t('page.redoShort'), () => drawings.redo());
 

@@ -45,6 +45,7 @@ export default {
   addAlertAt: '{price} fiyatına alarm ekle',
   showDrawings: 'Çizimleri göster',
   hideDrawings: 'Tüm çizimleri gizle',
+  chartMenuAt: '{price} için grafik menüsü',
   resetView: 'Grafik görünümünü sıfırla',
   removeAllDrawings: 'Tüm çizimleri kaldır',
   imageFailed: 'Görüntü oluşturulamadı.',

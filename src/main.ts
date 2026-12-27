@@ -71,6 +71,7 @@ import { setupGlassTop } from './layout/glassTop';
 import { setupScrollbars } from './ui/scrollbars';
 import { setupMobileMode } from './mobile/mode';
 import type { MobileHost } from './mobile/host';
+import type { MoreModel } from './mobile/more';
 import type { MobileShell } from './mobile/shell';
 
 // This file puts the app together: the chart panels (src/layout/ChartPanel.ts: one chart each,
@@ -524,11 +525,17 @@ const alertsPanel = createAlertsPanel({
   },
 });
 
-const syncStyleBar = createStyleBar(chartWrap, drawings, {
-  supports: (d) => ALERTABLE.includes(d.type),
-  has: (id) => active.chartAlerts.hasActive(id),
-  toggle: (d) => active.chartAlerts.toggleOnDrawing(d),
-});
+const syncStyleBar = createStyleBar(
+  chartWrap,
+  drawings,
+  {
+    supports: (d) => ALERTABLE.includes(d.type),
+    has: (id) => active.chartAlerts.hasActive(id),
+    toggle: (d) => active.chartAlerts.toggleOnDrawing(d),
+  },
+  // The phone's ⋯: the drawing's own menu (a finger has no right-click).
+  { drawingMenu: (d, x, y, first) => active.chartMenu.openDrawing(d, x, y, first) },
+);
 makeDraggable($('styleBar'), chartWrap, 'chartdesk:styleBarPos');
 
 const keepBarsClear = keepBarsClearOfLegend(chartWrap, () => active.legendEl, [$('styleBar'), document.getElementById('replayHint'), document.getElementById('orderTicket')]);
@@ -965,50 +972,47 @@ const mobileHost: MobileHost = {
       },
     };
   },
-  moreEntries,
+  more: moreModel,
 };
 
-/** The phone shell's More: the tabs, the data source, the scale, the layout and what else the top bar holds. */
-function moreEntries(): MenuEntry[] {
-  const mark = (on: boolean) => (on ? ICONS.check : ICONS.blank);
+/** The phone shell's More: the tabs, vol / log / auto, and the rest of the top bar as an icon grid. */
+function moreModel(): MoreModel {
   const fullscreenOk = !!(document.fullscreenEnabled ?? (document as Document & { webkitFullscreenEnabled?: boolean }).webkitFullscreenEnabled);
-  const scale = (on: boolean, label: string, act: () => void): MenuEntry => ({
+  const scale = (id: 'volume' | 'log' | 'auto', label: string, title: string, on: boolean, act: () => void) => ({
+    id,
     label,
-    icon: mark(on),
-    checked: on,
-    action: () => {
+    title,
+    on,
+    toggle: () => {
       act();
       syncScaleModes();
     },
   });
-  return [
-    { heading: t('page.tabs') },
-    ...tabs.tabs.map((tab) => ({
-      label: `${tab.symbol || t('watchlist.newChart')} · ${TF_LABELS[tab.timeframe]}`,
-      icon: mark(tab.id === tabs.active),
-      checked: tab.id === tabs.active,
-      action: () => setTabs({ ...tabs, active: tab.id }),
-    })),
-    { label: t('watchlist.newTab'), icon: ICONS.add, action: newTab },
-    { label: t('watchlist.closeTab'), icon: ICONS.close, disabled: tabs.tabs.length < 2, action: () => setTabs(closeTab(tabs, tabs.active)) },
-    null,
-    { label: t('page.dataSource'), icon: ICONS.blank, value: shortSourceName(active.provider.id), action: () => showContextMenu(0, 0, sourceEntries()) },
-    scale(active.cc.appearance.showVolume, t('page.scaleVolume'), () => {
-      applyAppearance({ ...active.cc.appearance, showVolume: !active.cc.appearance.showVolume });
-      settingsDialog.sync();
-    }),
-    scale(active.cc.isLogScale(), t('page.scaleLog'), () => active.controls.toggleLogScale()),
-    scale(active.cc.isAutoScale(), t('page.scaleAuto'), () => active.controls.toggleAutoScale()),
-    null,
-    { label: t('app.layout'), icon: LAYOUT_ICONS[layout.kind], value: LAYOUT_NAMES[layout.kind], action: () => showContextMenu(0, 0, layoutEntries()) },
-    { label: t('page.drawingsOnSymbol'), icon: ICONS.layers, action: () => showLentView('drawings', t('page.drawingsOnSymbol')) },
-    { label: t('page.tradesInReplay'), icon: ICONS.trades, action: () => showLentView('trades', t('page.tradesInReplay')) },
-    { label: t('page.chartImage'), icon: ICONS.camera, action: () => showContextMenu(0, 0, [{ heading: t('page.chartImage') }, ...snapshotEntries()]) },
-    ...(fullscreenOk ? [{ label: t('page.fullScreen'), icon: ICONS.fullscreen, action: () => fullscreen.toggle() }] : []),
-    null,
-    { label: t('page.settings'), icon: ICONS.settings, action: () => settingsDialog.open() },
-    { label: t('page.about'), icon: ICONS.info, action: () => $('about').click() },
-  ];
+  const source = shortSourceName(active.provider.id);
+  return {
+    tabs: tabs.tabs.map((tab) => ({ id: tab.id, providerId: tab.provider, symbol: tab.symbol, timeframe: TF_LABELS[tab.timeframe], active: tab.id === tabs.active })),
+    selectTab: (id) => setTabs({ ...tabs, active: id }),
+    closeTab: (id) => setTabs(closeTab(tabs, id)),
+    newTab,
+    scales: [
+      scale('volume', 'vol', t('page.scaleVolume'), active.cc.appearance.showVolume, () => {
+        applyAppearance({ ...active.cc.appearance, showVolume: !active.cc.appearance.showVolume });
+        settingsDialog.sync();
+      }),
+      scale('log', 'log', t('page.scaleLog'), active.cc.isLogScale(), () => active.controls.toggleLogScale()),
+      scale('auto', 'auto', t('page.scaleAuto'), active.cc.isAutoScale(), () => active.controls.toggleAutoScale()),
+    ],
+    tiles: [
+      { id: 'source', icon: ICONS.source, label: source, title: `${t('page.dataSource')}: ${source}`, action: () => showContextMenu(0, 0, sourceEntries()) },
+      { id: 'layout', icon: LAYOUT_ICONS[layout.kind], label: t('app.layout'), title: `${t('app.layout')}: ${LAYOUT_NAMES[layout.kind]}`, action: () => showContextMenu(0, 0, layoutEntries()) },
+      { id: 'drawings', icon: ICONS.layers, label: t('page.moreDrawings'), title: t('page.drawingsOnSymbol'), action: () => showLentView('drawings', t('page.drawingsOnSymbol')) },
+      { id: 'trades', icon: ICONS.trades, label: t('page.moreTrades'), title: t('page.tradesInReplay'), action: () => showLentView('trades', t('page.tradesInReplay')) },
+      { id: 'image', icon: ICONS.camera, label: t('page.moreImage'), title: t('page.chartImage'), action: () => showContextMenu(0, 0, [{ heading: t('page.chartImage') }, ...snapshotEntries()]) },
+      ...(fullscreenOk ? [{ id: 'fullscreen', icon: ICONS.fullscreen, label: t('page.fullScreen'), action: () => fullscreen.toggle() }] : []),
+      { id: 'settings', icon: ICONS.settings, label: t('page.settings'), action: () => settingsDialog.open() },
+      { id: 'about', icon: ICONS.info, label: t('page.about'), action: () => $('about').click() },
+    ],
+  };
 }
 
 /** The data sources, for the phone shell (its header leaves the source out). */
@@ -1045,6 +1049,7 @@ function syncMobile(on: boolean): void {
   void import('./mobile/shell').then(({ createMobileShell }) => {
     mobileShell = createMobileShell(mobileHost);
     mobileShell.setOn(mobile.on);
+    requestAnimationFrame(syncGlassTop);
   });
 }
 mobile.onChange(syncMobile);
@@ -1058,7 +1063,11 @@ installTooltips();
 renderTabs(tabs);
 arrangePanels();
 // The charts run under the glass tab strip and top bar.
-setupGlassTop($<HTMLElement>('top'), chartWrap, panels);
+const syncGlassTop = setupGlassTop($<HTMLElement>('top'), chartWrap, panels, () =>
+  // The phone shell: its charts run under its glass header (maintainer, 2026-12-27).
+  mobile.on ? document.getElementById('mobileHeader') : $<HTMLElement>('top'),
+);
+mobile.onChange(() => requestAnimationFrame(syncGlassTop));
 syncProviderUi();
 syncTimeframeUi(active.timeframe);
 for (const p of panels) p.drawings.setTool('cursor');

@@ -16,6 +16,18 @@
   and the page is pinned to the screen, so nothing can slide it aside. Held sideways, a phone
   keeps it with slimmer bars and icon-only tabs; a tablet held sideways keeps the desktop layout,
   used by finger. The desktop app never shows it, and a desktop browser never loads it.
+- **Phones, polished** (after a first try on an iPhone): a tap outside an open menu, sheet or
+  search only closes it, and never reaches the chart, tab or button under it. The keyboard opens
+  only when you tap a text box itself (the text tools still ask for one), and the symbol search
+  ends above the keyboard instead of under it. Bars and buttons are the desktop app's glass. The
+  chart runs up under the glass header, as on the desktop, and the Draw tray floats over its lower
+  part, so opening it no longer rescales the chart. More is a sheet: your tabs as cards (tap one
+  to switch, × to close, + for a new one), vol / log / auto in one row and the rest as a grid of
+  icons. The magnet, undo and redo are a small pill of icons at the chart's top right. A long press
+  on the chart puts dashed crosshair lines right under the finger, with the price and time on the
+  scales; drag to move them, tap to take them away, and a + beside the price opens the chart's
+  menu with "Add alert at" that price first. A selected drawing's style bar fits a phone: color,
+  width, line style, delete and ⋯ for the drawing's menu and the rest of its style options.
 - **Drawing with a finger**, as in TradingView's app, on phones and tablets: with a tool on, its
   crosshair sits a little above the finger, so the finger never hides where the point goes; lift
   it to place the point. The brush draws above the finger too. With the cursor, a tap selects a

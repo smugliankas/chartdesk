@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { pressLayer } from '../ui/pressLayer';
 import { ICONS } from '../ui/tools';
 
 export interface SheetOptions {
@@ -6,9 +7,10 @@ export interface SheetOptions {
   content: HTMLElement;
   /**
    * `dock`: over the chart's lower part, just above the tab bar, which stays (the watchlist, the
-   * alerts: the chart above stays in sight); `full`: over everything up to the top, the page dimmed.
+   * alerts: the chart above stays in sight); `full`: over everything up to the top, the page dimmed;
+   * `fit`: from the screen's bottom, as tall as its content (More), the page dimmed.
    */
-  size: 'dock' | 'full';
+  size: 'dock' | 'full' | 'fit';
   /** A class for the sheet's own look. */
   className?: string;
   /** Called once it has closed, however (its ×, a swipe down, Esc, another sheet opening). */
@@ -37,12 +39,10 @@ export function closeSheet(): void {
 
 /**
  * A sheet from the bottom of the phone shell, with a handle, a title and ×: one at a time
- * (opening one closes the other). Its content scrolls inside it.
+ * (opening one closes the other). Its content scrolls inside it. A press outside it only closes it.
  */
 export function openSheet(opts: SheetOptions): Sheet {
   closeSheet();
-  const shade = document.createElement('div');
-  shade.className = 'm-shade';
   const el = document.createElement('section');
   el.className = `m-sheet ${opts.size}` + (opts.className ? ` ${opts.className}` : '');
   el.setAttribute('role', 'dialog');
@@ -63,7 +63,9 @@ export function openSheet(opts: SheetOptions): Sheet {
   body.className = 'm-sheet-body';
   body.append(opts.content);
   el.append(head, body);
-  if (opts.size === 'full') document.body.append(shade);
+  // A press outside only closes it, and goes no further (ui/pressLayer.ts): for a dock sheet the
+  // layer is clear and leaves the tab bar out (its tabs switch sheets); for a full one it dims the page.
+  const shade = pressLayer(`m-shade ${opts.size === 'dock' ? 'dock' : 'full'}`, () => close());
   document.body.append(el);
 
   let closed = false;
@@ -83,7 +85,6 @@ export function openSheet(opts: SheetOptions): Sheet {
   current = { sheet, size: opts.size };
 
   x.addEventListener('click', close);
-  shade.addEventListener('click', close);
   window.addEventListener('keydown', onKey);
 
   // Swiped down by its top: it follows the finger, and goes once pulled far enough.

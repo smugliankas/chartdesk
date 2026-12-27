@@ -4,7 +4,7 @@ import { aimPoint, isTap, TOUCH_REACH } from './touchAim';
 type Gesture =
   | { kind: 'aim' | 'stroke'; id: number; at: { x: number; y: number } }
   | { kind: 'drag'; id: number; dx: number; dy: number }
-  | { kind: 'tap'; id: number; start: { x: number; y: number }; t0: number; target: EventTarget | null; plain: boolean };
+  | { kind: 'tap'; id: number; start: { x: number; y: number }; t0: number; target: EventTarget | null; plain: boolean; inspect?: boolean };
 
 /**
  * Drawing with a finger on one chart (see touchAim.ts):
@@ -25,6 +25,11 @@ export function attachTouchDrawing(
   aim: (p: { x: number; y: number } | null) => void,
   /** False while something else takes the chart's taps (a replay's start bar being picked). */
   enabled: () => boolean = () => true,
+  /**
+   * Whether a long press's crosshair shows (ui/touchCrosshair.ts): the chart then moves it with
+   * the finger, and a tap only takes it away.
+   */
+  inspecting: () => boolean = () => false,
 ): void {
   let g: Gesture | null = null;
 
@@ -67,6 +72,11 @@ export function attachTouchDrawing(
       // Something else takes the chart's taps now: a tap is only sent on as a click.
       if (!enabled()) {
         g = { ...tap, plain: true };
+        return;
+      }
+      // The long press's crosshair: the chart moves it, a tap takes it away (end() sends nothing).
+      if (inspecting() && !drawings.aimsWithTouch) {
+        g = { ...tap, plain: true, inspect: true };
         return;
       }
       if (drawings.aimsWithTouch) {
@@ -127,6 +137,11 @@ export function attachTouchDrawing(
       const t = find(e.changedTouches, now.id)!;
       const p = local(t);
       if (cancelled || !isTap(now.start, p, performance.now() - now.t0)) return;
+      // A long press that put the crosshair up, or the tap that takes it away: nothing more.
+      if (inspecting() || now.inspect) {
+        if (e.cancelable) e.preventDefault();
+        return;
+      }
       // The browser makes no mouse click of it (the chart cancels its touches): on a drawing
       // the tap selects it, with a finger's reach; elsewhere it is sent on as a click there
       // (taking the selection away, picking a replay's start bar…).

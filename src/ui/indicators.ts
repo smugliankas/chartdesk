@@ -5,6 +5,7 @@ import { PERIOD_NAMES, type LevelDef, type LevelLineStyle } from '../indicators/
 import { convertTime, sessionZones, type SessionDef } from '../indicators/sessions';
 import type { SessionLabelAlign, SessionLabelPlace } from '../indicators/model';
 import { groupName, INDICATOR_COLORS, INDICATOR_GROUPS, INDICATOR_KINDS, INDICATORS, type IndicatorGroup, type IndicatorKind, indicatorTitle, macdBarColor, maLineName, NUMBER_DEFAULTS, NUMBER_RANGES, type IndicatorConfig, type MaLine } from '../indicators/model';
+import { outsideTapOnlyCloses, pressLayer, shieldRestOfPress, type PressLayer } from './pressLayer';
 import { enhanceSelect } from './selectMenu';
 import { ICONS } from './tools';
 import { searchFold, t } from '../i18n';
@@ -64,7 +65,7 @@ export function setupIndicatorsDialog(opts: {
       group = g;
       search.value = '';
       filter();
-      search.focus();
+      if (!document.documentElement.classList.contains('touch')) search.focus();
     });
     groupsNav.append(b);
   }
@@ -137,6 +138,12 @@ export function setupIndicatorsDialog(opts: {
   });
   dialog.addEventListener('mousedown', (e) => {
     if (e.target === dialog) closeMenu();
+  });
+  // A tap beside it only closes it (pressLayer.ts).
+  dialog.addEventListener('pointerdown', (e) => {
+    if (e.target !== dialog || !outsideTapOnlyCloses()) return;
+    closeMenu();
+    shieldRestOfPress();
   });
 
   const syncCounts = () => {
@@ -350,10 +357,14 @@ export function setupIndicatorLegend(opts: {
   panel.addEventListener('mousedown', (e) => e.stopPropagation());
   host.append(panel);
   let settingsFor: string | null = null;
+  /** On a touch screen: a layer under the panel, so a tap on the chart only closes it (pressLayer.ts). */
+  let shade: PressLayer | null = null;
 
   function closeSettings(): void {
     settingsFor = null;
     panel.classList.add('hidden');
+    shade?.remove();
+    shade = null;
   }
 
   function placeSettings(): void {
@@ -374,6 +385,10 @@ export function setupIndicatorLegend(opts: {
     if (!config) return;
     if (settingsFor === id) return closeSettings();
     settingsFor = id;
+    if (!shade && outsideTapOnlyCloses()) {
+      shade = pressLayer('indicator-settings-shade', closeSettings);
+      panel.before(shade.el);
+    }
     const info = INDICATORS[config.kind];
     panel.replaceChildren();
 
@@ -815,7 +830,11 @@ export function setupIndicatorLegend(opts: {
   document.addEventListener('pointerdown', (e) => {
     const t = e.target as Node;
     // The select's own list is outside the panel, in the page.
-    if (settingsFor && !panel.contains(t) && !(t as Element).closest?.('.select-menu, .indicator-row')) closeSettings();
+    if (settingsFor && !panel.contains(t) && !(t as Element).closest?.('.select-menu, .indicator-row, .press-layer')) {
+      closeSettings();
+      // The phone shell's header and tab bar lie outside the chart's layer: the tap ends here too.
+      if (outsideTapOnlyCloses()) shieldRestOfPress();
+    }
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeSettings();

@@ -6,6 +6,7 @@ import { changeOver, closesSince, sparkPoints, WINDOW_BARS, WINDOWS, type MoverW
 import { MOVERS_PER_SOURCE, type Market, type MarketData } from '../search/marketData';
 import { locale, t, type Key } from '../i18n';
 import type { WatchItem } from './watchlistModel';
+import { outsideTapOnlyCloses, shieldRestOfPress } from './pressLayer';
 import { symbolCase, upperCaseTyping } from './upperCaseInput';
 import { starIcon } from './contextMenu';
 import { ICONS } from './tools';
@@ -744,8 +745,12 @@ export function createSymbolSheet(o: Options): { open: (text?: string) => void; 
     renderChips();
     renderBrowse();
     loadLists();
-    input.focus();
-    input.setSelectionRange(text.length, text.length);
+    // A finger browses first: the keyboard comes only when the box itself is tapped (it would
+    // cover half the list). A letter typed on the chart has a keyboard already.
+    if (!document.documentElement.classList.contains('touch') || text) {
+      input.focus();
+      input.setSelectionRange(text.length, text.length);
+    }
     refresh();
   }
 
@@ -784,7 +789,13 @@ export function createSymbolSheet(o: Options): { open: (text?: string) => void; 
       close();
     }
   });
-  // A press outside the sheet closes it (one on a menu it opened, the watchlist's section menu, doesn't).
+  // A press outside the sheet closes it (one on a menu it opened, the watchlist's section menu,
+  // doesn't). On a touch screen the tap ends there: nothing under it gets the rest (pressLayer.ts).
+  overlay.addEventListener('pointerdown', (e) => {
+    if (e.target !== overlay || !outsideTapOnlyCloses()) return;
+    close();
+    shieldRestOfPress();
+  });
   overlay.addEventListener('mousedown', (e) => {
     if (e.target === overlay) {
       e.preventDefault();

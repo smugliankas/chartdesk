@@ -20,9 +20,10 @@ import { onWake } from '../providers/wake';
 import type { Replay } from '../replay';
 import { TF_LABELS, TF_SECONDS, type Candle, type Timeframe } from '../types';
 import { setupChartControls, type ChartControls } from '../ui/chartControls';
-import { setupChartMenu } from '../ui/chartMenu';
+import { setupChartMenu, type ChartMenu } from '../ui/chartMenu';
 import type { MenuEntry } from '../ui/contextMenu';
 import { setupCrosshair } from '../ui/crosshair';
+import { setupTouchCrosshair, type TouchCrosshair } from '../ui/touchCrosshair';
 import { attachTouchDrawing } from '../drawings/touchDrawing';
 import { setupIndicatorLegend } from '../ui/indicators';
 import type { PanelChart } from './layouts';
@@ -101,6 +102,9 @@ export class ChartPanel {
    */
   private dataAt = 0;
   private readonly crosshair: ReturnType<typeof setupCrosshair>;
+  private readonly touchCrosshair: TouchCrosshair;
+  /** The chart's right-click menu (also the finger crosshair's "+" and the phone style bar's ⋯). */
+  readonly chartMenu: ChartMenu;
   /** Only the active panel's messages reach the status line (and every panel's errors). */
   private readonly status: StatusLine;
 
@@ -207,7 +211,7 @@ export class ChartPanel {
       addAlertAt: (price) => this.chartAlerts.addAt(price),
       overOtherLine: (y) => host.overTradeLine(this, y),
     });
-    setupChartMenu({
+    const chartMenu = setupChartMenu({
       chartEl: this.chartEl,
       cc: this.cc,
       drawings: this.drawings,
@@ -217,7 +221,16 @@ export class ChartPanel {
       viewChanged: () => this.controls.sync(),
       drawingEntries: (d) => host.drawingEntries(this, d),
     });
+    this.chartMenu = chartMenu;
     this.crosshair = setupCrosshair(this.cc, this.chartEl, this.el);
+    // A long press: the crosshair lines under the finger, with a "+" for the chart's menu.
+    this.touchCrosshair = setupTouchCrosshair({
+      wrap: this.el,
+      chartEl: this.chartEl,
+      cc: this.cc,
+      lines: (x, y) => this.crosshair.showAt(x, y),
+      openMenu: (x, y, price) => chartMenu.openAt(x, y, price),
+    });
     // A finger draws with the tool's point above it, the crosshair there (drawings/touchAim.ts).
     attachTouchDrawing(
       this.chartEl,
@@ -225,6 +238,7 @@ export class ChartPanel {
       () => this.cc.paneSize(),
       (p) => this.showAim(p),
       () => !host.replayOn(this)?.isSelecting,
+      () => this.touchCrosshair.shown,
     );
     this.el.addEventListener('pointerleave', () => host.crosshairMoved(this, null, null));
 
@@ -247,8 +261,11 @@ export class ChartPanel {
       else if (!param.point) this.mouseY = null;
       const y = this.mouseY;
       this.crosshairPrice = y === null ? null : this.cc.yToPrice(y);
-      // The bell follows this panel's own mouse only (another panel's moves would keep it from hiding).
-      if (!this.syncing) this.priceAlertButton.place(y);
+      // A finger's long press (the library's tracking mode): our lines under it.
+      if (fromMouse || !param.point) this.touchCrosshair.follow(param.point ?? null, param.paneIndex ?? 0);
+      // The bell follows this panel's own mouse only (another panel's moves would keep it from
+      // hiding); a finger's crosshair has its "+" instead.
+      if (!this.syncing) this.priceAlertButton.place(this.touchCrosshair.shown ? null : y);
       if (fromMouse) {
         this.cc.endSyncedCrosshair();
         // The time under the mouse, also right of the last bar (where there is no bar yet).

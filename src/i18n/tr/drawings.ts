@@ -155,4 +155,9 @@ export default {
   hideFavorites: 'Favori araçları gizle',
   noFavorites: 'Favori araçlar: el altında olsun diye araç menülerinde bir aracı yıldızlayın',
   favoritesBar: 'Favori araçlar',
+  lineWidth: 'Çizgi kalınlığı',
+  lineStyle: 'Çizgi stili',
+  more: 'Diğer',
+  allStyleOptions: 'Tüm stil seçenekleri',
+  fewerStyleOptions: 'Daha az stil seçeneği',
 } satisfies Dict<typeof en>;

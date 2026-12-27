@@ -1234,6 +1234,11 @@ body .window-close:hover:not(:disabled) {
   padding: 0 3px;
 }
 
+/* The phone's short bar has groups of its own (mobile.css shows them). */
+#styleBar > .sb-phone {
+  display: none;
+}
+
 /* Separators only between groups that are shown. */
 .sb-group:not(.hidden) ~ .sb-group:not(.hidden) {
   border-left: 1px solid var(--border);
@@ -1871,6 +1876,34 @@ button.link:hover:not(:disabled) {
 .price-alert.open {
   border-color: var(--accent);
   color: var(--accent);
+}
+
+/* The "+" beside the price label of a finger's crosshair (ui/touchCrosshair.ts): the chart's menu at that price. */
+.touch-plus {
+  position: absolute;
+  z-index: 4;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--glass-line);
+  border-radius: 50%;
+  background: var(--glass-menu);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+/* A finger's reach around it. */
+.touch-plus::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+}
+
+.touch-plus svg {
+  width: 16px;
+  height: 16px;
 }
 
 #chartWrap .chart-panel.over-alert-button canvas {
@@ -2655,10 +2688,22 @@ body.light #tooltip {
 
 /* --- Right-click menu ------------------------------------------------------------- */
 
-/* Under a menu opened over another popup: takes the click that closes the menu. */
-.context-backdrop {
+/* A see-through layer that takes a press outside a popup (ui/pressLayer.ts): over everything
+   for the rest of a press that closed one. */
+.press-layer {
   position: fixed;
   inset: 0;
+  z-index: 1000;
+}
+
+/* Under an indicator's settings on a touch screen, in the chart panel: a tap on the chart only closes them. */
+.press-layer.indicator-settings-shade {
+  position: absolute;
+  z-index: 39;
+}
+
+/* Under a menu opened over another popup, or any menu on a touch screen: takes the press that closes it. */
+.press-layer.context-backdrop {
   z-index: 94;
 }
 
@@ -5848,6 +5893,13 @@ html.mobile #replayHint {
 /* A finger: no grey flash on a tap, no zoom on a double tap, no pull-to-refresh over the chart. */
 html.touch {
   -webkit-tap-highlight-color: transparent;
+}
+
+/* A long press on the chart is its crosshair: no text selection or callout of the page's own. */
+html.touch .chart-panel {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 html.touch body {

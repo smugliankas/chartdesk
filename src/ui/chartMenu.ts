@@ -20,41 +20,38 @@ interface ChartMenuOptions {
   drawingEntries?: (d: Drawing) => MenuEntry[];
 }
 
+export interface ChartMenu {
+  /** The chart's own menu at a point of the page, for a price (the finger's crosshair "+": touchCrosshair.ts). */
+  openAt(clientX: number, clientY: number, price: number | null): void;
+  /** A drawing's own menu (copy, lock, front/back, alert, delete): the phone's style bar's ⋯. */
+  openDrawing(d: Drawing, clientX: number, clientY: number, first?: MenuEntry[]): void;
+}
+
 /** The right-click menu: a drawing's own menu over a drawing, the chart's menu elsewhere. */
-export function setupChartMenu({ chartEl, cc, drawings, alerts, live, confirmClearAll, viewChanged, drawingEntries }: ChartMenuOptions): void {
-  chartEl.addEventListener('contextmenu', (e) => {
-    e.preventDefault();
-    // Mid-drawing a right-click does nothing: the drawing goes on (as in TradingView).
-    if (drawings.isBusy) return;
-    const { clientX, clientY } = e;
-    const d = drawings.currentTool === 'cursor' ? drawings.selectAt(clientX, clientY) : null;
-
-    if (d) {
-      const extra = drawingEntries?.(d) ?? [];
-      const entries: MenuEntry[] = [
-        ...extra,
-        ...(extra.length ? [null] : []),
-        { label: t('app.duplicate'), shortcut: `${MOD}D`, action: () => drawings.duplicateSelected() },
-        { label: t('app.copy'), shortcut: `${MOD}C`, action: () => drawings.copySelected() },
-        { label: t(d.locked ? 'app.unlock' : 'app.lock'), action: () => drawings.toggleLock(d.id) },
-        null,
-        { label: t('app.bringToFront'), action: () => drawings.bringToFront(d.id) },
-        { label: t('app.sendToBack'), action: () => drawings.sendToBack(d.id) },
-      ];
-      if (ALERTABLE.includes(d.type)) {
-        entries.push(null, {
-          label: t(alerts.hasActive(d.id) ? 'app.removeAlert' : d.type === 'rect' ? 'app.addAlertOnZone' : 'app.addAlertOnLine'),
-          disabled: !live(),
-          action: () => alerts.toggleOnDrawing(d),
-        });
-      }
-      entries.push(null, { label: t('app.delete'), shortcut: 'Del', danger: true, action: () => drawings.deleteSelected() });
-      showContextMenu(clientX, clientY, entries);
-      return;
+export function setupChartMenu({ chartEl, cc, drawings, alerts, live, confirmClearAll, viewChanged, drawingEntries }: ChartMenuOptions): ChartMenu {
+  const openDrawing = (d: Drawing, clientX: number, clientY: number, first: MenuEntry[] = []): void => {
+    const extra = [...first, ...(drawingEntries?.(d) ?? [])];
+    const entries: MenuEntry[] = [
+      ...extra,
+      ...(extra.length ? [null] : []),
+      { label: t('app.duplicate'), shortcut: `${MOD}D`, action: () => drawings.duplicateSelected() },
+      { label: t('app.copy'), shortcut: `${MOD}C`, action: () => drawings.copySelected() },
+      { label: t(d.locked ? 'app.unlock' : 'app.lock'), action: () => drawings.toggleLock(d.id) },
+      null,
+      { label: t('app.bringToFront'), action: () => drawings.bringToFront(d.id) },
+      { label: t('app.sendToBack'), action: () => drawings.sendToBack(d.id) },
+    ];
+    if (ALERTABLE.includes(d.type)) {
+      entries.push(null, {
+        label: t(alerts.hasActive(d.id) ? 'app.removeAlert' : d.type === 'rect' ? 'app.addAlertOnZone' : 'app.addAlertOnLine'),
+        disabled: !live(),
+        action: () => alerts.toggleOnDrawing(d),
+      });
     }
-
-    const rect = chartEl.getBoundingClientRect();
-    const price = cc.yToPrice(clientY - rect.top);
+    entries.push(null, { label: t('app.delete'), shortcut: 'Del', danger: true, action: () => drawings.deleteSelected() });
+    showContextMenu(clientX, clientY, entries);
+  };
+  const openAt = (clientX: number, clientY: number, price: number | null): void => {
     showContextMenu(clientX, clientY, [
       {
         label: price === null ? t('app.addAlert') : t('app.addAlertAt', { price: cc.formatPrice(price) }),
@@ -80,5 +77,22 @@ export function setupChartMenu({ chartEl, cc, drawings, alerts, live, confirmCle
         action: () => void confirmClearAll(),
       },
     ]);
+  };
+
+  chartEl.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    // Mid-drawing a right-click does nothing: the drawing goes on (as in TradingView).
+    if (drawings.isBusy) return;
+    const { clientX, clientY } = e;
+    const d = drawings.currentTool === 'cursor' ? drawings.selectAt(clientX, clientY) : null;
+
+    if (d) {
+      openDrawing(d, clientX, clientY);
+      return;
+    }
+
+    const rect = chartEl.getBoundingClientRect();
+    openAt(clientX, clientY, cc.yToPrice(clientY - rect.top));
   });
+  return { openAt, openDrawing };
 }
