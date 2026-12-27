@@ -53,6 +53,10 @@
   15-minute chart with the killzones). The page can be added to the home screen (iOS and
   Android), where it opens without the browser's bars, with our own icon. Tried on Android's
   screen size and Chrome too.
+- **Phones: a floating tab bar.** The bottom bar is a capsule floating over the chart's own
+  color, clear of the screen's sides and bottom, with a fill that slides to the tab that is on.
+  The Draw tray and the replay controls float above it as cards to match. Sideways the capsule
+  is slimmer and shows icons only.
 - **Phones, in motion**: what leaves the screen animates out instead of vanishing: a sheet or a
   menu's card slides down and fades, the dim behind it fades, the Draw tray and the replay
   controls slide down, the symbol search and the indicators fade away; the page itself has

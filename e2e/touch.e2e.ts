@@ -831,6 +831,43 @@ test.describe('on a phone in Turkish', () => {
   });
 });
 
+test.describe('on a phone, the tab bar', () => {
+  test.use(PHONE);
+
+  test('is a capsule floating on the chart’s color, clear of the screen’s sides and bottom; the chart’s time scale ends above it; Draw’s tray is a card over it', async ({ app }) => {
+    const capsule = (await app.locator('#mobileTabs .m-capsule').boundingBox())!;
+    const strip = (await app.locator('#mobileTabs').boundingBox())!;
+    expect(capsule.x).toBeGreaterThanOrEqual(12);
+    expect(393 - (capsule.x + capsule.width)).toBeGreaterThanOrEqual(12);
+    expect(852 - (capsule.y + capsule.height)).toBeGreaterThanOrEqual(10);
+    expect(await app.locator('#mobileTabs .m-capsule').evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius))).toBeGreaterThanOrEqual(capsule.height / 2 - 1);
+    // Around it the chart's own background, not a bar of its own.
+    const colors = await app.evaluate(() => [getComputedStyle(document.getElementById('mobileTabs')!).backgroundColor, getComputedStyle(document.body).getPropertyValue('--chart-bg').trim()]);
+    expect(colors[0]).toBe(await app.evaluate((c) => {
+      const probe = document.createElement('i');
+      probe.style.color = c;
+      document.body.append(probe);
+      const rgb = getComputedStyle(probe).color;
+      probe.remove();
+      return rgb;
+    }, colors[1]));
+    const chart = await chartBox(app);
+    expect(chart.y + chart.height).toBeLessThanOrEqual(strip.y + 1);
+    // The tabs take taps, the one on has the fill under it.
+    await tab(app, 'draw').tap();
+    const tray = (await app.locator('#mobileTools').boundingBox())!;
+    expect(tray.x).toBeGreaterThanOrEqual(8);
+    expect(393 - (tray.x + tray.width)).toBeGreaterThanOrEqual(8);
+    expect(await app.locator('#mobileTools').evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius))).toBeGreaterThan(10);
+    const thumb = (await app.locator('#mobileTabs .m-tab-thumb').boundingBox())!;
+    const draw = (await tab(app, 'draw').boundingBox())!;
+    expect(Math.abs(thumb.x - draw.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(thumb.width - draw.width)).toBeLessThanOrEqual(1);
+    await tab(app, 'draw').tap();
+    await expect(app.locator('#mobileTabs .m-tab-thumb')).toHaveClass(/\boff\b/);
+  });
+});
+
 test.describe('on a phone’s first visit', () => {
   test.use({ ...PHONE, welcome: true });
 
@@ -896,7 +933,9 @@ test.describe('on a phone held sideways', () => {
   test('the shell stays, slimmer: the tabs are icons only and the chart keeps most of the height', async ({ app }) => {
     await expect(app.locator('#mobileHeader')).toBeVisible();
     await expect(app.locator('#mobileTabs .m-tab-label').first()).toBeHidden();
-    expect((await app.locator('#mobileTabs').boundingBox())!.height).toBeLessThanOrEqual(45);
+    // The capsule 44 px high, with a few px of the chart's color above and below it.
+    expect((await app.locator('#mobileTabs .m-capsule').boundingBox())!.height).toBeLessThanOrEqual(44);
+    expect((await app.locator('#mobileTabs').boundingBox())!.height).toBeLessThanOrEqual(52);
     expect((await chartBox(app)).height).toBeGreaterThan(290);
     // Drawing: the magnet, undo and redo go to the tool row's end, off the short chart.
     await tab(app, 'draw').tap();

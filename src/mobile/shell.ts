@@ -184,6 +184,17 @@ export function createMobileShell(host: MobileHost): MobileShell {
       on: () => sheetOf === 'more',
     },
   ];
+  // The tabs float in a capsule over the chart's own color (maintainer, 2026-12-27: of three
+  // looks, A); a fill slides to the tab that is on, as the header's timeframe fill does.
+  const capsule = document.createElement('div');
+  capsule.className = 'm-capsule';
+  const thumb = document.createElement('span');
+  thumb.className = 'm-tab-thumb off';
+  capsule.append(thumb);
+  /** Whether a tab was on when the fill was last placed, and whether it is about to be placed. */
+  let hadOn = false;
+  let thumbQueued = false;
+  tabsEl.append(capsule);
   const tabButtons = tabs.map((tab) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -192,7 +203,7 @@ export function createMobileShell(host: MobileHost): MobileShell {
     b.innerHTML = `<span class="m-tab-icon">${tab.icon}</span><span class="m-tab-label"></span>`;
     b.querySelector('.m-tab-label')!.textContent = tab.label;
     b.addEventListener('click', tab.press);
-    tabsEl.append(b);
+    capsule.append(b);
     return b;
   });
   const badge = document.createElement('span');
@@ -205,7 +216,29 @@ export function createMobileShell(host: MobileHost): MobileShell {
       tabButtons[i].classList.toggle('on', on);
       tabButtons[i].setAttribute('aria-pressed', String(on));
     });
+    // Once the tap's changes are all made: going from Draw to Alerts passes through no tab on
+    // (the tray closes before the sheet opens), and the fill should slide, not fade and come back.
+    if (thumbQueued) return;
+    thumbQueued = true;
+    queueMicrotask(() => {
+      thumbQueued = false;
+      placeThumb(true);
+    });
   }
+  /** Puts the fill under the tab on (none: it fades where it was); `slide` eases it there. */
+  function placeThumb(slide: boolean): void {
+    const on = tabButtons.find((b) => b.classList.contains('on'));
+    thumb.classList.toggle('off', !on);
+    // From nothing on, it appears in place rather than sliding in from the last one.
+    const from = hadOn;
+    hadOn = !!on;
+    if (!on || on.offsetWidth === 0) return;
+    thumb.classList.toggle('moving', slide && from);
+    thumb.style.transform = `translateX(${on.offsetLeft}px)`;
+    thumb.style.width = `${on.offsetWidth}px`;
+  }
+  // Widths change when the phone turns (and the labels go or come).
+  new ResizeObserver(() => placeThumb(false)).observe(capsule);
   const syncBadge = (): void => {
     const n = host.alerts.activeCount;
     badge.textContent = String(n);

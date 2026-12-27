@@ -16,20 +16,24 @@
 
 html.mobile {
   --m-header-h: 52px;
-  --m-tabs-h: 56px;
-  /* The tab bar with the home indicator's strip under it. */
-  --m-tabs-total: calc(var(--m-tabs-h) + env(safe-area-inset-bottom));
+  /* The tab bar: its capsule, the strip above and below it (with the home indicator in it). */
+  --m-tabs-h: 58px;
+  --m-tabs-pad-top: 6px;
+  --m-tabs-pad-bottom: max(10px, env(safe-area-inset-bottom));
+  --m-tabs-total: calc(var(--m-tabs-h) + var(--m-tabs-pad-top) + var(--m-tabs-pad-bottom));
   /* Menus and sheets float as whole cards (maintainer, 2026-12-27: sheets cut off by the
      screen's bottom looked unfinished): this far from the sides, and this far up, above the tab
      bar, or above the keyboard while one is up (viewport.ts). */
   --m-card-gap: 8px;
-  /* The replay's controls: 52 px, 6 px above and below, the hairline on top. */
-  --m-replay-h: 65px;
+  /* The replay's card: 52 px, 6 px inside above and below, its line, 6 px above it. */
+  --m-replay-h: 72px;
   --m-above: calc(max(var(--m-tabs-total), var(--vv-bottom, 0px)) + var(--m-card-gap));
   overflow: hidden;
 }
 
 html.mobile body {
+  /* Around the floating capsule and cards: the chart's own color. */
+  background: var(--chart-bg, var(--bg));
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -93,7 +97,6 @@ html.mobile {
 }
 
 html.mobile .m-header,
-html.mobile .m-tabs,
 html.mobile.m-tools-open .m-tray,
 html.mobile .m-replay:not(.hidden) {
   background: var(--panel);
@@ -234,22 +237,46 @@ html.mobile.legend-full #chartWrap .legend {
 
 /* --- tab bar -------------------------------------------------------------------------------- */
 
+/* A capsule floating on the chart's own color (maintainer, 2026-12-27: of three looks, A). The
+   strip around it stays in the page's column, so the chart's time scale ends above it. */
 html.mobile .m-tabs {
   position: relative;
   z-index: 14;
   flex-shrink: 0;
   display: flex;
-  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  border-top: 1px solid var(--glass-line);
+  justify-content: center;
+  padding: var(--m-tabs-pad-top) calc(12px + env(safe-area-inset-right)) var(--m-tabs-pad-bottom) calc(12px + env(safe-area-inset-left));
+  box-sizing: border-box;
+  background: var(--chart-bg, var(--bg));
+}
+
+.m-capsule {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  max-width: 560px;
+  height: var(--m-tabs-h);
+  padding: 4px;
+  box-sizing: border-box;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--r-pill);
+  background: var(--panel);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+}
+
+body.light .m-capsule {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
 }
 
 html.mobile .m-tabs .m-tab {
+  position: relative;
+  z-index: 1;
   flex: 1 1 0;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
-  height: var(--m-tabs-h);
-  border-radius: 0;
+  height: 100%;
+  border-radius: var(--r-pill);
   color: var(--muted);
   font-size: var(--text-2xs);
   font-weight: 500;
@@ -262,37 +289,34 @@ html.mobile .m-tabs .m-tab.on {
 .m-tab-icon {
   position: relative;
   display: flex;
-  padding: 3px 16px;
-  border-radius: var(--r-pill);
-  transition: background-color var(--t-fast) ease;
 }
 
 .m-tab-icon svg {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
 }
 
-/* The tab on: a quiet raised fill, like the desktop's active chart tab; it grows in. */
-.m-tab-icon::before {
-  content: '';
+/* The tab on: a quiet raised fill under it, sliding from tab to tab (shell.ts placeThumb). */
+.m-tab-thumb {
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  border-radius: var(--r-pill);
   background: var(--glass-control-hover);
-  opacity: 0;
-  transform: scaleX(0.5);
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+
+.m-tab-thumb.moving {
   transition:
     opacity 200ms ease,
-    transform 300ms var(--ease-sheet);
+    transform 340ms var(--ease-sheet),
+    width 340ms var(--ease-sheet);
 }
 
-.m-tab.on .m-tab-icon::before {
-  opacity: 1;
-  transform: none;
-}
-
-.m-tab-icon svg {
-  position: relative;
+.m-tab-thumb.off {
+  opacity: 0;
 }
 
 .m-tab-label {
@@ -304,8 +328,8 @@ html.mobile .m-tabs .m-tab.on {
 
 .m-badge {
   position: absolute;
-  top: -1px;
-  right: 8px;
+  top: -4px;
+  right: -10px;
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
@@ -489,9 +513,20 @@ html.mobile.m-tools-open #chartWrap:has(#styleBar:not(.hidden)) .m-float:not(.mo
    The tool tray floats over the chart's lower part instead of shrinking it (no rescale on Draw). */
 html.mobile.m-tools-open .m-tray {
   position: fixed;
-  right: 0;
+  right: calc(var(--m-card-gap) + env(safe-area-inset-right));
   bottom: var(--m-tabs-total);
-  left: 0;
+  left: calc(var(--m-card-gap) + env(safe-area-inset-left));
+  /* A card over the chart, as the capsule under it floats (the tab bar's look A). */
+  padding-right: 0;
+  padding-left: 0;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--r-xl);
+  corner-shape: var(--corner);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+}
+
+body.light .m-tray {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
 }
 
 /* In a replay its controls sit above the tab bar: the tray goes above them, not over them. */
@@ -501,13 +536,17 @@ html.mobile.m-tools-open:has(#mobileReplay:not(.hidden)) .m-tray {
 
 /* --- replay --------------------------------------------------------------------------------- */
 
+/* A card above the capsule, as the tray is (the tab bar's look A); the chart ends above it. */
 html.mobile .m-replay:not(.hidden) {
   display: block;
   position: relative;
   z-index: 13;
   flex-shrink: 0;
-  padding: 6px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
-  border-top: 1px solid var(--glass-line);
+  margin: 6px calc(var(--m-card-gap) + env(safe-area-inset-right)) 0 calc(var(--m-card-gap) + env(safe-area-inset-left));
+  padding: 6px 8px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--r-xl);
+  corner-shape: var(--corner);
 }
 
 .m-replay-controls,
@@ -1419,6 +1458,8 @@ html.mobile.touch select {
   html.mobile {
     --m-header-h: 44px;
     --m-tabs-h: 44px;
+    --m-tabs-pad-top: 4px;
+    --m-tabs-pad-bottom: max(4px, env(safe-area-inset-bottom));
   }
 
   html.mobile .m-tab-label,
@@ -1569,7 +1610,6 @@ html.mobile .m-header .m-tf.on {
   html.mobile.m-tools-open .m-tray,
   html.mobile .m-replay:not(.hidden),
   html.mobile .m-tray .m-tool,
-  .m-tab-icon::before,
   .m-welcome-tips li,
   .m-welcome-start,
   .m-welcome-go,
@@ -1582,7 +1622,8 @@ html.mobile .m-header .m-tf.on {
     animation: none;
   }
 
-  .m-tf-thumb.moving {
+  .m-tf-thumb.moving,
+  .m-tab-thumb.moving {
     transition: none;
   }
 }

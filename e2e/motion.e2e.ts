@@ -92,6 +92,19 @@ test.describe('on a phone, with motion', () => {
     await expect(tab(app, 'draw')).not.toHaveClass(/\bon\b/);
   });
 
+  test('the tab bar’s fill slides from the tab on to the next one', async ({ app }) => {
+    const thumb = app.locator('#mobileTabs .m-tab-thumb');
+    const x = () => thumb.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m41);
+    await tab(app, 'draw').tap();
+    await app.waitForTimeout(400);
+    const from = await x();
+    await tab(app, 'alerts').tap();
+    expect(await thumb.evaluate((el) => el.getAnimations().map((a) => (a as CSSTransition).transitionProperty))).toContain('transform');
+    const to = await tab(app, 'alerts').evaluate((el) => (el as HTMLElement).offsetLeft);
+    await expect.poll(x).toBe(to);
+    expect(to).toBeGreaterThan(from);
+  });
+
   test('the header’s timeframe fill slides to the one picked', async ({ app }) => {
     const thumb = app.locator('#mobileHeader .m-tf-thumb');
     const at = (sel: string) => app.locator(sel).evaluate((el) => (el as HTMLElement).offsetLeft);
