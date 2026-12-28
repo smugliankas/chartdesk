@@ -92,7 +92,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: stri
   return e;
 }
 
-function loadRecent(): WatchItem[] {
+/** Markets opened from the search (and the phone's Markets), newest first. */
+export function loadRecent(): WatchItem[] {
   try {
     const list = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]') as WatchItem[];
     return Array.isArray(list) ? list.filter((i) => typeof i?.providerId === 'string' && typeof i?.symbol === 'string') : [];
@@ -101,7 +102,7 @@ function loadRecent(): WatchItem[] {
   }
 }
 
-function saveRecent(item: WatchItem): void {
+export function saveRecent(item: WatchItem): void {
   const list = [item, ...loadRecent().filter((i) => i.providerId !== item.providerId || i.symbol !== item.symbol)].slice(0, RECENT_MAX);
   try {
     localStorage.setItem(RECENT_KEY, JSON.stringify(list));
@@ -116,7 +117,7 @@ function loadWindow(): MoverWindow {
 }
 
 /** A sparkline of `values` (w × h), rising or falling by its ends; `base` draws a dashed line at the first value. */
-function sparkSvg(values: readonly number[], w: number, h: number, cls: string, base = false): SVGSVGElement {
+export function sparkSvg(values: readonly number[], w: number, h: number, cls: string, base = false): SVGSVGElement {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('class', cls);

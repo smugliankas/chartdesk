@@ -11,11 +11,15 @@ import { dragToMove } from './dragToMove';
 import { closeSheet, openSheet } from './sheet';
 import { createToolTray } from './toolTray';
 import { trackVisualViewport } from './viewport';
-import { showWelcome, welcomeSeen } from './welcome';
+import { marketsContent } from './markets';
+import { markWelcomeSeen, showWelcome, welcomeSeen } from './welcome';
 
 /** Three dots: "more". */
 const DOTS_ICON =
   '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
+/** Four tiles, one with a line going up: "markets". */
+const MARKETS_ICON =
+  '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><path d="M13.5 19l2.4-2.6 1.8 1.6 2.6-3"/></svg>';
 /** A pen: "draw". */
 const PEN_ICON =
   '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M13.5 6.5l4 4"/></svg>';
@@ -29,13 +33,13 @@ export interface MobileShell {
   showView(view: LentView, title: string): void;
 }
 
-type TabId = 'draw' | 'watchlist' | 'alerts' | 'replay' | 'more';
+type TabId = 'draw' | 'markets' | 'watchlist' | 'alerts' | 'replay' | 'more';
 
 /**
  * The phone and tablet shell (option A of three; maintainer, 2026-12-27): its own header (the
  * symbol with its price, the timeframe, the chart type, the indicators) and a tab bar at the
- * bottom, within the thumb's reach: Draw (the tool tray), Watchlist and Alerts (sheets over the
- * chart's lower part), Replay, More. Menus open as sheets from the bottom (mobile.css). It
+ * bottom, within the thumb's reach: Draw (the tool tray), Markets (a tall card over the chart:
+ * markets.ts), Alerts (a sheet over the chart's lower part), Replay, More. Menus open as sheets from the bottom (mobile.css). It
  * shares the charts, drawings, alerts and replay with the desktop UI, which it hides.
  */
 /** A phone on its side: the same query as mobile.css's slimmer bars. */
@@ -137,11 +141,12 @@ export function createMobileShell(host: MobileHost): MobileShell {
       on: () => toolsOpen,
     },
     {
-      id: 'watchlist',
-      icon: ICONS.list,
-      label: t('page.watchlistTab'),
-      press: () => (sheetOf === 'watchlist' ? closeSheet() : showView('watchlist', 'watchlist', t('page.watchlist'))),
-      on: () => sheetOf === 'watchlist',
+      id: 'markets',
+      icon: MARKETS_ICON,
+      label: t('page.marketsTab'),
+      press: () => (sheetOf === 'markets' || sheetOf === 'watchlist' ? closeSheet() : showMarkets(false)),
+      // Its watchlist's editor (Edit) belongs to it.
+      on: () => sheetOf === 'markets' || sheetOf === 'watchlist',
     },
     {
       id: 'alerts',
@@ -184,6 +189,46 @@ export function createMobileShell(host: MobileHost): MobileShell {
       on: () => sheetOf === 'more',
     },
   ];
+  /**
+   * Markets (maintainer, 2026-12-28: B of three): a tall card over the chart, from under the header
+   * to the tab bar; on a tablet a panel at the right. `first`: a phone's first visit, with a line
+   * of tips and three charts to start from where the open charts go.
+   */
+  function showMarkets(first: boolean): void {
+    setToolsOpen(false);
+    sheetOf = 'markets';
+    let content: ReturnType<typeof marketsContent> | null = null;
+    content = marketsContent(
+      host.markets,
+      {
+        close: () => closeSheet(),
+        openSearch: () => {
+          closeSheet();
+          host.openSymbolSearch();
+        },
+        editWatchlist: () => showView('watchlist', 'watchlist', t('page.watchlist')),
+        startChart: (providerId, symbol) => host.startChart(providerId, symbol, '15m', 'killzones'),
+        showTips: () => showWelcome(host),
+      },
+      first,
+    );
+    openSheet({
+      title: t('page.marketsTab'),
+      head: content.head,
+      content: content.body,
+      size: 'dock',
+      dim: true,
+      className: 'm-markets-sheet',
+      onClose: () => {
+        content?.stop();
+        if (first) markWelcomeSeen();
+        if (sheetOf === 'markets') sheetOf = null;
+        syncTabs();
+      },
+    });
+    syncTabs();
+  }
+
   // The tabs float in a capsule over the chart's own color (maintainer, 2026-12-27: of three
   // looks, A); a fill slides to the tab that is on, as the header's timeframe fill does.
   const capsule = document.createElement('div');
@@ -208,7 +253,7 @@ export function createMobileShell(host: MobileHost): MobileShell {
   });
   const badge = document.createElement('span');
   badge.className = 'm-badge hidden';
-  tabButtons[2].querySelector('.m-tab-icon')!.append(badge);
+  tabButtons[tabs.findIndex((tab) => tab.id === 'alerts')].querySelector('.m-tab-icon')!.append(badge);
 
   function syncTabs(): void {
     tabs.forEach((tab, i) => {
@@ -262,8 +307,8 @@ export function createMobileShell(host: MobileHost): MobileShell {
     if (on) header.el.after(status);
     else statusHome.parent.insertBefore(status, statusHome.next);
     sync();
-    // A phone's first visit: the gestures, the home screen and a market to start from.
-    if (on && !welcomeSeen()) showWelcome(host);
+    // A first visit opens on Markets: a line of tips (the welcome card) and a chart to start from.
+    if (on && !welcomeSeen()) showMarkets(true);
   };
 
   // The sheets keep above the keyboard (mobile.css).

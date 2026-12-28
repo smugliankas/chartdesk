@@ -47,7 +47,7 @@ test.describe('on a phone, with motion', () => {
   test.use(PHONE);
 
   test('a sheet slides down and its picture fades while the page has it gone at once; a menu’s card too', async ({ app }) => {
-    await tab(app, 'watchlist').tap();
+    await tab(app, 'alerts').tap();
     await expect(app.locator('.m-sheet.dock')).toBeVisible();
     expect(await animationsOf(app, '.m-sheet')).toContain('sheet-up');
     await app.waitForTimeout(400);
@@ -117,7 +117,7 @@ test.describe('on a phone, with motion', () => {
   });
 
   test('while a picture leaves, the chart under it takes a tap', async ({ app }) => {
-    await tab(app, 'watchlist').tap();
+    await tab(app, 'alerts').tap();
     await app.waitForTimeout(400);
     const area = await plotArea(app);
     await app.locator('.m-sheet-close').tap();
@@ -137,7 +137,7 @@ test.describe('on a phone, asking for less motion', () => {
   test('nothing animates in or out', async ({ app }) => {
     await tab(app, 'draw').tap();
     expect(await animationsOf(app, '#mobileTools, #mobileTools .m-tool')).toEqual([]);
-    expect(await leaving(app, () => tab(app, 'watchlist').tap())).toEqual([]);
+    expect(await leaving(app, () => tab(app, 'alerts').tap())).toEqual([]);
   });
 });
 

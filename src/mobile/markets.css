@@ -1,0 +1,437 @@
+/* Markets (src/mobile/markets.ts): a tall card over the chart, from under the header to the tab
+   bar (a tablet: a panel at the right). Only in the phone shell, so every rule is under html.mobile
+   or a class only the shell makes. */
+
+/* The card: a dock sheet reaching up to the header. */
+.m-sheet.dock.m-markets-sheet {
+  top: calc(var(--m-header-h) + env(safe-area-inset-top) + var(--m-card-gap));
+  height: auto;
+  max-height: none;
+}
+
+/* The chart behind it is dimmed; the header is left clear (a press on it still only closes the card). */
+html.mobile:not(.tablet) .press-layer.m-shade.dock.dim::after {
+  content: '';
+  position: absolute;
+  /* Not zoomed: the header's height in page px. */
+  inset: calc((var(--m-header-h) + env(safe-area-inset-top)) * var(--ui-s)) 0 0 0;
+  background: rgba(0, 0, 0, 0.35);
+  animation: fade-in var(--t-fast) ease-out;
+}
+
+body.light .press-layer.m-shade.dock.dim::after {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+/* A tablet: a panel at the right, the chart beside it. */
+html.tablet .m-sheet.dock.m-markets-sheet {
+  top: var(--m-below-header);
+  bottom: var(--m-above);
+  left: auto;
+  width: 392px;
+  height: auto;
+  max-height: none;
+  margin: 0;
+}
+
+/* Its head: the search field and ×, in place of a title. */
+.m-markets-sheet .m-sheet-head {
+  padding: 0 10px 6px 12px;
+}
+
+.m-mk-head {
+  /* A line of its own under the handle (the head wraps; a basis of 0 would squeeze it in beside it). */
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+html.mobile .m-markets-sheet button {
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+html.mobile .m-markets-sheet .m-mk-search {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  background: var(--glass-control);
+  color: var(--muted);
+  font-size: var(--text-touch);
+  white-space: nowrap;
+}
+
+.m-mk-search span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.m-mk-search svg {
+  flex-shrink: 0;
+}
+
+html.mobile .m-markets-sheet .m-mk-close {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--glass-control);
+  color: var(--muted);
+}
+
+/* The body: sections, one under the other, scrolling inside the card. */
+.m-markets {
+  padding: 0 14px 14px;
+}
+
+.m-mk-h {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 16px 2px 8px;
+}
+
+.m-mk-h h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.m-mk-h small {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+html.mobile .m-markets-sheet .m-mk-link,
+.m-mk-window {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--text-md);
+}
+
+html.mobile .m-markets-sheet .m-mk-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 2px;
+}
+
+/* A first visit's line of tips. */
+.m-mk-tips {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: var(--r-lg);
+  corner-shape: var(--corner);
+  background: var(--glass-control);
+  color: var(--muted);
+  font-size: var(--text-base);
+  line-height: 1.35;
+}
+
+.m-mk-tips-icon {
+  display: grid;
+  place-items: center;
+  color: var(--text);
+}
+
+html.mobile .m-markets-sheet .m-mk-tips-more {
+  flex-shrink: 0;
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Where you left off: the tabs' charts as cards in a row that scrolls sideways. */
+.m-mk-cards {
+  display: flex;
+  gap: 10px;
+  margin: 0 -14px;
+  padding: 0 14px 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding: 0 14px;
+}
+
+.m-mk-cards::-webkit-scrollbar {
+  display: none;
+}
+
+html.mobile .m-markets-sheet .m-mk-card {
+  flex: 0 0 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 10px;
+  border-radius: var(--r-lg);
+  corner-shape: var(--corner);
+  background: var(--glass-control);
+  scroll-snap-align: start;
+}
+
+/* The chart shown now: a line in the text color round it. */
+html.mobile .m-markets-sheet .m-mk-card.on {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 45%, transparent);
+}
+
+.m-mk-card-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--text-md);
+  white-space: nowrap;
+}
+
+.m-mk-card-top .sym-icon {
+  --size: 18px;
+}
+
+.m-mk-card-top b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 700;
+}
+
+.m-mk-tf {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.m-mk-pic {
+  display: block;
+  height: 50px;
+}
+
+.m-mk-candles {
+  display: block;
+  width: 100%;
+  height: 50px;
+}
+
+.m-mk-candles .up {
+  fill: var(--gain);
+  stroke: var(--gain);
+}
+
+.m-mk-candles .down {
+  fill: var(--loss);
+  stroke: var(--loss);
+}
+
+.m-mk-candles line {
+  stroke-width: 1;
+}
+
+.m-mk-card-bot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 18px;
+  font-size: var(--text-base);
+  font-variant-numeric: tabular-nums;
+}
+
+.m-mk-card-bot small {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+/* Rows: icon, symbol and name, the day's line, price and change. */
+.m-mk-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 54px;
+  padding: 0 2px;
+  border-bottom: 1px solid var(--glass-line);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.m-mk-row:last-child {
+  border-bottom: 0;
+}
+
+.m-mk-row:active {
+  background: var(--glass-control);
+}
+
+.m-mk-row > .sym-icon {
+  --size: 30px;
+  flex-shrink: 0;
+}
+
+.m-mk-name {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.m-mk-name b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.m-mk-name small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.m-mk-spark {
+  flex-shrink: 0;
+  width: 60px;
+  height: 24px;
+}
+
+.m-mk-spark polyline {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.m-mk-spark polyline.up {
+  stroke: var(--gain);
+}
+
+.m-mk-spark polyline.down {
+  stroke: var(--loss);
+}
+
+.m-mk-px {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 78px;
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.m-mk-chg {
+  font-size: var(--text-sm);
+}
+
+.m-mk-chg.up {
+  color: var(--gain);
+}
+
+.m-mk-chg.down {
+  color: var(--loss);
+}
+
+html.mobile .m-markets-sheet .m-mk-star {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 40px;
+  margin: 0 -6px 0 -4px;
+  color: var(--muted);
+}
+
+html.mobile .m-markets-sheet .m-mk-star.on {
+  color: var(--text);
+}
+
+.m-mk-empty {
+  margin: 8px 2px;
+  color: var(--muted);
+  font-size: var(--text-base);
+}
+
+/* Gainers | losers: the selected one inverted, as every selected toggle. */
+.m-mk-seg {
+  display: inline-flex;
+  margin-bottom: 4px;
+  padding: 3px;
+  border-radius: var(--r-pill);
+  background: var(--glass-control);
+}
+
+html.mobile .m-markets-sheet .m-mk-seg button {
+  padding: 6px 14px;
+  border-radius: var(--r-pill);
+  color: var(--muted);
+  font-size: var(--text-md);
+}
+
+html.mobile .m-markets-sheet .m-mk-seg button.on {
+  background: var(--selected-bg);
+  color: var(--selected-text);
+  font-weight: 600;
+}
+
+/* Recent picks: chips. */
+.m-mk-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+html.mobile .m-markets-sheet .m-mk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px 0 9px;
+  border-radius: var(--r-pill);
+  background: var(--glass-control);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.m-mk-chip .sym-icon {
+  --size: 16px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The cards come in one after another, like the welcome card's tips. */
+  .m-markets-sheet .m-mk-card {
+    animation: m-rise 300ms var(--ease-sheet) backwards;
+  }
+
+  .m-markets-sheet .m-mk-card:nth-child(2) {
+    animation-delay: 40ms;
+  }
+
+  .m-markets-sheet .m-mk-card:nth-child(3) {
+    animation-delay: 80ms;
+  }
+
+  .m-markets-sheet .m-mk-card:nth-child(n + 4) {
+    animation-delay: 120ms;
+  }
+}

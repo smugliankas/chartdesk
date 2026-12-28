@@ -5,6 +5,7 @@ import type { DrawingManager } from '../drawings/DrawingManager';
 import type { Replay } from '../replay';
 import type { IndicatorKind } from '../indicators/model';
 import type { Timeframe } from '../types';
+import type { MarketsModel } from './markets';
 import type { MoreModel } from './more';
 
 /** The active chart, as the phone shell's header shows it. */
@@ -53,4 +54,6 @@ export interface MobileHost {
   lend(view: LentView): Lent;
   /** What More shows now: the tabs, the scale's modes, the data source, the layout, the image, settings… */
   more(): MoreModel;
+  /** What the Markets card shows: the tabs' charts, the watchlist, the top movers, the recent picks. */
+  markets: MarketsModel;
 }

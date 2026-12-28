@@ -15,6 +15,10 @@ export interface SheetOptions {
   size: 'dock' | 'full' | 'fit';
   /** A class for the sheet's own look. */
   className?: string;
+  /** In place of the title and ×: a head of its own (Markets: its search field and ×); `title` names the sheet. */
+  head?: HTMLElement;
+  /** A dock sheet that dims the chart behind it (Markets, which is tall). */
+  dim?: boolean;
   /** Called once it has closed, however (its ×, a swipe down, Esc, another sheet opening). */
   onClose?: () => void;
 }
@@ -60,14 +64,15 @@ export function openSheet(opts: SheetOptions): Sheet {
   x.className = 'm-sheet-close';
   x.innerHTML = ICONS.close;
   x.setAttribute('aria-label', t('page.closeSheet'));
-  head.append(grab, title, x);
+  if (opts.head) head.append(grab, opts.head);
+  else head.append(grab, title, x);
   const body = document.createElement('div');
   body.className = 'm-sheet-body';
   body.append(opts.content);
   el.append(head, body);
   // A press outside only closes it, and goes no further (ui/pressLayer.ts): for a dock sheet the
   // layer is clear and leaves the tab bar out (its tabs switch sheets); for a full one it dims the page.
-  const shade = pressLayer(`m-shade ${opts.size === 'dock' ? 'dock' : 'full'}`, () => close());
+  const shade = pressLayer(`m-shade ${opts.size === 'dock' ? 'dock' : 'full'}${opts.dim ? ' dim' : ''}`, () => close());
   document.body.append(el);
 
   let closed = false;
@@ -86,7 +91,7 @@ export function openSheet(opts: SheetOptions): Sheet {
     leave(
       [
         [el, 'leave-sheet'],
-        [opts.size === 'dock' ? null : shade.el, 'leave-shade'],
+        [opts.size === 'dock' && !opts.dim ? null : shade.el, 'leave-shade'],
       ],
       () => {
         // A shade kept until the press on it is over (pressLayer.ts) stays clear meanwhile.

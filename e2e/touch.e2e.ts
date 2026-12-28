@@ -92,7 +92,7 @@ test.describe('on a phone', () => {
     // The timeframes picked last as buttons of their own, the chart's own on.
     await expect(app.locator('#mobileHeader .m-tf')).toHaveText(['15m', '1H', '4H']);
     await expect(app.locator('#mobileHeader .m-tf.on')).toHaveText('1H');
-    await expect(app.locator('#mobileTabs .m-tab-label')).toHaveText(['Draw', 'Watchlist', 'Alerts', 'Replay', 'More']);
+    await expect(app.locator('#mobileTabs .m-tab-label')).toHaveText(['Draw', 'Markets', 'Alerts', 'Replay', 'More']);
     for (const id of ['#top', '#sidebar', '#rightPanel']) await expect(app.locator(id)).toBeHidden();
     const chart = await chartBox(app);
     expect(chart.width).toBeGreaterThan(385);
@@ -152,8 +152,8 @@ test.describe('on a phone', () => {
     await app.waitForTimeout(500);
     await expect(app.locator('.symbol-sheet-overlay')).toBeHidden();
 
-    // The watchlist's sheet open, the same tap: the sheet goes, nothing opens.
-    await tab(app, 'watchlist').tap();
+    // Markets open, the same tap (the header is not dimmed, but covered): the card goes, nothing opens.
+    await tab(app, 'markets').tap();
     await expect(app.locator('.m-sheet.dock')).toBeVisible();
     await app.touchscreen.tap(...onSymbol);
     await expect(app.locator('.m-sheet')).toHaveCount(0);
@@ -238,8 +238,8 @@ test.describe('on a phone', () => {
     );
     await app.locator('.indicator-dialog-close').tap();
 
-    // The watchlist's and alerts' sheets: under half the screen.
-    await tab(app, 'watchlist').tap();
+    // The alerts' sheet: under half the screen.
+    await tab(app, 'alerts').tap();
     await expect(app.locator('.m-sheet.dock')).toBeVisible();
     expect((await app.locator('.m-sheet.dock').boundingBox())!.height).toBeLessThan(852 * 0.5);
   });
@@ -276,22 +276,110 @@ test.describe('on a phone', () => {
     expect(await typing()).toBe(false);
   });
 
-  test('Watchlist and Alerts open sheets over the chart’s lower part; a symbol picked shows its chart', async ({ app }) => {
-    await tab(app, 'watchlist').tap();
-    const sheet = app.locator('.m-sheet.dock');
-    await expect(sheet.locator('#watchlist')).toBeVisible();
-    await expect(tab(app, 'watchlist')).toHaveClass(/\bon\b/);
-    // A card above the tab bar, the chart's upper part still in sight.
-    await expectCard(app, '.m-sheet.dock');
-    expect((await sheet.boundingBox())!.y).toBeGreaterThan(250);
-    await sheet.locator('.wl-row', { hasText: 'ETHUSDT' }).tap();
+  test('Markets is a tall card over the chart: the open chart, the watchlist, the day’s movers; a market picked shows its chart', async ({ app }) => {
+    await tab(app, 'markets').tap();
+    const sheet = app.locator('.m-sheet.m-markets-sheet');
+    await expect(sheet).toBeVisible();
+    await expect(tab(app, 'markets')).toHaveClass(/\bon\b/);
+    // From just under the header to just above the tab bar (maintainer, 2026-12-28: B of three).
+    await expectCard(app, '.m-sheet.m-markets-sheet');
+    const header = (await app.locator('#mobileHeader').boundingBox())!;
+    const top = (await sheet.boundingBox())!.y - (header.y + header.height);
+    expect(top).toBeGreaterThanOrEqual(4);
+    expect(top).toBeLessThanOrEqual(12);
+    // Where you left off: the tab's chart, the one on screen.
+    await expect(sheet.locator('.m-mk-card')).toHaveCount(1);
+    await expect(sheet.locator('.m-mk-card.on')).toContainText('BTCUSDT');
+    await expect(sheet.locator('.m-mk-card.on')).toContainText('1H');
+    await expect(sheet.locator('.m-mk-card.on .m-mk-candles g')).toHaveCount(30);
+    // The watchlist with the sources' prices and the day's change.
+    const watch = sheet.locator('.m-mk-watch .m-mk-row');
+    await expect(watch).toHaveCount(5);
+    await expect(sheet.locator('.m-mk-watch .m-mk-h small')).toHaveText('5');
+    await expect(watch.filter({ hasText: 'ETHUSDT' }).locator('.m-mk-px')).toHaveText('3,075.20-0.80%');
+    await expect(watch.filter({ hasText: 'ETHUSDT' }).locator('.m-mk-spark polyline')).toHaveCount(1);
+    // Top movers over the day: gainers, then losers.
+    const movers = sheet.locator('.m-mk-movers .m-mk-row');
+    await expect(movers.first()).toContainText('DOGEUSDT');
+    await expect(movers.first().locator('.m-mk-chg')).toHaveText('+5.60%');
+    await sheet.locator('.m-mk-seg button[data-dir="losers"]').tap();
+    await expect(movers.first()).toContainText('XRPUSDT');
+    await expect(movers).toHaveCount(2);
+    await sheet.locator('.m-mk-seg button[data-dir="gainers"]').tap();
+    // A star adds a mover to the watchlist.
+    const doge = movers.filter({ hasText: 'DOGEUSDT' });
+    await expect(doge.locator('.m-mk-star')).toHaveAttribute('aria-pressed', 'false');
+    await doge.locator('.m-mk-star').tap();
+    await expect(doge.locator('.m-mk-star')).toHaveAttribute('aria-pressed', 'true');
+    await expect(watch).toHaveCount(6);
+    await expect(sheet.locator('.m-mk-watch .m-mk-h small')).toHaveText('6');
+    expect(await app.evaluate(() => JSON.parse(localStorage.getItem('chartdesk:watchlist')!).items.map((i: { symbol: string }) => i.symbol))).toContain('DOGEUSDT');
+    // A row opens its market: the card goes, the pick is kept among the recent ones.
+    await watch.filter({ hasText: 'ETHUSDT' }).tap();
     await expect(app.locator('.chart-panel.active .legend')).toContainText('ETHUSDT · 1H');
     await expect(app.locator('#mobileHeader .m-symbol')).toContainText('ETHUSDT');
     await expect(app.locator('.m-sheet')).toHaveCount(0);
-    await expect(tab(app, 'watchlist')).not.toHaveClass(/\bon\b/);
+    await expect(tab(app, 'markets')).not.toHaveClass(/\bon\b/);
+    await tab(app, 'markets').tap();
+    await expect(sheet.locator('.m-mk-card.on')).toContainText('ETHUSDT');
+    await expect(sheet.locator('.m-mk-recent .m-mk-chip')).toHaveText(['ETHUSDT']);
+    // Edit: the watchlist as on the desktop (sections, order, removing), Markets' tab still on.
+    await sheet.locator('.m-mk-edit').tap();
+    const list = app.locator('.m-sheet.dock #watchlist');
+    await expect(list).toBeVisible();
+    await expect(tab(app, 'markets')).toHaveClass(/\bon\b/);
+    await list.locator('.wl-row', { hasText: 'SOLUSDT' }).tap();
+    await expect(app.locator('.chart-panel.active .legend')).toContainText('SOLUSDT · 1H');
+    await expect(app.locator('.m-sheet')).toHaveCount(0);
     // The watchlist went back to its place (hidden with the desktop's panel).
     await expect(app.locator('#rightPanel > #watchlist')).toHaveCount(1);
+    // Its search field opens the symbol search in its place.
+    await tab(app, 'markets').tap();
+    await sheet.locator('.m-mk-search').tap();
+    await expect(app.locator('.symbol-sheet .ss-row').first()).toBeVisible();
+    await expect(app.locator('.m-sheet')).toHaveCount(0);
+    await app.locator('.symbol-sheet .ss-close').tap();
+    // Its ×, as any sheet's.
+    await tab(app, 'markets').tap();
+    await sheet.locator('.m-mk-close').tap();
+    await expect(app.locator('.m-sheet')).toHaveCount(0);
+    await expect(tab(app, 'markets')).not.toHaveClass(/\bon\b/);
+  });
 
+  test('Markets shows each tab’s chart as a card; a card opens its tab', async ({ app }) => {
+    // A second tab, from More's +.
+    await tab(app, 'more').tap();
+    await app.locator('.m-more .m-cards button[aria-label="New tab"]').tap();
+    await expect(app.locator('.symbol-sheet .ss-row').first()).toBeVisible();
+    await app.locator('.symbol-sheet .ss-row', { hasText: 'SOLUSDT' }).tap();
+    await expect(app.locator('#mobileHeader .m-symbol')).toContainText('SOLUSDT');
+    await tab(app, 'markets').tap();
+    const cards = app.locator('.m-markets-sheet .m-mk-card');
+    await expect(cards).toHaveCount(2);
+    await expect(cards.nth(0)).toContainText('BTCUSDT');
+    await expect(cards.nth(1)).toHaveClass(/\bon\b/);
+    await expect(cards.nth(1)).toContainText('SOLUSDT');
+    await cards.nth(0).tap();
+    await expect(app.locator('.m-sheet')).toHaveCount(0);
+    await expect(app.locator('#mobileHeader .m-symbol')).toContainText('BTCUSDT');
+    await tab(app, 'more').tap();
+    await expect(app.locator('.m-more .m-card.on')).toContainText('BTCUSDT');
+  });
+
+  test('Markets dims the chart behind it, not the header', async ({ app }) => {
+    await tab(app, 'markets').tap();
+    await expect(app.locator('.m-markets-sheet')).toBeVisible();
+    const dim = await app.evaluate(() => {
+      const shade = document.querySelector('.press-layer.m-shade.dock.dim')!;
+      const after = getComputedStyle(shade, '::after');
+      const header = document.getElementById('mobileHeader')!.getBoundingClientRect();
+      return { color: after.backgroundColor, top: parseFloat(after.top), header: header.bottom };
+    });
+    expect(dim.color).toBe('rgba(0, 0, 0, 0.35)');
+    expect(dim.top).toBeCloseTo(dim.header, 0);
+  });
+
+  test('Alerts opens a sheet over the chart’s lower part', async ({ app }) => {
     await tab(app, 'alerts').tap();
     const alerts = app.locator('.m-sheet.dock #alertsPanel');
     await expect(alerts).toBeVisible();
@@ -871,7 +959,29 @@ test.describe('on a phone, the tab bar', () => {
 test.describe('on a phone’s first visit', () => {
   test.use({ ...PHONE, welcome: true });
 
-  test('a welcome card: the gestures, the home screen, a market to start from; not shown again', async ({ app }) => {
+  test('opens on Markets: a line of tips and three charts to start from; it does not open by itself again', async ({ app }) => {
+    const sheet = app.locator('.m-sheet.m-markets-sheet');
+    await expect(sheet).toBeVisible();
+    await expect(tab(app, 'markets')).toHaveClass(/\bon\b/);
+    await expect(sheet.locator('.m-mk-tips')).toContainText('New here?');
+    await expect(sheet.locator('.m-mk-left h3')).toHaveText('Start with');
+    await expect(sheet.locator('.m-mk-card')).toHaveText([/BTCUSDT\s*15m.*Killzones/, /XAUUSD\s*15m.*Killzones/, /NAS100\s*15m.*Killzones/]);
+    await expect(app.locator('.m-sheet.m-welcome-sheet')).toHaveCount(0);
+    await sheet.locator('.m-mk-card[data-symbol="BTCUSDT"]').tap();
+    await expect(sheet).toBeHidden();
+    await expect(app.locator('#mobileHeader .m-tf.on')).toHaveText('15m');
+    await expect(app.locator('.chart-panel.active .indicator-row')).toContainText(['Killzones']);
+    await app.reload();
+    await expect(app.locator('#mobileHeader .m-tf.on')).toHaveText('15m');
+    await app.waitForTimeout(500);
+    await expect(app.locator('.m-sheet')).toHaveCount(0);
+    // Opened again by hand: where you left off.
+    await tab(app, 'markets').tap();
+    await expect(sheet.locator('.m-mk-tips')).toHaveCount(0);
+    await expect(sheet.locator('.m-mk-left h3')).toHaveText('Where you left off');
+  });
+
+  test('Markets’ tips open the welcome card: the gestures, the home screen, a market to start from; not shown again', async ({ app }) => {
     // A made-up Hyperliquid (gold's bars).
     await app.route('https://api.hyperliquid.xyz/info', async (route) => {
       const body = route.request().postDataJSON() as { type: string; req?: { startTime: number; endTime: number } };
@@ -884,8 +994,10 @@ test.describe('on a phone’s first visit', () => {
       });
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(bars) });
     });
+    await app.locator('.m-markets-sheet .m-mk-tips-more').tap();
     const card = app.locator('.m-sheet.m-welcome-sheet');
     await expect(card).toBeVisible();
+    await expect(app.locator('.m-markets-sheet')).toHaveCount(0);
     await expect(card.locator('h2')).toHaveText('Welcome to ChartDesk');
     await expect(card.locator('.m-welcome-tips b')).toHaveText(['Press and hold', 'Draw', 'Replay', 'Add to Home Screen']);
     await expectCard(app, '.m-sheet.m-welcome-sheet');
@@ -930,7 +1042,7 @@ test.describe('on an Android phone', () => {
     await app.waitForTimeout(400);
     await touch(app, 'touchend', p);
     await expect(app.locator('.chart-panel.active .touch-plus')).toBeVisible();
-    await tab(app, 'watchlist').tap();
+    await tab(app, 'alerts').tap();
     await expect(app.locator('.m-sheet.dock')).toBeVisible();
     expect(await app.evaluate(() => [window.innerWidth, document.documentElement.scrollWidth])).toEqual([412, 412]);
   });
@@ -959,6 +1071,22 @@ test.describe('on a phone held sideways', () => {
 
 test.describe('on a tablet', () => {
   test.use(TABLET_UPRIGHT);
+
+  test('Markets is a panel at the right, between the header and the tab bar, the chart beside it undimmed', async ({ app }) => {
+    await tab(app, 'markets').tap();
+    const panel = app.locator('.m-sheet.m-markets-sheet');
+    await expect(panel.locator('.m-mk-watch .m-mk-row').first()).toBeVisible();
+    const box = (await panel.boundingBox())!;
+    const header = (await app.locator('#mobileHeader').boundingBox())!;
+    const bar = (await app.locator('#mobileTabs').boundingBox())!;
+    expect(834 - box.x - box.width).toBeLessThanOrEqual(16);
+    expect(box.x).toBeGreaterThan(834 * 0.4);
+    expect(box.y).toBeGreaterThan(header.y + header.height);
+    expect(box.y - (header.y + header.height)).toBeLessThan(30);
+    expect(bar.y - (box.y + box.height)).toBeGreaterThanOrEqual(6);
+    expect(bar.y - (box.y + box.height)).toBeLessThan(20);
+    expect(await app.evaluate(() => getComputedStyle(document.querySelector('.press-layer.m-shade.dock.dim')!, '::after').content)).toBe('none');
+  });
 
   test('held upright it has the shell; turned sideways the desktop layout, used by finger; and back', async ({ app }) => {
     await expect(app.locator('#mobileHeader')).toBeVisible();
@@ -1058,8 +1186,8 @@ test.describe('on a tablet held upright, one scale', () => {
     expect(second.y).toBeGreaterThanOrEqual(first.y + first.height - 1);
   });
 
-  test('the watchlist and More are a panel at the right above the tab bar; a swipe down still closes it', async ({ app }) => {
-    await tab(app, 'watchlist').tap();
+  test('the alerts and More are a panel at the right above the tab bar; a swipe down still closes it', async ({ app }) => {
+    await tab(app, 'alerts').tap();
     const sheet = app.locator('.m-sheet.dock');
     const box = (await sheet.boundingBox())!;
     const bar = (await app.locator('#mobileTabs').boundingBox())!;
@@ -1087,6 +1215,10 @@ test.describe('on a tablet held upright, one scale', () => {
     test.use({ welcome: true });
 
     test('the welcome card is a form sheet in the middle, about as large in its screen as on a phone', async ({ app }) => {
+      // A first visit opens on Markets; its tips open the welcome card.
+      await app.locator('.m-markets-sheet .m-mk-tips-more').tap();
+      await expect(app.locator('.m-welcome-sheet')).toBeVisible();
+      await app.waitForTimeout(400);
       const card = (await app.locator('.m-welcome-sheet').boundingBox())!;
       expect(Math.abs(card.x - (W - card.x - card.width))).toBeLessThanOrEqual(2);
       expect(Math.abs(card.y - (H - card.y - card.height))).toBeLessThanOrEqual(2);
