@@ -14,7 +14,11 @@
  * the page itself); a finger never comes back that fast.
  */
 
-type ViewTransition = { finished: Promise<void>; ready?: Promise<void>; updateCallbackDone?: Promise<void> };
+type ViewTransition = { finished: Promise<void>; ready?: Promise<void>; updateCallbackDone?: Promise<void>; skipTransition?: () => void };
+
+/** The longest a leaving picture may stay (the animations take 160–200 ms): past it the transition
+ * is cut short, so a slow device never leaves a picture hanging over the chart. */
+export const LEAVE_MAX_MS = 400;
 type TransitionDocument = Document & { startViewTransition?: (update: () => void) => ViewTransition };
 
 const reduce = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -63,7 +67,13 @@ export function leave(parts: [HTMLElement | null | undefined, LeaveName][], upda
     // but rejects its promises: they are caught here, and the names never outlive it.
     transition.ready?.catch(() => undefined);
     transition.updateCallbackDone?.catch(() => undefined);
-    transition.finished.catch(() => undefined).finally(run);
+    const cut = window.setTimeout(() => transition.skipTransition?.(), LEAVE_MAX_MS);
+    transition.finished
+      .catch(() => undefined)
+      .finally(() => {
+        window.clearTimeout(cut);
+        run();
+      });
   } catch {
     run();
   }

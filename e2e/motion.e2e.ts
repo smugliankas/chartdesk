@@ -129,6 +129,38 @@ test.describe('on a phone, with motion', () => {
     }, [area.x + area.width / 2, area.y + area.height - 80]);
     expect(under).toBe('chart');
   });
+
+  test('a leaving card is pictured without its blur, and no picture stays longer than 0.4 s', async ({ app }) => {
+    // Safari took a card with a backdrop filter as a picture of the blurred chart behind it, as
+    // large as its shadow, and on a busy phone it hung there a second or two (maintainer,
+    // 2026-12-28). The blur is off for the picture; a transition running long is cut short.
+    await tab(app, 'alerts').tap();
+    await app.waitForTimeout(400);
+    await app.addStyleTag({ content: '::view-transition-old(leave-sheet) { animation-duration: 5s !important; }' });
+    await app.evaluate(() => {
+      const doc = document as Document & { startViewTransition: (cb: () => void) => unknown };
+      const start = doc.startViewTransition.bind(doc);
+      const w = window as unknown as { __blurs: string[] };
+      w.__blurs = [];
+      doc.startViewTransition = (cb) => {
+        for (const el of document.querySelectorAll<HTMLElement>('.m-leaving, .m-leaving *')) {
+          const style = getComputedStyle(el) as CSSStyleDeclaration & { webkitBackdropFilter?: string };
+          w.__blurs.push(style.backdropFilter || 'none', style.webkitBackdropFilter || 'none');
+        }
+        return start(cb);
+      };
+    });
+    const begun = Date.now();
+    await app.locator('.m-sheet-close').tap();
+    await app.waitForFunction(() => (window as unknown as { __blurs: string[] }).__blurs.length > 0);
+    expect(new Set(await app.evaluate(() => (window as unknown as { __blurs: string[] }).__blurs))).toEqual(new Set(['none']));
+    await app.waitForFunction(
+      () => !document.getAnimations().some((a) => /view-transition/.test((a.effect as KeyframeEffect | null)?.pseudoElement ?? '')),
+      undefined,
+      { timeout: 3000 },
+    );
+    expect(Date.now() - begun).toBeLessThan(1500);
+  });
 });
 
 test.describe('on a phone, asking for less motion', () => {

@@ -64,6 +64,10 @@
   color, clear of the screen's sides and bottom, with a fill that slides to the tab that is on.
   The Draw tray and the replay controls float above it as cards to match. Sideways the capsule
   is slimmer and shows icons only.
+- **Closing a menu or a sheet on a phone or tablet is clean**: Safari pictured the leaving card
+  together with the blurred chart behind it, so a dark, smeared box the size of the card stayed
+  over the chart for a moment (on a busy phone a second or two) and then vanished at once. The
+  card now leaves without its blur, and no leaving picture stays longer than 0.4 s.
 - **Phones, in motion**: what leaves the screen animates out instead of vanishing: a sheet or a
   menu's card slides down and fades, the dim behind it fades, the Draw tray and the replay
   controls slide down, the symbol search and the indicators fade away; the page itself has

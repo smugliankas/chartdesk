@@ -1814,9 +1814,17 @@ html.mobile .m-replay:not(.hidden) {
   animation: m-rise 280ms var(--ease-sheet) both;
 }
 
-/* Leaving, a card's picture is solid: a picture has no frosting (ui/motion.ts). */
+/* Leaving, a card's picture is solid: a picture has no frosting (ui/motion.ts). Nor any blur of
+   its own: Safari takes a part with a backdrop filter as a picture of the blurred page behind it,
+   as large as its shadow, which then hung over the chart as a smeared box until it went. */
 html.mobile .m-leaving {
   background: var(--panel) !important;
+}
+
+html.mobile .m-leaving,
+html.mobile .m-leaving * {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 /* A group's tools come in one after the other (toolTray.ts gives each its --i). */
