@@ -18,7 +18,8 @@ test.use({ reducedMotion: 'reduce' });
 
 const PHONE = { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const TABLET_UPRIGHT = { viewport: { width: 834, height: 1194 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
-const TABLET = { viewport: { width: 1194, height: 834 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+/** A touch screen wider than a tablet (a touch monitor): the desktop layout, used by finger. */
+const TOUCH_SCREEN = { viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
 
 /** Two fingers pressed at `from`, spread or pinched to `to`, lifted (the touch events a pinch sends). */
 async function pinch(app: Page, from: [[number, number], [number, number]], to: [[number, number], [number, number]], steps = 6): Promise<void> {
@@ -121,7 +122,7 @@ test.describe('the page never zooms, a chart does', () => {
 });
 
 test.describe('a tapped button keeps no hover look', () => {
-  test.use(TABLET);
+  test.use(TOUCH_SCREEN);
 
   test('the desktop layout by finger: a toolbar button tapped to open and to close its menu looks as before', async ({ app }) => {
     const button = app.locator('#chartTypeButton');
@@ -141,7 +142,7 @@ test.describe('a tapped button keeps no hover look', () => {
 });
 
 test.describe('a touch screen with a trackpad (an iPad with one reports a hovering pointer)', () => {
-  test.use(TABLET);
+  test.use(TOUCH_SCREEN);
 
   test('hover looks ask that the last press was not a finger’s: a tap sets it, the trackpad’s move clears it', async ({ app }) => {
     // Playwright's touch devices report no hover, so the rule itself is read from the page.

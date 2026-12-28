@@ -83,9 +83,17 @@ export function setupSidebar(sidebar: HTMLElement, drawings: DrawingManager, sym
     wrap.className = 'tool-group' + (tools.length > 1 ? '' : ' single');
     g.button.className = 'tool';
     let suppressClick = false;
+    // Set for a group with a menu (below).
+    let openMenu: (() => void) | null = null;
     g.button.addEventListener('click', () => {
       if (suppressClick) {
         suppressClick = false;
+        return;
+      }
+      // The tablet's rail (the phone shell, mobile.css): a finger has no strip to aim at, so a tap
+      // on a group opens its tools, as the Draw tray's groups do; a second tap closes them.
+      if (openMenu && document.documentElement.classList.contains('mobile')) {
+        if (!menuJustClosedBy(g.button)) openMenu();
         return;
       }
       drawings.setTool(drawings.currentTool === g.current && g.current !== 'cursor' ? 'cursor' : g.current);
@@ -98,26 +106,30 @@ export function setupSidebar(sidebar: HTMLElement, drawings: DrawingManager, sym
       more.className = 'tool-more';
       more.innerHTML = ICONS.more;
       more.dataset.tip = t('drawings.moreTools');
-      const openMenu = () => {
-        const r = more.getBoundingClientRect();
+      openMenu = () => {
+        // Beside the whole group; on the rail (its strip only a mark in the corner), beside the rail.
+        const r = wrap.getBoundingClientRect();
         more.classList.add('open');
-        showContextMenu(r.right + 6, r.top, menuItems(tools), () => more.classList.remove('open'), { opener: more });
+        const rail = document.documentElement.classList.contains('mobile');
+        const x = rail ? sidebar.getBoundingClientRect().right : r.right;
+        showContextMenu(x + 6, r.top, menuItems(tools), () => more.classList.remove('open'), { opener: rail ? g.button : more });
       };
+      const open = openMenu;
       // A second click on the strip closes the menu (its press already did) instead of opening it again.
       more.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (!menuJustClosedBy(more)) openMenu();
+        if (!menuJustClosedBy(more)) open();
       });
       wrap.addEventListener('contextmenu', (e) => {
         e.preventDefault();
-        openMenu();
+        open();
       });
       let pressTimer: ReturnType<typeof setTimeout> | undefined;
       g.button.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
         pressTimer = setTimeout(() => {
           suppressClick = true;
-          openMenu();
+          open();
         }, 450);
       });
       for (const ev of ['pointerup', 'pointerleave', 'pointercancel'] as const) g.button.addEventListener(ev, () => clearTimeout(pressTimer));

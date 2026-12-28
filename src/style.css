@@ -5969,15 +5969,16 @@ body.light {
   background-color: var(--scroll-thumb-active);
 }
 
-/* --- The phone shell (src/mobile/: phones, tablets upright, narrow windows) -----------------
+/* --- The phone shell (src/mobile/: phones, tablets either way up, narrow windows) -----------
    `html.mobile` is set before the first paint (mobile/mode.ts); the shell's own look is in
    src/mobile/mobile.css, loaded with it. Here: the desktop's top bar, toolbar and panels away, so
-   they never flash on a phone. */
+   they never flash on a phone. A tablet keeps the drawing toolbar as a rail at the left and the
+   favorites bar (mobile.css "a tablet"). */
 
 html.mobile #top,
-html.mobile #sidebar,
+html.mobile:not(.tablet) #sidebar,
 html.mobile #rightPanel,
-html.mobile #favoritesBar,
+html.mobile:not(.tablet) #favoritesBar,
 html.mobile #replayBar,
 html.mobile #replayHint {
   display: none !important;
@@ -5996,7 +5997,7 @@ html.mobile #replayHint {
   display: none;
 }
 
-@media (max-width: 899px) and (pointer: coarse) {
+@media (max-width: 1400px) and (pointer: coarse) {
   html:not(.touch) #launchTop,
   html.mobile body:not(:has(#mobileHeader)) #launchTop {
     display: block;

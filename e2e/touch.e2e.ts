@@ -22,6 +22,8 @@ const PHONE = { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isM
 const PHONE_SIDEWAYS = { viewport: { width: 852, height: 393 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const TABLET_UPRIGHT = { viewport: { width: 834, height: 1194 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const TABLET = { viewport: { width: 1194, height: 834 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+/** A touch screen wider than a tablet (a touch monitor): the desktop layout, used by finger. */
+const TOUCH_SCREEN = { viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
 /** How far above the finger a drawing tool aims (touchAim.ts AIM_ABOVE). */
 const AIM = 56;
 
@@ -1088,21 +1090,34 @@ test.describe('on a tablet', () => {
     expect(await app.evaluate(() => getComputedStyle(document.querySelector('.press-layer.m-shade.dock.dim')!, '::after').content)).toBe('none');
   });
 
-  test('held upright it has the shell; turned sideways the desktop layout, used by finger; and back', async ({ app }) => {
-    await expect(app.locator('#mobileHeader')).toBeVisible();
-    await expect(app.locator('#top')).toBeHidden();
-    await tab(app, 'draw').tap();
+  test('turned sideways it keeps one layout: the tool rail, the header and the tab bar stay where they were; and back', async ({ app }) => {
+    // Maintainer, 2026-12-28 (of three looks, A): until then sideways was the desktop layout by finger.
+    const expectLayout = async () => {
+      const { width, height } = app.viewportSize()!;
+      await expect(app.locator('#top')).toBeHidden();
+      await expect(tab(app, 'draw')).toBeHidden();
+      const header = (await app.locator('#mobileHeader').boundingBox())!;
+      const rail = (await app.locator('#sidebar').boundingBox())!;
+      const capsule = (await app.locator('#mobileTabs .m-capsule').boundingBox())!;
+      expect(header.y).toBeLessThanOrEqual(1);
+      expect(header.width).toBeGreaterThanOrEqual(width - 1);
+      expect(rail.x).toBeLessThanOrEqual(1);
+      expect(rail.width).toBeLessThan(80);
+      expect(rail.y + rail.height).toBeLessThanOrEqual(capsule.y);
+      expect(Math.abs(capsule.x - (width - capsule.x - capsule.width))).toBeLessThanOrEqual(2);
+      expect(height - capsule.y - capsule.height).toBeLessThanOrEqual(20);
+      expect(await app.locator('#mobileHeader .m-history .m-undo').isVisible()).toBe(true);
+    };
+    await expectLayout();
+    // A tool picked on the rail stays picked through the turn.
+    await app.locator('#sidebar .tool-group:not(.single)').first().locator('button.tool').tap();
+    await app.locator('.context-menu').getByText('Ray', { exact: true }).tap();
+    await expect(app.locator('#sidebar .tool.active')).toHaveCount(1);
     await app.setViewportSize(TABLET.viewport);
-    await expect(app.locator('#mobileHeader')).toBeHidden();
-    await expect(app.locator('#mobileTabs')).toBeHidden();
-    await expect(app.locator('#mobileTools')).toBeHidden();
-    await expect(app.locator('#top')).toBeVisible();
-    await expect(app.locator('#sidebar')).toBeVisible();
-    await expect(app.locator('#status')).toHaveCount(1);
-    expect(await app.locator('#status').evaluate((el) => !!el.closest('.toolbar'))).toBe(true);
+    await expectLayout();
+    await expect(app.locator('#sidebar .tool.active')).toHaveCount(1);
     await app.setViewportSize(TABLET_UPRIGHT.viewport);
-    await expect(app.locator('#mobileHeader')).toBeVisible();
-    await expect(app.locator('#top')).toBeHidden();
+    await expectLayout();
   });
 });
 
@@ -1115,7 +1130,7 @@ const H = TABLET_UPRIGHT.viewport.height;
 test.describe('on a tablet held upright, one scale', () => {
   test.use(TABLET_UPRIGHT);
 
-  test('the header, the tab bar and the Draw tray are a size class larger than a phone’s', async ({ app }) => {
+  test('the header, the tab bar and the tool rail are a size class larger than a phone’s', async ({ app }) => {
     // A phone's: header 52 px, capsule 58 px, symbol 15 px text (mobile.css).
     expect((await app.locator('#mobileHeader').boundingBox())!.height).toBeGreaterThanOrEqual(52 * 1.15);
     expect((await app.locator('#mobileTabs .m-capsule').boundingBox())!.height).toBeGreaterThanOrEqual(58 * 1.15);
@@ -1123,13 +1138,35 @@ test.describe('on a tablet held upright, one scale', () => {
     // The chart keeps its own size: it is not zoomed, and its legend starts under the header.
     expect(await app.locator('.chart-panel.active .chart').evaluate((el) => getComputedStyle(el).zoom)).toBe('1');
     expect((await app.locator('.chart-panel.active .legend').boundingBox())!.y).toBeGreaterThanOrEqual((await app.locator('#mobileHeader').boundingBox())!.height);
-    // The tray: a card in the middle above the tab bar; a tool picked from it works.
-    await tab(app, 'draw').tap();
-    const tray = (await app.locator('#mobileTools').boundingBox())!;
-    expect(Math.abs(tray.x - (W - tray.x - tray.width))).toBeLessThanOrEqual(2);
-    expect(tray.y + tray.height).toBeLessThanOrEqual((await app.locator('#mobileTabs').boundingBox())!.y + 1);
-    await app.locator('#mobileTools .m-tool').first().tap();
-    await expect(app.locator('#mobileTools .m-tool.on')).toHaveCount(1);
+    // The drawing tools: a rail at the left (no Draw tab, no tray), a finger's buttons; a tap on a
+    // group opens its tools beside it, a tool picked there is on and stays on while a sheet opens.
+    await expect(tab(app, 'draw')).toBeHidden();
+    const group = app.locator('#sidebar .tool-group:not(.single)').first();
+    const button = (await group.locator('button.tool').boundingBox())!;
+    expect(button.height).toBeGreaterThanOrEqual(44);
+    expect(button.width).toBeGreaterThanOrEqual(44);
+    await group.locator('button.tool').tap();
+    const menu = app.locator('.context-menu');
+    const box = (await menu.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(button.x + button.width);
+    expect(Math.abs(box.y - button.y)).toBeLessThanOrEqual(12);
+    expect((await menu.locator('.context-item').first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await menu.locator('.context-item', { hasText: 'Horizontal line' }).tap();
+    await expect(menu).toHaveCount(0);
+    await expect(group).toHaveClass(/\btool-group\b/);
+    await expect(group.locator('button.tool.active')).toHaveCount(1);
+    await expect(app.locator('#mobileTools')).toBeHidden();
+    await tab(app, 'alerts').tap();
+    await expect(app.locator('.m-sheet.dock')).toBeVisible();
+    await expect(group.locator('button.tool.active')).toHaveCount(1);
+    // A second tap on the group, its menu open, only closes it.
+    await app.locator('.m-sheet .m-sheet-close').tap();
+    await group.locator('button.tool').tap();
+    await expect(menu).toBeVisible();
+    await app.touchscreen.tap(button.x + button.width / 2, button.y + button.height / 2);
+    await expect(menu).toHaveCount(0);
+    await app.waitForTimeout(500);
+    await expect(menu).toHaveCount(0);
   });
 
   test('a menu is a popover by its button, whose items a finger picks', async ({ app }) => {
@@ -1251,8 +1288,8 @@ test.describe('on a phone held sideways, one scale', () => {
   });
 });
 
-test.describe('on a tablet held sideways, one scale', () => {
-  test.use(TABLET);
+test.describe('on a touch screen wider than a tablet, one scale', () => {
+  test.use(TOUCH_SCREEN);
 
   test('the desktop layout is drawn larger for a finger: the top bar’s buttons, menu rows; the timeframes still fit', async ({ app }) => {
     expect((await app.locator('#settings').boundingBox())!.height).toBeGreaterThanOrEqual(28 * 1.1);
@@ -1275,6 +1312,23 @@ test.describe('opened from the home screen', () => {
   test.describe('on a tablet held sideways', () => {
     test.use(TABLET);
 
+    test('the shell keeps clear of the status bar and the home indicator', async ({ app, page, browserName }) => {
+      test.skip(browserName !== 'chromium', 'safe areas are set through Chromium’s DevTools protocol');
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride' as never, { insets: { top: 24, bottom: 20, left: 0, right: 0 } } as never);
+      await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+      await page.reload();
+      await expect(app.locator('#mobileHeader')).toBeVisible();
+      expect((await app.locator('#mobileHeader .m-symbol').boundingBox())!.y).toBeGreaterThanOrEqual(24);
+      expect((await app.locator('#sidebar .tool').first().boundingBox())!.y).toBeGreaterThanOrEqual(24);
+      const capsule = (await app.locator('#mobileTabs .m-capsule').boundingBox())!;
+      expect(capsule.y + capsule.height).toBeLessThanOrEqual(834 - 20);
+    });
+  });
+
+  test.describe('on a touch screen wider than a tablet', () => {
+    test.use(TOUCH_SCREEN);
+
     test('the desktop layout keeps clear of the status bar and the home indicator', async ({ app, page, browserName }) => {
       test.skip(browserName !== 'chromium', 'safe areas are set through Chromium’s DevTools protocol');
       const cdp = await page.context().newCDPSession(page);
@@ -1284,7 +1338,7 @@ test.describe('opened from the home screen', () => {
       await expect(app.locator('#top')).toBeVisible();
       expect((await app.locator('#top').boundingBox())!.y).toBeGreaterThanOrEqual(24);
       const chart = await chartBox(app);
-      expect(chart.y + chart.height).toBeLessThanOrEqual(834 - 20);
+      expect(chart.y + chart.height).toBeLessThanOrEqual(1000 - 20);
     });
   });
 
@@ -1305,7 +1359,49 @@ test.describe('opened from the home screen', () => {
 test.describe('on a tablet held sideways', () => {
   test.use(TABLET);
 
-  test('the wide layout stays, and a finger draws there too', async ({ app }) => {
+  test('the shell with the tool rail: a finger draws with a tool from it; undo and redo are in the header', async ({ app }) => {
+    await expect(app.locator('#mobileHeader')).toBeVisible();
+    await expect(app.locator('#top')).toBeHidden();
+    const area = await plotArea(app);
+    // Right of the rail.
+    expect(area.x).toBeGreaterThanOrEqual((await app.locator('#sidebar').boundingBox())!.width - 1);
+    await app.locator('#sidebar .tool-group:not(.single)').first().locator('button.tool').tap();
+    await app.locator('.context-menu .context-item', { hasText: 'Trend line' }).tap();
+    await swipe(app, [area.x + 200, area.y + 420], [area.x + 220, area.y + 440]);
+    await swipe(app, [area.x + 500, area.y + 300], [area.x + 520, area.y + 320]);
+    await expect.poll(async () => (await savedDrawings(app)).filter((d) => d.type === 'trend').length).toBe(1);
+    const trend = (await savedDrawings(app)).find((d) => d.type === 'trend')!;
+    expect(trend.p2!.price).toBeCloseTo(await priceAt(app, area.x + 520, area.y + 320 - AIM), 6);
+    // Undo takes the line and the price's line away, redo brings the last back.
+    const history = app.locator('#mobileHeader .m-history');
+    await history.locator('.m-undo').tap();
+    await history.locator('.m-undo').tap();
+    await expect.poll(async () => (await savedDrawings(app)).length).toBe(0);
+    await history.locator('.m-redo').tap();
+    await expect.poll(async () => (await savedDrawings(app)).filter((d) => d.type === 'trend').length).toBe(1);
+  });
+
+  test('a tool starred in the rail’s menu shows in the favorites bar beside it, a finger’s size; a tap there picks it', async ({ app }) => {
+    await app.locator('#sidebar .tool-group:not(.single)').first().locator('button.tool').tap();
+    await app.locator('.context-menu .context-row').filter({ has: app.getByText('Ray', { exact: true }) }).locator('.context-star').tap();
+    // The star keeps the menu open; a tap outside closes it.
+    await app.touchscreen.tap(700, 400);
+    await expect(app.locator('.context-menu')).toHaveCount(0);
+    const bar = app.locator('#favoritesBar');
+    await expect(bar).toBeVisible();
+    const tool = bar.locator('.fav-tool[data-tool="ray"]');
+    const box = (await tool.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(40);
+    expect((await bar.boundingBox())!.x).toBeGreaterThanOrEqual((await app.locator('#sidebar').boundingBox())!.width);
+    await tool.tap();
+    await expect(tool).toHaveClass(/\bactive\b/);
+  });
+});
+
+test.describe('on a touch screen wider than a tablet', () => {
+  test.use(TOUCH_SCREEN);
+
+  test('the desktop layout stays, and a finger draws there too', async ({ app }) => {
     await expect(app.locator('#mobileHeader')).toHaveCount(0);
     await expect(app.locator('#sidebar')).toBeVisible();
     await expect(app.locator('#timeframes')).toBeVisible();

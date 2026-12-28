@@ -1,21 +1,26 @@
 /**
  * Which interface the page shows: the desktop one, or the phone and tablet shell (src/mobile/shell.ts).
  *
- * The shell is for screens narrower than the desktop app's smallest window (900 px: phones, an
- * iPad held upright, a narrow browser window) and for touch screens less than 500 px high (a
- * phone on its side). An iPad held sideways (1194 px) keeps the desktop layout, used by finger
- * (maintainer, 2026-12-27). The desktop app never shows the shell.
+ * The shell is for screens narrower than the desktop app's smallest window (900 px: phones, a
+ * narrow browser window), for touch screens less than 500 px high (a phone on its side) and for
+ * touch screens up to a large tablet's width (TABLET_MAX_WIDTH): a tablet has one layout whichever
+ * way it is held, so turning it moves no button (maintainer, 2026-12-28; until then an iPad held
+ * sideways had the desktop layout, used by finger). A larger touch screen (a touch monitor) keeps
+ * the desktop layout. The desktop app never shows the shell.
  *
  * This file is small and part of the app's own script, so `html.mobile` is set before the first
  * paint and the desktop's top bar never flashes on a phone; the shell itself is loaded apart.
  */
-export const MOBILE_QUERY = '(max-width: 899px), (max-height: 499px) and (pointer: coarse)';
+/** The widest touch screen given the shell: an iPad Pro 13 held sideways is 1376 px. */
+export const TABLET_MAX_WIDTH = 1400;
+
+export const MOBILE_QUERY = `(max-width: 899px), (max-height: 499px) and (pointer: coarse), (max-width: ${TABLET_MAX_WIDTH}px) and (pointer: coarse)`;
 
 /**
- * A tablet in the shell (an iPad held upright, an unfolded phone): wide and tall enough for a
- * tablet's own cards (popovers by their button, form sheets in the middle, a side panel) and a
- * larger scale of the whole touch UI (`--ui-s` in mobile.css). Phones never match: upright they
- * are narrower, on their side shorter.
+ * A tablet in the shell (an iPad either way up, an unfolded phone): wide and tall enough for a
+ * tablet's own cards (popovers by their button, form sheets in the middle, a side panel), the
+ * drawing tools as a rail at the left (mobile.css) and a larger scale of the whole touch UI
+ * (`--ui-s`). Phones never match: upright they are narrower, on their side shorter.
  */
 export const TABLET_QUERY = '(min-width: 600px) and (min-height: 600px)';
 

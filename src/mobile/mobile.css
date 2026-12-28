@@ -1554,12 +1554,12 @@ html.mobile.touch select {
   }
 }
 
-/* --- a tablet (html.tablet: an iPad held upright; maintainer, 2026-12-28, of three looks: C) -----
+/* --- a tablet (html.tablet: an iPad either way up; maintainer, 2026-12-28, of three looks: C) ----
    The phone's parts a size class larger (--ui-s, above) and a tablet's own cards, as iPadOS lays
    them out: a menu is a popover by its button, the welcome card, the symbol search, the indicators
    and Settings are form sheets in the middle, the lists (watchlist, alerts, drawings, trades) and
-   More a panel at the right above the tab bar. The Draw tray and the replay's card keep to the
-   middle. Lengths here are in the shell's own pixels (zoomed). */
+   More a panel at the right above the tab bar. The drawing tools are a rail at the left; the
+   replay's card keeps to the middle. Lengths here are in the shell's own pixels (zoomed). */
 
 /* The room between the header and the tab bar (or the keyboard). */
 html.tablet {
@@ -1681,6 +1681,116 @@ html.tablet .settings-tab {
 
 html.tablet .settings-pages {
   height: min(640px, calc(64vh / var(--ui-s)));
+}
+
+/* The drawing tools: the desktop's toolbar (ui/sidebar.ts) as a rail at the left, either way up
+   (maintainer, 2026-12-28: one tablet layout, of three looks A), from under the header to the tab
+   bar; the Draw tab and its tray are a phone's. A tap on a group opens its tools beside it (the
+   strip is a mark in the corner). Rows of 40 px (45 page px), shrinking to 32 px where the
+   screen is shorter (Safari's own bars on an iPad held sideways), so every tool stays in sight;
+   shorter still, the rail scrolls. */
+html.tablet #sidebar {
+  zoom: var(--ui-s);
+  width: 56px;
+  gap: 0;
+  padding: calc(var(--top-h, 0px) / var(--ui-s) + 6px) 0 6px;
+  border-right: 1px solid var(--border);
+  background: var(--panel);
+}
+
+html.tablet #sidebar > * {
+  flex-shrink: 0;
+}
+
+html.tablet #sidebar > .tool,
+html.tablet #sidebar > .tool-group {
+  flex: 0 1 40px;
+  min-height: 32px;
+}
+
+html.tablet #sidebar .tool,
+html.tablet #sidebar .tool-group > .tool {
+  width: 44px;
+  height: 100%;
+}
+
+html.tablet #sidebar .tool svg {
+  width: 22px;
+  height: 22px;
+}
+
+html.tablet #sidebar .tool-group.single,
+html.tablet #sidebar > .tool {
+  margin-right: 0;
+}
+
+html.tablet #sidebar .tool-group {
+  border-radius: var(--r-md);
+}
+
+html.tablet #sidebar .tool-more,
+html.tablet #sidebar .tool-more:active:not(:disabled) {
+  position: absolute;
+  right: 3px;
+  bottom: 4px;
+  width: 6px;
+  height: 9px;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+html.tablet #sidebar .tool-more::before {
+  display: none;
+}
+
+html.tablet #sidebar .tool-more svg {
+  width: 4px;
+  height: 7px;
+}
+
+html.tablet #sidebar .sep {
+  margin: 4px auto;
+}
+
+html.tablet .m-tab[data-tab='draw'] {
+  display: none;
+}
+
+html.tablet .m-capsule {
+  max-width: 460px;
+}
+
+/* Undo and redo in the header, beside the timeframes (shell.ts). */
+.m-history {
+  display: flex;
+  flex-shrink: 0;
+  margin-right: 6px;
+}
+
+html.mobile .m-history button {
+  width: 44px;
+  height: 44px;
+}
+
+html.mobile .m-history button svg {
+  width: 22px;
+  height: 22px;
+}
+
+html.mobile .m-history button:disabled {
+  color: var(--muted);
+  opacity: 0.5;
+}
+
+/* The favorites bar beside the rail, its tools a finger's size. */
+html.tablet #favoritesBar .fav-tool {
+  width: 44px;
+  height: 42px;
+}
+
+html.tablet #favoritesBar .fav-tool svg {
+  width: 22px;
+  height: 22px;
 }
 
 /* The Draw tray and the replay's card: in the middle, no wider than a hand's reach. */

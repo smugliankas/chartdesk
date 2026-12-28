@@ -94,7 +94,7 @@ lockPageZoom();
 setupFocusRings();
 // Hover looks for a mouse or trackpad, never left on what a finger tapped (build/hoverOnly.ts).
 setupByFinger();
-// Phones, tablets held upright and narrow windows: the phone shell (`html.mobile`; src/mobile/,
+// Phones, tablets and narrow windows: the phone shell (`html.mobile`; src/mobile/,
 // put together at the end of this file). Never in the desktop app.
 if (!IS_DESKTOP) setupStandalone();
 const mobile = setupMobileMode(!IS_DESKTOP);
@@ -940,10 +940,10 @@ function setTabs(next: TabsState): void {
   if (now.id !== before.id || !sameLayout(nowLayout, layout)) showLayout(nowLayout);
 }
 
-// --- the phone shell (phones, tablets held upright, narrow windows; src/mobile/) ---------------
+// --- the phone shell (phones, tablets either way up, narrow windows; src/mobile/) ---------------
 // Its own header, tab bar, tool tray and sheets around the same charts, drawings, alerts and
 // replay; the desktop's top bar, toolbar and panels are away (style.css hides them for
-// `html.mobile`). It is loaded only when needed, as a file of its own.
+// `html.mobile`; a tablet keeps the drawing toolbar, #sidebar, as a rail, and the favorites bar). It is loaded only when needed, as a file of its own.
 
 const shellListeners: (() => void)[] = [];
 /** Tells the phone shell that the active chart, or what it shows, changed. */

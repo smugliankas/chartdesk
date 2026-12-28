@@ -3,7 +3,7 @@
 ## Unreleased
 
 - **Phones and tablets**: the browser version has a layout of its own for a finger. On a phone,
-  a tablet held upright or a window narrower than 900 px: a header with the symbol, its last
+  a tablet or a window narrower than 900 px: a header with the symbol, its last
   price and the day's change (a tap opens the symbol search, full screen with a × to leave it),
   the timeframe, the chart type and the indicators; the chart over the whole width; and a tab bar
   at the bottom: Draw (the tools in a tray above the tab bar, by group, each with its name; the
@@ -14,8 +14,8 @@
   list, trades, chart image, full screen, settings, about). Menus and dialogs open as sheets from
   the bottom; boxes you type in are big enough that iOS Safari does not zoom the page into them,
   and the page is pinned to the screen, so nothing can slide it aside. Held sideways, a phone
-  keeps it with slimmer bars and icon-only tabs; a tablet held sideways keeps the desktop layout,
-  used by finger. The desktop app never shows it, and a desktop browser never loads it.
+  keeps it with slimmer bars and icon-only tabs; a tablet keeps it either way up (see "One tablet
+  layout" below). The desktop app never shows it, and a desktop browser never loads it.
 - **Phones, polished** (after a first try on an iPhone): a tap outside an open menu, sheet or
   search only closes it, and never reaches the chart, tab or button under it. The keyboard opens
   only when you tap a text box itself (the text tools still ask for one), and the symbol search
@@ -106,6 +106,13 @@
   tablet the chart's own text (the scales' numbers, the legend, the indicators' names) is a size
   larger, like the bars around it. The welcome card says, as a note under the start charts, that
   they open on a 15-minute chart with the killzones.
+- **One tablet layout, either way up**: a tablet held sideways no longer switches to the desktop
+  layout (made for a mouse: small buttons, hover and right-click), so turning an iPad moves no
+  button. Upright and sideways it has the header, the tab bar at the bottom (Markets, Alerts,
+  Replay, More) and the drawing tools as a rail at the left, as on the desktop but a finger's
+  size: tap a group to open its tools beside it, star one to put it in the favorites bar. Undo
+  and redo are in the header. Two or four charts as before, from More. A touch screen wider than
+  a large tablet (a touch monitor) keeps the desktop layout; a phone keeps the Draw tray.
 - **Drawing with a finger**, as in TradingView's app, on phones and tablets: with a tool on, its
   crosshair sits a little above the finger, so the finger never hides where the point goes; lift
   it to place the point. The brush draws above the finger too. With the cursor, a tap selects a

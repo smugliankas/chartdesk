@@ -13,6 +13,7 @@ import { createToolTray } from './toolTray';
 import { trackVisualViewport } from './viewport';
 import { marketsContent } from './markets';
 import { markWelcomeSeen, showWelcome, welcomeSeen } from './welcome';
+import { TABLET_QUERY } from './mode';
 
 /** Three dots: "more". */
 const DOTS_ICON =
@@ -38,7 +39,8 @@ type TabId = 'draw' | 'markets' | 'watchlist' | 'alerts' | 'replay' | 'more';
 /**
  * The phone and tablet shell (option A of three; maintainer, 2026-12-27): its own header (the
  * symbol with its price, the timeframe, the chart type, the indicators) and a tab bar at the
- * bottom, within the thumb's reach: Draw (the tool tray), Markets (a tall card over the chart:
+ * bottom, within the thumb's reach: Draw (the tool tray; on a tablet the drawing tools are a rail
+ * at the left instead), Markets (a tall card over the chart:
  * markets.ts), Alerts (a sheet over the chart's lower part), Replay, More. Menus open as sheets from the bottom (mobile.css). It
  * shares the charts, drawings, alerts and replay with the desktop UI, which it hides.
  */
@@ -91,6 +93,25 @@ export function createMobileShell(host: MobileHost): MobileShell {
   placeActions();
   sideways.addEventListener('change', placeActions);
 
+  // A tablet (either way up) draws from a rail at the left (the desktop's drawing toolbar,
+  // mobile.css "a tablet"; maintainer, 2026-12-28: one tablet layout, of three looks A): no Draw
+  // tab or tray, and undo and redo in the header, which has the room.
+  const tablet = window.matchMedia(TABLET_QUERY);
+  const history = document.createElement('div');
+  history.className = 'm-history';
+  const undoButton = tray.actions.querySelector<HTMLElement>('.m-undo')!;
+  const redoButton = tray.actions.querySelector<HTMLElement>('.m-redo')!;
+  const placeHistory = (): void => {
+    if (tablet.matches) {
+      if (toolsOpen) setToolsOpen(false);
+      history.append(undoButton, redoButton);
+      header.el.querySelector('.m-timeframes')!.before(history);
+    } else if (history.isConnected) {
+      tray.actions.append(undoButton, redoButton);
+      history.remove();
+    }
+  };
+
   // The status line, under the header while it has something to say.
   const status = host.statusEl;
   const statusHome = { parent: status.parentElement!, next: status.nextSibling };
@@ -105,8 +126,9 @@ export function createMobileShell(host: MobileHost): MobileShell {
     // Closing, the tray slides down (ui/motion.ts); opening, mobile.css slides it up.
     if (was && !on) leave([[tray.el, 'leave-tray']], () => document.documentElement.classList.toggle('m-tools-open', toolsOpen));
     else document.documentElement.classList.toggle('m-tools-open', on);
-    // Closed: back to the cursor, so a tap on the chart doesn't draw.
-    if (!on && host.drawings.currentTool !== 'cursor') host.drawings.setTool('cursor');
+    // Closed: back to the cursor, so a tap on the chart doesn't draw (a tool picked on a tablet's
+    // rail stays while a sheet opens).
+    if (!on && was && host.drawings.currentTool !== 'cursor') host.drawings.setTool('cursor');
     syncTabs();
   };
 
@@ -313,6 +335,8 @@ export function createMobileShell(host: MobileHost): MobileShell {
 
   // The sheets keep above the keyboard (mobile.css).
   trackVisualViewport();
+  placeHistory();
+  tablet.addEventListener('change', placeHistory);
 
   syncBadge();
   sync();
