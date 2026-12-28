@@ -247,6 +247,9 @@ input[type='checkbox']:not(.switch):checked::before {
 
 input[type='checkbox']:not(.switch):focus-visible {
   outline: none;
+}
+
+html.key-focus input[type='checkbox']:not(.switch):focus-visible {
   box-shadow: var(--focus-ring);
 }
 
@@ -769,7 +772,7 @@ button.icon.active:hover:not(:disabled) {
   color: var(--tab-active-text, var(--text));
 }
 
-.tab:focus-visible {
+html.key-focus .tab:focus-visible {
   outline: 2px solid var(--focus-line);
   outline-offset: -2px;
 }
@@ -1123,6 +1126,13 @@ body .window-close:hover:not(:disabled) {
   pointer-events: none;
   font-variant-numeric: tabular-nums;
   color: var(--chart-text, var(--text));
+}
+
+/* The chart's text a size larger where the UI is (a tablet, the desktop layout by finger: --ui-s;
+   main.ts syncTextScale draws the scales' numbers and labels to match): the legends follow. */
+#chartWrap .legend,
+#chartWrap .indicator-legend {
+  font-size: calc(var(--text-base) * var(--ui-s));
 }
 
 #chartWrap .legend b {
@@ -1655,6 +1665,9 @@ input.switch:checked::before {
 
 input.switch:focus-visible {
   outline: none;
+}
+
+html.key-focus input.switch:focus-visible {
   box-shadow: var(--focus-ring);
 }
 
@@ -3759,6 +3772,9 @@ body.light .wl-section:hover {
 /* Keyboard focus: a plain ring, not the browser's own. */
 .select-button:focus-visible {
   outline: none;
+}
+
+html.key-focus .select-button:focus-visible {
   border-color: var(--focus-line);
 }
 
@@ -3945,9 +3961,15 @@ body.light .wl-section:hover {
   filter: brightness(1.08);
 }
 
-/* Keyboard focus: a plain ring, not the browser's own. */
+/* Keyboard focus: a plain ring, not the browser's own, and only while the keyboard is in use
+   (ui/focusRings.ts: `html.key-focus`). WebKit counts a dialog's autofocused button as keyboard
+   focus even when a finger or the mouse opened the dialog: the About dialog's blue Close showed a
+   grey ring around it on an iPhone (maintainer, 2026-12-28). */
 button:focus-visible {
   outline: none;
+}
+
+html.key-focus button:focus-visible {
   box-shadow: var(--focus-ring);
 }
 
@@ -4256,7 +4278,7 @@ body.light .indicator-dialog {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 22px;
+  height: calc(22px * var(--ui-s));
   padding: 0 4px;
   margin-left: -4px;
   border: 1px solid transparent;
@@ -5961,6 +5983,33 @@ html.mobile #replayHint {
   display: none !important;
 }
 
+/* The status bar's color on an iPad opened from the home screen (index.html #launchTop). iOS colors
+   the strip above the page once, at launch, from what a tap would hit along the page's top edge, and
+   keeps it; it passes over fixed elements, canvases and see-through ones (seen in the iOS Simulator,
+   2026-12-28). At launch no script has run yet (no html.mobile, no shell, no header), so it found
+   the chart and fell back to the page's darker background: a darker band over the header
+   (maintainer, 2026-12-28). So, by media query alone, a plain element in the header's color sits
+   where the header comes until the header is in; html.touch (set by the first script) with no
+   html.mobile is the desktop layout by finger, which never shows it. The light theme is set by
+   script: it still starts dark. */
+#launchTop {
+  display: none;
+}
+
+@media (max-width: 899px) and (pointer: coarse) {
+  html:not(.touch) #launchTop,
+  html.mobile body:not(:has(#mobileHeader)) #launchTop {
+    display: block;
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 2147483647;
+    height: calc(52px + env(safe-area-inset-top));
+    background: var(--panel);
+  }
+}
+
 /* A finger: no grey flash on a tap, no zoom on a double tap, no pull-to-refresh over the chart. */
 html.touch {
   -webkit-tap-highlight-color: transparent;
@@ -5973,8 +6022,10 @@ html.touch .chart-panel {
   -webkit-touch-callout: none;
 }
 
+/* Panning only: no double-tap or pinch zoom of the page (app/pageZoom.ts); the chart's own pinch
+   is its touch events and goes on. */
 html.touch body {
-  touch-action: manipulation;
+  touch-action: pan-x pan-y;
   overscroll-behavior: none;
 }
 

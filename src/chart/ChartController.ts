@@ -140,6 +140,24 @@ export class ChartController {
     return this.look;
   }
 
+  /** How much larger the chart's text is drawn than the Appearance's size (setTextScale). */
+  private textScale = 1;
+
+  /**
+   * The size the chart's text is drawn at: the Appearance's, times the UI's scale on a tablet
+   * (`--ui-s`), so the scales' numbers and labels keep in step with the larger bars around them.
+   */
+  get fontSize(): number {
+    return Math.round(this.look.fontSize * this.textScale);
+  }
+
+  /** The UI's scale (main.ts reads `--ui-s`); 1 on phones and with a mouse. */
+  setTextScale(scale: number): void {
+    if (scale === this.textScale) return;
+    this.textScale = scale;
+    this.applyAppearance(this.look);
+  }
+
   /** Colors of the current theme, for drawings that need to contrast with the background. */
   get themeColors(): ThemeColors {
     return { ...THEMES[this.look.theme], background: this.look.background, text: effectiveTextColor(this.look) };
@@ -162,7 +180,7 @@ export class ChartController {
         // The scales' numbers are scaleLabels.ts's; the library's own are left clear. Indicator
         // panes set their scale's color themselves (IndicatorManager.scaleText).
         textColor: 'rgba(0, 0, 0, 0)',
-        fontSize: a.fontSize,
+        fontSize: Math.round(a.fontSize * this.textScale),
         fontFamily: APP_FONT,
         // The border between the chart and an indicator pane: quiet, a bit clearer on hover (it can be dragged).
         panes: { separatorColor: withAlpha(contrastText(a.background), 0.12), separatorHoverColor: withAlpha(contrastText(a.background), 0.08) },

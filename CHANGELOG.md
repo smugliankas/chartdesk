@@ -86,6 +86,26 @@
   hold. Held sideways, the desktop layout is drawn a size larger too, with menu rows a finger's
   height. The chart keeps its own size. Phones are as before, but Settings on a phone held
   sideways now fits the screen (its buttons were below the edge).
+- **Markets, on phones and tablets**: the Watchlist tab is now Markets, one card over the chart
+  from under the header to the tab bar (a panel at the right on a tablet, the chart beside it).
+  At its top a search field opening the symbol search; then where you left off, your tabs' charts
+  as cards with their last bars, price and day's change (the one on screen outlined; tap one to
+  switch to it); your watchlist with each market's price, day's change and a line of its day;
+  the day's top gainers or losers, with a star to add one to the watchlist; and the markets you
+  opened last. Edit opens the watchlist as before (sections, order, removing). The app still
+  opens on the chart you left; on a first visit it opens on Markets, with a line of tips (Tips
+  opens the welcome card) and three charts to start from: Bitcoin, gold and the Nasdaq on 15
+  minutes with the killzones.
+- **Phones and tablets, after a try on a real iPad and iPhone**: the page itself no longer zooms
+  (a pinch on the bars, a double tap, Ctrl and the wheel); a pinch on a chart still zooms that
+  chart, in every chart of a split layout. For larger text there is Settings → Appearance → Text
+  size. A tapped button no longer keeps its hover look (also on an iPad with a trackpad, where
+  the trackpad still shows it). Focus rings show only when you use the keyboard, so the About
+  dialog's Close (and every button in a dialog) has no grey ring after a tap. Opened from an
+  iPad's home screen, the status bar takes the header's color instead of a darker band. On a
+  tablet the chart's own text (the scales' numbers, the legend, the indicators' names) is a size
+  larger, like the bars around it. The welcome card says, as a note under the start charts, that
+  they open on a 15-minute chart with the killzones.
 - **Drawing with a finger**, as in TradingView's app, on phones and tablets: with a tool on, its
   crosshair sits a little above the finger, so the finger never hides where the point goes; lift
   it to place the point. The brush draws above the finger too. With the cursor, a tap selects a

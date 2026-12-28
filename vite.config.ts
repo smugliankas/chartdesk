@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
+import { hoverOnly } from './src/build/hoverOnly.ts';
 
 /**
  * The web build gets the desktop app's Content Security Policy (src-tauri/tauri.conf.json, the
@@ -34,6 +35,8 @@ export default defineConfig({
   clearScreen: false,
   server: { port: 5173, strictPort: true },
   plugins: [contentSecurityPolicy()],
+  // Hover looks only for a pointer that hovers: a tapped button keeps no hover look on a phone.
+  css: { postcss: { plugins: [hoverOnly()] } },
   build: {
     // Symbol icons (flags, coins: src/symbols/icon.ts) stay files next to the page, loaded when
     // one is shown, instead of going into the app's script.

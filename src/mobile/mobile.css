@@ -964,10 +964,16 @@ html.mobile .m-welcome-chart.on small {
 }
 
 .m-welcome-start > small {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin-top: 8px;
   color: var(--muted);
   font-size: var(--text-xs);
+}
+
+.m-welcome-note svg {
+  flex-shrink: 0;
 }
 
 html.mobile .m-welcome-go {

@@ -13,6 +13,9 @@ const HOLD_ICON =
 const PEN_ICON =
   '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M13.5 6.5l4 4"/></svg>';
 /** A square with an arrow up: the browser's "share", where "Add to Home Screen" is. */
+/** A circled "i": the line under the start charts is a note on what they open. */
+const NOTE_ICON =
+  '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg>';
 const HOME_ICON =
   '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11M8 7l4-4 4 4"/><path d="M6 11H5v9h14v-9h-1"/></svg>';
 
@@ -34,6 +37,15 @@ export function welcomeSeen(): boolean {
     return localStorage.getItem(WELCOME_KEY) === '1';
   } catch {
     return true;
+  }
+}
+
+/** The first visit is over (its Markets card closed, or the welcome card): they open no more by themselves. */
+export function markWelcomeSeen(): void {
+  try {
+    localStorage.setItem(WELCOME_KEY, '1');
+  } catch {
+    /* ignore */
   }
 }
 
@@ -71,8 +83,11 @@ export function showWelcome(host: MobileHost): void {
   chips.className = 'm-welcome-charts';
   chips.setAttribute('role', 'radiogroup');
   chips.setAttribute('aria-label', t('page.welcomeStart'));
+  // A note, not a label: what a start chart opens on (maintainer, 2026-12-28: the bare line read oddly).
   const note = document.createElement('small');
-  note.textContent = t('page.welcomeStartNote');
+  note.className = 'm-welcome-note';
+  note.innerHTML = NOTE_ICON;
+  note.append(t('page.welcomeStartNote'));
   let picked: (typeof START_CHARTS)[number] | null = null;
   const chipButtons = START_CHARTS.map((c) => {
     const b = document.createElement('button');
@@ -110,13 +125,7 @@ export function showWelcome(host: MobileHost): void {
     content: el,
     size: 'fit',
     className: 'm-welcome-sheet',
-    onClose: () => {
-      try {
-        localStorage.setItem(WELCOME_KEY, '1');
-      } catch {
-        /* ignore */
-      }
-    },
+    onClose: markWelcomeSeen,
   });
   go.addEventListener('click', () => {
     const c = picked;

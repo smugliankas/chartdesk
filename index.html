@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>ChartDesk</title>
     <meta name="description" content="Free, open-source charting with unlimited drawings. Your data and drawings stay on your computer." />
     <meta name="theme-color" content="#0c0c0c" />
@@ -21,6 +21,8 @@
     <meta property="og:type" content="website" />
   </head>
   <body>
+    <!-- Where the phone shell's header comes, in its color, before any script (style.css #launchTop). -->
+    <div id="launchTop" aria-hidden="true"></div>
     <!-- The tab strip (ui/tabStrip.ts) and the top bar: glass over the charts (layout/glassTop.ts). -->
     <div id="top">
     <header class="toolbar">

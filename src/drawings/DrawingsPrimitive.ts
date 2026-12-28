@@ -353,7 +353,7 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
     this.measureCtx ??= document.createElement('canvas').getContext('2d');
     const ctx = this.measureCtx;
     if (!ctx) return text.length * 7 + 16;
-    ctx.font = `${this.cc.appearance.fontSize}px ${APP_FONT}`;
+    ctx.font = `${this.cc.fontSize}px ${APP_FONT}`;
     return ctx.measureText(text).width + 18;
   }
 

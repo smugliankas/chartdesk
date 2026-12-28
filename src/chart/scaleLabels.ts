@@ -106,7 +106,7 @@ export class ScaleLabels implements ISeriesPrimitive<Time> {
     // after each one, as they crowd towards the top.
     const marks = priceMarks({
       height,
-      fontSize: this.cc.appearance.fontSize,
+      fontSize: this.cc.fontSize,
       base: Math.round(10 ** this.cc.pricePrecision),
       log: this.cc.isLogScale(),
       valueAt: (y) => series.coordinateToPrice(y),
@@ -129,9 +129,9 @@ export class ScaleLabels implements ISeriesPrimitive<Time> {
     if (times.length === 0 || !range) return out;
     const weights = this.weightsOf(times);
     const spacing = ts.options().barSpacing;
-    const perMark = Math.ceil(timeLabelWidth(this.cc.appearance.fontSize) / spacing);
+    const perMark = Math.ceil(timeLabelWidth(this.cc.fontSize) / spacing);
     const c = this.marksCache;
-    const marks = c && c.weights === weights && c.perMark === perMark ? c.marks : timeMarks(weights, spacing, timeLabelWidth(this.cc.appearance.fontSize));
+    const marks = c && c.weights === weights && c.perMark === perMark ? c.marks : timeMarks(weights, spacing, timeLabelWidth(this.cc.fontSize));
     this.marksCache = { weights, perMark, marks };
     const from = Math.floor(range.from);
     const to = Math.ceil(range.to);
@@ -160,11 +160,11 @@ export class ScaleLabels implements ISeriesPrimitive<Time> {
   }
 
   private font(bold = false): string {
-    return `${bold ? 'bold ' : ''}${this.cc.appearance.fontSize}px ${APP_FONT}`;
+    return `${bold ? 'bold ' : ''}${this.cc.fontSize}px ${APP_FONT}`;
   }
 
   private drawPrices(ctx: CanvasRenderingContext2D): void {
-    const fontSize = this.cc.appearance.fontSize;
+    const fontSize = this.cc.fontSize;
     ctx.font = this.font();
     ctx.fillStyle = this.cc.themeColors.text;
     ctx.textAlign = 'left';
@@ -181,7 +181,7 @@ export class ScaleLabels implements ISeriesPrimitive<Time> {
   }
 
   private drawTimes(ctx: CanvasRenderingContext2D): void {
-    const fontSize = this.cc.appearance.fontSize;
+    const fontSize = this.cc.fontSize;
     ctx.fillStyle = this.cc.themeColors.text;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

@@ -54,7 +54,7 @@ import { createFavorites } from './ui/favoriteTools';
 import { createFavoritesBar } from './ui/favoritesBar';
 import { setupSnapshot } from './ui/snapshotMenu';
 import { createStyleBar } from './ui/styleBar';
-import { createSymbolSheet } from './ui/symbolSheet';
+import { createSymbolSheet, loadRecent, saveRecent } from './ui/symbolSheet';
 import { MarketData } from './search/marketData';
 import { setupTelegramSettings } from './ui/telegramSettings';
 import { createTabStrip } from './ui/tabStrip';
@@ -71,6 +71,9 @@ import { setupGlassTop } from './layout/glassTop';
 import { setupScrollbars } from './ui/scrollbars';
 import { setupMobileMode } from './mobile/mode';
 import { setupStandalone, syncThemeColor } from './app/standalone';
+import { lockPageZoom } from './app/pageZoom';
+import { setupFocusRings } from './ui/focusRings';
+import { setupByFinger } from './ui/byFinger';
 import type { MobileHost } from './mobile/host';
 import type { MoreModel } from './mobile/more';
 import type { MobileShell } from './mobile/shell';
@@ -85,6 +88,12 @@ import type { MobileShell } from './mobile/shell';
 translatePage();
 // Windows: scroll bars drawn like the Mac's (the Mac keeps its own).
 setupScrollbars();
+// Zooming is the chart's alone: the page itself never zooms (a pinch on the bars, ⌘/Ctrl + wheel).
+lockPageZoom();
+// Focus rings while the keyboard is in use, never after a tap or a click.
+setupFocusRings();
+// Hover looks for a mouse or trackpad, never left on what a finger tapped (build/hoverOnly.ts).
+setupByFinger();
 // Phones, tablets held upright and narrow windows: the phone shell (`html.mobile`; src/mobile/,
 // put together at the end of this file). Never in the desktop app.
 if (!IS_DESKTOP) setupStandalone();
@@ -412,8 +421,10 @@ providerSelect.addEventListener('change', () => {
 // The symbol search (ui/symbolSheet.ts): the symbol box opens it, and so does a letter typed
 // on the chart, like TradingView. It searches every source; picking a market from another
 // source switches the chart there.
+/** The search's lists, bars and top movers: shared with the phone shell's Markets. */
+const marketData = new MarketData(() => PROVIDERS);
 const symbolSheet = createSymbolSheet({
-  data: new MarketData(() => PROVIDERS),
+  data: marketData,
   search: (q, partial) => searchAll(q, active.provider.id, partial),
   firstSource: () => active.provider,
   provider: (id) => PROVIDERS.find((p) => p.id === id),
@@ -990,6 +1001,27 @@ const mobileHost: MobileHost = {
     };
   },
   more: moreModel,
+  markets: {
+    data: marketData,
+    provider: (id) => PROVIDERS.find((p) => p.id === id),
+    sourceName: shortSourceName,
+    charts: () =>
+      tabs.tabs
+        .filter((tab) => tab.symbol)
+        .map((tab) => ({ id: tab.id, providerId: tab.provider, symbol: tab.symbol, timeframe: tab.timeframe, timeframeLabel: TF_LABELS[tab.timeframe], active: tab.id === tabs.active })),
+    openChart: (id) => setTabs({ ...tabs, active: id }),
+    pick: (providerId, symbol) => {
+      saveRecent({ providerId, symbol });
+      selectSymbol(providerId, symbol);
+    },
+    recent: loadRecent,
+    watchlist: {
+      items: () => watchlist.items(),
+      groupOf: (item) => watchlist.groupOf(item),
+      add: (item, x, y, done) => watchlist.promptAdd(item, x, y, done),
+      remove: (item) => watchlist.remove(item),
+    },
+  },
 };
 
 /** The phone shell's More: the tabs, vol / log / auto, and the rest of the top bar as an icon grid. */
@@ -1076,9 +1108,25 @@ function syncMobile(on: boolean): void {
     mobileShell = createMobileShell(mobileHost);
     mobileShell.setOn(mobile.on);
     requestAnimationFrame(syncGlassTop);
+    // The shell's stylesheet (with a tablet's --ui-s) is in now.
+    requestAnimationFrame(syncTextScale);
   });
 }
 mobile.onChange(syncMobile);
+
+/**
+ * The chart's text a size larger where the UI is (a tablet, the desktop layout by finger: `--ui-s`,
+ * style.css and mobile.css): the scales' numbers, the price labels and the drawings' labels keep in
+ * step with the larger bars around the chart (maintainer, 2026-12-28). The legend's text follows by
+ * CSS. Read again when the shell's stylesheet comes, the screen turns or the window changes size.
+ */
+function syncTextScale(): void {
+  const scale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-s')) || 1;
+  for (const p of panels) p.cc.setTextScale(scale);
+}
+window.addEventListener('resize', syncTextScale);
+mobile.onChange(() => requestAnimationFrame(syncTextScale));
+syncTextScale();
 // The legends are short on a phone (ChartPanel.showLegend): drawn again when the shell comes or goes.
 mobile.onChange(() => window.dispatchEvent(new Event('chartdesk:legend')));
 syncMobile(mobile.on);
