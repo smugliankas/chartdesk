@@ -1,5 +1,6 @@
 import { leave } from '../ui/motion';
 import { t } from '../i18n';
+import { zoomOf } from '../ui/zoom';
 import { pressLayer } from '../ui/pressLayer';
 import { ICONS } from '../ui/tools';
 
@@ -107,12 +108,14 @@ export function openSheet(opts: SheetOptions): Sheet {
   head.addEventListener('pointerdown', (e) => {
     if ((e.target as Element).closest('button')) return;
     const startY = e.clientY;
+    // The finger's distance in the sheet's own pixels (a tablet's larger UI zooms it: ui/zoom.ts).
+    const z = zoomOf(el);
     let dy = 0;
     head.setPointerCapture(e.pointerId);
     el.classList.add('dragging');
     const move = (ev: PointerEvent): void => {
       dy = Math.max(0, ev.clientY - startY);
-      el.style.transform = `translateY(${dy}px)`;
+      el.style.transform = `translateY(${dy / z}px)`;
     };
     const up = (): void => {
       head.removeEventListener('pointermove', move);

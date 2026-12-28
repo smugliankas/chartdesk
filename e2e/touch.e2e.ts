@@ -978,6 +978,167 @@ test.describe('on a tablet', () => {
   });
 });
 
+// One scale on every screen (maintainer, 2026-12-28: "whatever the device, the app as a whole one
+// standard"; of three looks, C): a tablet draws the phone's parts a size class larger and lays its
+// cards out as a tablet's: popovers by their button, form sheets in the middle, a panel at the right.
+const W = TABLET_UPRIGHT.viewport.width;
+const H = TABLET_UPRIGHT.viewport.height;
+
+test.describe('on a tablet held upright, one scale', () => {
+  test.use(TABLET_UPRIGHT);
+
+  test('the header, the tab bar and the Draw tray are a size class larger than a phone’s', async ({ app }) => {
+    // A phone's: header 52 px, capsule 58 px, symbol 15 px text (mobile.css).
+    expect((await app.locator('#mobileHeader').boundingBox())!.height).toBeGreaterThanOrEqual(52 * 1.15);
+    expect((await app.locator('#mobileTabs .m-capsule').boundingBox())!.height).toBeGreaterThanOrEqual(58 * 1.15);
+    expect((await app.locator('#mobileHeader .m-symbol-text b').boundingBox())!.height).toBeGreaterThanOrEqual(15 * 1.15);
+    // The chart keeps its own size: it is not zoomed, and its legend starts under the header.
+    expect(await app.locator('.chart-panel.active .chart').evaluate((el) => getComputedStyle(el).zoom)).toBe('1');
+    expect((await app.locator('.chart-panel.active .legend').boundingBox())!.y).toBeGreaterThanOrEqual((await app.locator('#mobileHeader').boundingBox())!.height);
+    // The tray: a card in the middle above the tab bar; a tool picked from it works.
+    await tab(app, 'draw').tap();
+    const tray = (await app.locator('#mobileTools').boundingBox())!;
+    expect(Math.abs(tray.x - (W - tray.x - tray.width))).toBeLessThanOrEqual(2);
+    expect(tray.y + tray.height).toBeLessThanOrEqual((await app.locator('#mobileTabs').boundingBox())!.y + 1);
+    await app.locator('#mobileTools .m-tool').first().tap();
+    await expect(app.locator('#mobileTools .m-tool.on')).toHaveCount(1);
+  });
+
+  test('a menu is a popover by its button, whose items a finger picks', async ({ app }) => {
+    const button = (await app.locator('#mobileHeader .m-chart-type').boundingBox())!;
+    await app.locator('#mobileHeader .m-chart-type').tap();
+    const menu = app.locator('.context-menu');
+    const box = (await menu.boundingBox())!;
+    // Just under its button, not a card from the bottom.
+    expect(box.y).toBeGreaterThanOrEqual(button.y + button.height);
+    expect(box.y).toBeLessThanOrEqual(button.y + button.height + 12);
+    expect(box.x + box.width).toBeLessThanOrEqual(W - 4);
+    expect(box.width).toBeLessThan(W * 0.45);
+    expect((await menu.locator('.context-item').first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await menu.locator('.context-item', { hasText: 'Line' }).tap();
+    await expect(app.locator('#mobileHeader .m-chart-type')).toHaveAttribute('data-type', 'line');
+
+    // A More tile's menu shows where More was: above the More tab, at the right.
+    await tab(app, 'more').tap();
+    await app.locator('.m-tile[data-tile="layout"]').tap();
+    const more = (await menu.boundingBox())!;
+    const bar = (await app.locator('#mobileTabs').boundingBox())!;
+    expect(more.y + more.height).toBeGreaterThan(bar.y - 20);
+    expect(more.y + more.height).toBeLessThanOrEqual(bar.y);
+    expect(more.x).toBeGreaterThan(W / 2);
+  });
+
+  test('the symbol search, the indicators and Settings are form sheets in the middle; Settings lists its pages at the left', async ({ app }) => {
+    const centered = async (selector: string, minShare: number) => {
+      const box = (await app.locator(selector).boundingBox())!;
+      expect(Math.abs(box.x - (W - box.x - box.width)), selector).toBeLessThanOrEqual(2);
+      expect(box.width / W, selector).toBeGreaterThanOrEqual(minShare);
+      expect(box.width / W, selector).toBeLessThanOrEqual(0.93);
+      expect(box.y, selector).toBeGreaterThanOrEqual((await app.locator('#mobileHeader').boundingBox())!.height);
+      return box;
+    };
+    await app.locator('#mobileHeader .m-symbol').tap();
+    await expect(app.locator('.symbol-sheet .ss-row').first()).toBeVisible();
+    await centered('.symbol-sheet', 0.75);
+    // Rows a size class taller than a phone's 44 px.
+    expect((await app.locator('.symbol-sheet .ss-row').first().boundingBox())!.height).toBeGreaterThanOrEqual(44 * 1.15);
+    await app.locator('.symbol-sheet .ss-close').tap();
+
+    await app.locator('#mobileHeader .m-indicators').tap();
+    await centered('.indicator-dialog-box', 0.75);
+    await app.locator('.indicator-dialog-close').tap();
+
+    await tab(app, 'more').tap();
+    await app.locator('.m-tile[data-tile="settings"]').tap();
+    const dialog = await centered('#settingsDialog', 0.75);
+    expect(dialog.y + dialog.height).toBeLessThanOrEqual(H);
+    const tabs = app.locator('#settingsDialog .settings-tab');
+    const [first, second] = [(await tabs.nth(0).boundingBox())!, (await tabs.nth(1).boundingBox())!];
+    expect(second.x).toBeCloseTo(first.x, 0);
+    expect(second.y).toBeGreaterThanOrEqual(first.y + first.height - 1);
+  });
+
+  test('the watchlist and More are a panel at the right above the tab bar; a swipe down still closes it', async ({ app }) => {
+    await tab(app, 'watchlist').tap();
+    const sheet = app.locator('.m-sheet.dock');
+    const box = (await sheet.boundingBox())!;
+    const bar = (await app.locator('#mobileTabs').boundingBox())!;
+    expect(box.x).toBeGreaterThan(W * 0.4);
+    expect(W - box.x - box.width).toBeLessThanOrEqual(16);
+    expect(bar.y - box.y - box.height).toBeGreaterThanOrEqual(6);
+    expect(bar.y - box.y - box.height).toBeLessThanOrEqual(14);
+    // As tall as its rows, not half the screen.
+    expect(box.height).toBeLessThan(H * 0.5);
+    // Its head follows the finger as far as it goes (the sheet is zoomed: ui/zoom.ts).
+    const head = (await app.locator('.m-sheet .m-sheet-head').boundingBox())!;
+    await app.mouse.move(head.x + 60, head.y + 10);
+    await app.mouse.down();
+    await app.mouse.move(head.x + 60, head.y + 50, { steps: 4 });
+    expect((await sheet.boundingBox())!.y).toBeCloseTo(box.y + 40, 0);
+    await app.mouse.move(head.x + 60, head.y + 160, { steps: 4 });
+    await app.mouse.up();
+    await expect(app.locator('.m-sheet')).toHaveCount(0);
+
+    await tab(app, 'more').tap();
+    expect((await app.locator('.m-sheet.fit').boundingBox())!.x).toBeGreaterThan(W * 0.4);
+  });
+
+  test.describe('on a first visit', () => {
+    test.use({ welcome: true });
+
+    test('the welcome card is a form sheet in the middle, about as large in its screen as on a phone', async ({ app }) => {
+      const card = (await app.locator('.m-welcome-sheet').boundingBox())!;
+      expect(Math.abs(card.x - (W - card.x - card.width))).toBeLessThanOrEqual(2);
+      expect(Math.abs(card.y - (H - card.y - card.height))).toBeLessThanOrEqual(2);
+      // A phone's is 344 of 393 px; on the tablet it was 344 of 834.
+      expect(card.width / W).toBeGreaterThanOrEqual(0.6);
+      await app.locator('.m-welcome-sheet .m-sheet-close').tap();
+      await expect(app.locator('.m-welcome-sheet')).toHaveCount(0);
+    });
+  });
+});
+
+test.describe('on a phone, one scale', () => {
+  test.use(PHONE);
+
+  test('the shell is drawn at its own size: no zoom, the header 52 px', async ({ app }) => {
+    expect(await app.locator('#mobileHeader').evaluate((el) => getComputedStyle(el).zoom)).toBe('1');
+    expect((await app.locator('#mobileHeader').boundingBox())!.height).toBeCloseTo(52, 0);
+    expect(await app.evaluate(() => document.documentElement.classList.contains('tablet'))).toBe(false);
+  });
+});
+
+test.describe('on a phone held sideways, one scale', () => {
+  test.use(PHONE_SIDEWAYS);
+
+  test('Settings fits the short screen: its Done button in sight', async ({ app }) => {
+    await tab(app, 'more').tap();
+    await app.locator('.m-tile[data-tile="settings"]').tap();
+    const done = (await app.locator('#settingsDialog button.primary[value="close"]').boundingBox())!;
+    expect(done.y + done.height).toBeLessThanOrEqual(PHONE_SIDEWAYS.viewport.height);
+  });
+});
+
+test.describe('on a tablet held sideways, one scale', () => {
+  test.use(TABLET);
+
+  test('the desktop layout is drawn larger for a finger: the top bar’s buttons, menu rows; the timeframes still fit', async ({ app }) => {
+    expect((await app.locator('#settings').boundingBox())!.height).toBeGreaterThanOrEqual(28 * 1.1);
+    // Most of the timeframes in sight, as with a mouse.
+    const strip = (await app.locator('#timeframes').boundingBox())!;
+    const shown = await app.locator('#timeframes button').evaluateAll((els, right) => els.filter((el) => el.getBoundingClientRect().right <= right).length, strip.x + strip.width);
+    expect(shown).toBeGreaterThanOrEqual(6);
+    await app.locator('#chartTypeButton').tap();
+    const menu = app.locator('.context-menu');
+    expect((await menu.locator('.context-item').first().boundingBox())!.height).toBeGreaterThanOrEqual(40);
+    // Just under its button.
+    const button = (await app.locator('#chartTypeButton').boundingBox())!;
+    expect((await menu.boundingBox())!.y).toBeLessThanOrEqual(button.y + button.height + 12);
+    await menu.locator('.context-item', { hasText: 'Line' }).tap();
+    await expect(app.locator('#chartTypeButton')).toHaveAttribute('data-type', 'line');
+  });
+});
+
 test.describe('opened from the home screen', () => {
   test.describe('on a tablet held sideways', () => {
     test.use(TABLET);

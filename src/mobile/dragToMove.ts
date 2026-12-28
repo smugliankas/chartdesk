@@ -1,3 +1,5 @@
+import { zoomOf } from '../ui/zoom';
+
 /**
  * Lets a small floating thing of the phone shell (the magnet / undo / redo pill) be moved by a
  * finger: press on it and drag. A press that does not move (under DRAG_SLOP) stays a tap on the
@@ -61,10 +63,12 @@ export function dragToMove(
       el.style.left = el.style.top = el.style.right = '';
       return;
     }
-    const at = placeIn(room(), el.offsetWidth, el.offsetHeight, share);
+    // The room is in page pixels; the element's size and place in its own (ui/zoom.ts).
+    const z = zoomOf(el);
+    const at = placeIn(room(), el.offsetWidth * z, el.offsetHeight * z, share);
     el.classList.add('moved');
-    el.style.left = `${at.left}px`;
-    el.style.top = `${at.top}px`;
+    el.style.left = `${at.left / z}px`;
+    el.style.top = `${at.top / z}px`;
     el.style.right = 'auto';
   };
 
@@ -98,7 +102,8 @@ export function dragToMove(
         el.classList.add('dragging');
       }
       ev.preventDefault();
-      share = shareOf(room(), el.offsetWidth, el.offsetHeight, ev.clientX - hostBox.left - grab.x, ev.clientY - hostBox.top - grab.y);
+      const z = zoomOf(el);
+      share = shareOf(room(), el.offsetWidth * z, el.offsetHeight * z, ev.clientX - hostBox.left - grab.x, ev.clientY - hostBox.top - grab.y);
       apply();
     };
     const end = (ev: PointerEvent): void => {

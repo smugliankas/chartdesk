@@ -27,8 +27,32 @@ html.mobile {
   --m-card-gap: 8px;
   /* The replay's card: 52 px, 6 px inside above and below, its line, 6 px above it. */
   --m-replay-h: 72px;
-  --m-above: calc(max(var(--m-tabs-total), var(--vv-bottom, 0px)) + var(--m-card-gap));
+  /* In the shell's own pixels: for its zoomed cards (below). */
+  --m-above: calc(max(var(--m-tabs-total), var(--vv-bottom, 0px) / var(--ui-s)) + var(--m-card-gap));
   overflow: hidden;
+}
+
+/* --- one scale on every screen (maintainer, 2026-12-28: "whatever the device, the app as a
+   whole one standard") ---------------------------------------------------------------------------
+   Everything below is drawn for a phone (393 px). A tablet in the shell (html.tablet, mode.ts) draws
+   the same parts a size class larger, by one factor (--ui-s, style.css), as `zoom` on each part
+   of the shell's own UI; the chart keeps its size. A tablet also lays out its cards as a tablet's
+   (the end of this file): menus as popovers by their button, form sheets in the middle, lists as a
+   panel at the right. Inside a zoomed part every length is in its own pixels: viewport units and
+   the px measured on the page (--vv-…, --top-h, --m-scale-w) are divided by --ui-s there; outside,
+   a length of a zoomed part (--m-tabs-total) is multiplied by it. Phones: --ui-s 1, nothing changes. */
+html.tablet {
+  --ui-s: 1.12;
+}
+
+@media (min-width: 800px) and (min-height: 1000px) {
+  html.tablet {
+    --ui-s: 1.18;
+  }
+}
+
+html.mobile :is(.m-header, .m-tabs, .m-tray, .m-replay, #chartWrap > .m-float, #status, #styleBar, .m-sheet, .context-menu, .symbol-sheet-overlay, .indicator-dialog, .indicator-settings, dialog) {
+  zoom: var(--ui-s);
 }
 
 html.mobile body {
@@ -200,7 +224,7 @@ html.mobile #status {
   top: calc(var(--m-header-h) + env(safe-area-inset-top) + 44px);
   left: 50%;
   z-index: 25;
-  max-width: calc(100vw - 32px);
+  max-width: calc(100vw / var(--ui-s) - 32px);
   margin: 0;
   padding: 6px 14px;
   border: 1px solid var(--glass-line);
@@ -433,8 +457,8 @@ html.mobile .m-tray .m-tool.on span {
    under the legend's first row and beside the price scale (shell.ts places it). */
 html.mobile.m-tools-open .m-float {
   position: absolute;
-  top: calc(var(--top-h, 0px) + 34px);
-  right: calc(var(--m-scale-w, 64px) + 8px);
+  top: calc(var(--top-h, 0px) / var(--ui-s) + 34px);
+  right: calc(var(--m-scale-w, 64px) / var(--ui-s) + 8px);
   z-index: 7;
   display: flex;
   align-items: center;
@@ -504,7 +528,7 @@ html.mobile .m-tray:has(.m-float) .m-tools {
 
 /* A drawing selected while the tray shows: its style bar takes the top, the actions step down. */
 html.mobile.m-tools-open #chartWrap:has(#styleBar:not(.hidden)) .m-float:not(.moved) {
-  top: calc(var(--top-h, 0px) + 60px);
+  top: calc(var(--top-h, 0px) / var(--ui-s) + 60px);
 }
 
 /* --- the chart under the bars (maintainer, 2026-12-27) ----------------------------------------
@@ -641,7 +665,8 @@ body.light .press-layer.m-shade.full {
 
 .press-layer.m-shade.dock {
   z-index: 13;
-  bottom: var(--m-tabs-total);
+  /* Not zoomed: the tab bar's height in page px. */
+  bottom: calc(var(--m-tabs-total) * var(--ui-s));
 }
 
 /* A whole card over the chart, above the tab bar (--m-above). */
@@ -680,14 +705,14 @@ body.light .press-layer.m-shade.full {
   bottom: var(--m-above);
   /* Under half the screen: the chart stays the thing in sight (maintainer, 2026-12-27). */
   height: min(44%, 480px);
-  max-height: calc(100% - var(--vv-top, 0px) - var(--m-above) - env(safe-area-inset-top) - 8px);
+  max-height: calc(100% - var(--vv-top, 0px) / var(--ui-s) - var(--m-above) - env(safe-area-inset-top) - 8px);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3);
 }
 
 /* Over everything, up to just under the phone's status bar; above the keyboard while one is up. */
 .m-sheet.full {
-  top: calc(var(--vv-top, 0px) + env(safe-area-inset-top) + 8px);
-  bottom: var(--vv-bottom, 0px);
+  top: calc(var(--vv-top, 0px) / var(--ui-s) + env(safe-area-inset-top) + 8px);
+  bottom: calc(var(--vv-bottom, 0px) / var(--ui-s));
   padding-bottom: env(safe-area-inset-bottom);
 }
 
@@ -698,7 +723,7 @@ html.keyboard .m-sheet.full {
 /* From the bottom, as tall as its content (More). */
 .m-sheet.fit {
   bottom: var(--m-above);
-  max-height: calc(100% - var(--vv-top, 0px) - var(--m-above) - env(safe-area-inset-top) - 8px);
+  max-height: calc(100% - var(--vv-top, 0px) / var(--ui-s) - var(--m-above) - env(safe-area-inset-top) - 8px);
   padding-bottom: 6px;
 }
 
@@ -1125,9 +1150,10 @@ html.mobile .m-more .m-tile:active {
   font-size: var(--text-xs);
 }
 
-/* --- menus as sheets from the bottom (the timeframes, More, the chart type…) ------------------ */
+/* --- menus as sheets from the bottom (the timeframes, More, the chart type…) ------------------
+   On a phone; a tablet's are popovers by their button (the end of this file). */
 
-html.mobile .context-menu {
+html.mobile:not(.tablet) .context-menu {
   top: auto !important;
   right: calc(var(--m-card-gap) + env(safe-area-inset-right));
   bottom: var(--m-above);
@@ -1136,7 +1162,7 @@ html.mobile .context-menu {
   min-width: 0;
   max-width: 640px;
   /* Whole: a long menu scrolls inside the card, which never runs under the header. */
-  max-height: calc(100dvh - var(--vv-top, 0px) - var(--m-above) - env(safe-area-inset-top) - 60px);
+  max-height: calc(100dvh / var(--ui-s) - var(--vv-top, 0px) / var(--ui-s) - var(--m-above) - env(safe-area-inset-top) - 60px);
   margin: 0 auto;
   padding: 6px;
   overflow-y: auto;
@@ -1192,7 +1218,7 @@ html.mobile .symbol-sheet {
   left: calc(var(--m-card-gap) + env(safe-area-inset-left));
   box-sizing: border-box;
   width: auto;
-  height: min(480px, calc(100% - var(--vv-top, 0px) - var(--m-above) - env(safe-area-inset-top) - 40px));
+  height: min(480px, calc(100% - var(--vv-top, 0px) / var(--ui-s) - var(--m-above) - env(safe-area-inset-top) - 40px));
   max-width: 640px;
   margin: 0 auto;
   border-width: 1px;
@@ -1299,7 +1325,7 @@ html.mobile .symbol-sheet .ss-chips {
 html.mobile .indicator-dialog {
   align-items: flex-end;
   /* A card above the tab bar, or above the keyboard while one is up (viewport.ts). */
-  padding: var(--vv-top, 0px) var(--m-card-gap) var(--m-above);
+  padding: calc(var(--vv-top, 0px) / var(--ui-s)) var(--m-card-gap) var(--m-above);
   box-sizing: border-box;
 }
 
@@ -1342,7 +1368,7 @@ html.mobile .settings-tabs {
 }
 
 html.mobile .indicator-group,
-html.mobile .settings-tab {
+html.mobile:not(.tablet) .settings-tab {
   width: auto;
   flex-shrink: 0;
   height: 32px;
@@ -1354,8 +1380,8 @@ html.mobile .settings-tab {
 
 html.mobile .indicator-group.selected,
 html.mobile .indicator-group.selected:hover:not(:disabled),
-html.mobile .settings-tab.current,
-html.mobile .settings-tab.current:hover:not(:disabled) {
+html.mobile:not(.tablet) .settings-tab.current,
+html.mobile:not(.tablet) .settings-tab.current:hover:not(:disabled) {
   background: var(--selected-bg);
   color: var(--selected-text);
 }
@@ -1373,7 +1399,7 @@ html.mobile .indicator-settings {
   left: var(--m-card-gap) !important;
   width: auto;
   max-width: 640px;
-  max-height: calc(100dvh - var(--vv-top, 0px) - var(--m-above) - env(safe-area-inset-top) - 60px);
+  max-height: calc(100dvh / var(--ui-s) - var(--vv-top, 0px) / var(--ui-s) - var(--m-above) - env(safe-area-inset-top) - 60px);
   margin: 0 auto;
   padding-bottom: 12px;
   border-radius: var(--r-xl);
@@ -1383,17 +1409,17 @@ html.mobile .indicator-settings {
 
 /* Dialogs: nearly the whole width. */
 html.mobile dialog {
-  max-width: calc(100vw - 16px);
+  max-width: calc(100vw / var(--ui-s) - 16px);
   padding: 16px;
 }
 
-html.mobile .settings-body,
-html.mobile .settings-body.staged {
+html.mobile:not(.tablet) .settings-body,
+html.mobile:not(.tablet) .settings-body.staged {
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 
-html.mobile .settings-tabs {
+html.mobile:not(.tablet) .settings-tabs {
   flex-direction: row;
   overflow-x: auto;
   scrollbar-width: none;
@@ -1401,7 +1427,7 @@ html.mobile .settings-tabs {
 
 
 html.mobile .settings-pages {
-  height: min(560px, 62vh);
+  height: min(560px, calc(62vh / var(--ui-s)));
 }
 
 html.mobile .setting {
@@ -1416,7 +1442,7 @@ html.mobile .setting-text {
 /* The style bar of a selected drawing, a phone's size: color, width, line style, delete and ⋯
    (styleBar.ts), across the top; ⋯ "All style options" shows the whole bar, scrolling sideways. */
 html.mobile #styleBar {
-  top: calc(var(--top-h, 0px) + 6px) !important;
+  top: calc(var(--top-h, 0px) / var(--ui-s) + 6px) !important;
   right: 8px;
   left: 8px !important;
   max-width: max-content;
@@ -1509,6 +1535,158 @@ html.mobile.touch select {
   html.mobile .m-header .m-symbol .sym-icon {
     --size: 22px;
   }
+
+  /* Settings: whole on the short screen (it ran off its bottom), its pages scrolling. */
+  html.mobile #settingsDialog {
+    max-height: calc(100dvh - 16px);
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  html.mobile .settings-pages {
+    height: calc(100dvh - 190px);
+  }
+}
+
+/* --- a tablet (html.tablet: an iPad held upright; maintainer, 2026-12-28, of three looks: C) -----
+   The phone's parts a size class larger (--ui-s, above) and a tablet's own cards, as iPadOS lays
+   them out: a menu is a popover by its button, the welcome card, the symbol search, the indicators
+   and Settings are form sheets in the middle, the lists (watchlist, alerts, drawings, trades) and
+   More a panel at the right above the tab bar. The Draw tray and the replay's card keep to the
+   middle. Lengths here are in the shell's own pixels (zoomed). */
+
+/* The room between the header and the tab bar (or the keyboard). */
+html.tablet {
+  --m-below-header: calc(var(--m-header-h) + env(safe-area-inset-top) + 16px);
+}
+
+/* Menus: by their button (contextMenu.ts places them), a finger's rows. */
+html.tablet .context-menu {
+  min-width: 240px;
+  max-height: calc(100dvh / var(--ui-s) - 16px);
+  padding: 6px;
+  overflow-y: auto;
+  border-radius: var(--r-xl);
+}
+
+html.tablet .context-menu.grid-menu {
+  width: 300px;
+}
+
+/* A More tile's menu (source, layout, image): where More was, above its tab. */
+html.tablet .context-menu.from-more {
+  top: auto !important;
+  right: calc(var(--m-card-gap) + env(safe-area-inset-right));
+  bottom: var(--m-above);
+  left: auto !important;
+  width: 340px;
+}
+
+/* Sheets: no phone's width limit. */
+html.tablet .m-sheet {
+  max-width: none;
+}
+
+/* The welcome card (and a sheet over everything): a form sheet in the middle. */
+html.tablet .m-sheet.m-welcome-sheet,
+html.tablet .m-sheet.full {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: min(460px, calc(100% - 64px));
+  height: fit-content;
+  max-height: calc(100% - 64px);
+  margin: auto;
+  padding-bottom: 0;
+}
+
+html.tablet .m-welcome-sheet .m-sheet-head {
+  padding: 4px 16px 4px 30px;
+}
+
+html.tablet .m-welcome {
+  gap: 24px;
+  padding: 12px 30px 28px;
+}
+
+/* The lists and More: a panel at the right, above the tab bar, as tall as what it holds. */
+html.tablet .m-sheet.dock,
+html.tablet .m-sheet.fit:not(.m-welcome-sheet) {
+  left: auto;
+  width: 380px;
+  height: auto;
+  max-height: calc(100% - var(--m-below-header) - var(--m-above));
+  margin: 0;
+}
+
+/* The symbol search: a form sheet between the header and the tab bar (or the keyboard). */
+html.tablet .symbol-sheet {
+  top: var(--m-below-header);
+  right: 0;
+  bottom: var(--m-above);
+  left: 0;
+  width: min(680px, calc(100% - 64px));
+  height: min(760px, calc(100% - var(--m-below-header) - var(--m-above)));
+  margin: auto;
+}
+
+/* The indicators: the same. */
+html.tablet .indicator-dialog {
+  align-items: center;
+  padding: var(--m-below-header) 32px var(--m-above);
+}
+
+html.tablet .indicator-dialog-box {
+  max-width: 680px;
+  height: min(720px, 100%);
+}
+
+html.mobile.tablet.keyboard .indicator-dialog-box {
+  height: 100%;
+}
+
+/* An indicator's settings: a form sheet in the middle. */
+html.tablet .indicator-settings {
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0;
+  left: 0 !important;
+  width: min(480px, calc(100% - 64px));
+  height: fit-content;
+  max-height: calc(100% - 2 * var(--m-below-header));
+  margin: auto;
+}
+
+/* Settings: a form sheet, its pages listed at the left (as on the desktop). */
+html.tablet #settingsDialog {
+  width: min(760px, calc(100vw / var(--ui-s) - 64px));
+}
+
+html.tablet .settings-body,
+html.tablet .settings-body.staged {
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 20px;
+}
+
+html.tablet .settings-tab {
+  height: 40px;
+}
+
+html.tablet .settings-pages {
+  height: min(640px, calc(64vh / var(--ui-s)));
+}
+
+/* The Draw tray and the replay's card: in the middle, no wider than a hand's reach. */
+html.tablet.m-tools-open .m-tray {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+html.tablet .m-replay:not(.hidden) {
+  width: min(760px, calc(100% - 2 * var(--m-card-gap)));
+  margin: 6px auto 0;
+  box-sizing: border-box;
 }
 
 /* --- motion (maintainer, 2026-12-27: "use animations generally") -----------------------------

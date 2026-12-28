@@ -1,3 +1,4 @@
+import { zoomOf } from './zoom';
 import { leave } from './motion';
 import { outsideTapOnlyCloses, pressLayer, type PressLayer } from './pressLayer';
 
@@ -201,10 +202,12 @@ export function showContextMenu(clientX: number, clientY: number, entries: MenuE
   }
 
   document.body.append(menu);
-  // Keep it on screen.
+  // Keep it on screen. Measured in page pixels; placed in its own, which a touch screen's larger
+  // UI zooms (ui/zoom.ts).
   const r = menu.getBoundingClientRect();
-  const x = Math.min(clientX, window.innerWidth - r.width - 6);
+  const x = Math.max(6, Math.min(clientX, window.innerWidth - r.width - 6));
   const y = clientY + r.height > window.innerHeight - 6 ? Math.max(6, clientY - r.height) : clientY;
-  menu.style.left = `${x}px`;
-  menu.style.top = `${y}px`;
+  const z = zoomOf(menu);
+  menu.style.left = `${x / z}px`;
+  menu.style.top = `${y / z}px`;
 }

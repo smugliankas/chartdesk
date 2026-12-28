@@ -1020,16 +1020,25 @@ function moreModel(): MoreModel {
       scale('auto', 'auto', t('page.scaleAuto'), active.cc.isAutoScale(), () => active.controls.toggleAutoScale()),
     ],
     tiles: [
-      { id: 'source', icon: ICONS.source, label: source, title: `${t('page.dataSource')}: ${source}`, action: () => showContextMenu(0, 0, sourceEntries()) },
-      { id: 'layout', icon: LAYOUT_ICONS[layout.kind], label: t('app.layout'), title: `${t('app.layout')}: ${LAYOUT_NAMES[layout.kind]}`, action: () => showContextMenu(0, 0, layoutEntries()) },
+      { id: 'source', icon: ICONS.source, label: source, title: `${t('page.dataSource')}: ${source}`, action: () => moreMenu(sourceEntries()) },
+      { id: 'layout', icon: LAYOUT_ICONS[layout.kind], label: t('app.layout'), title: `${t('app.layout')}: ${LAYOUT_NAMES[layout.kind]}`, action: () => moreMenu(layoutEntries()) },
       { id: 'drawings', icon: ICONS.layers, label: t('page.moreDrawings'), title: t('page.drawingsOnSymbol'), action: () => showLentView('drawings', t('page.drawingsOnSymbol')) },
       { id: 'trades', icon: ICONS.trades, label: t('page.moreTrades'), title: t('page.tradesInReplay'), action: () => showLentView('trades', t('page.tradesInReplay')) },
-      { id: 'image', icon: ICONS.camera, label: t('page.moreImage'), title: t('page.chartImage'), action: () => showContextMenu(0, 0, [{ heading: t('page.chartImage') }, ...snapshotEntries()]) },
+      { id: 'image', icon: ICONS.camera, label: t('page.moreImage'), title: t('page.chartImage'), action: () => moreMenu([{ heading: t('page.chartImage') }, ...snapshotEntries()]) },
       ...(fullscreenOk ? [{ id: 'fullscreen', icon: ICONS.fullscreen, label: t('page.fullScreen'), action: () => fullscreen.toggle() }] : []),
       { id: 'settings', icon: ICONS.settings, label: t('page.settings'), action: () => settingsDialog.open() },
       { id: 'about', icon: ICONS.info, label: t('page.about'), action: () => $('about').click() },
     ],
   };
+}
+
+/**
+ * A menu from a More tile of the phone shell: it has no button of its own on screen (More's sheet
+ * closes), so it shows where More was (mobile.css `from-more`: from the bottom on a phone, above
+ * the More tab on a tablet).
+ */
+function moreMenu(entries: MenuEntry[]): void {
+  showContextMenu(0, 0, entries, undefined, { className: 'from-more' });
 }
 
 /** The data sources, for the phone shell (its header leaves the source out). */

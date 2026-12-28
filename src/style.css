@@ -83,6 +83,14 @@
   --text-glyph: 16px;
   /* A box typed in on a touch screen (the phone shell, src/mobile/mobile.css): iOS zooms into smaller ones. */
   --text-touch: 16px;
+  /*
+   * The scale of the app's own UI (bars, menus, sheets, dialogs; never the chart), by size class:
+   * 1 with a mouse and on a phone, larger on a tablet and for the desktop layout used by finger
+   * (end of this file; src/mobile/mobile.css). Drawn by `zoom` on those parts, so inside them a
+   * length is in their own pixels: viewport units and places measured on the page are divided by
+   * it there (src/ui/zoom.ts).
+   */
+  --ui-s: 1;
   color-scheme: dark;
 }
 
@@ -966,7 +974,7 @@ body .window-close:hover:not(:disabled) {
   align-items: center;
   gap: 2px;
   width: 58px;
-  padding: calc(var(--top-h, 88px) + 6px) 0 6px;
+  padding: calc(var(--top-h, 88px) / var(--ui-s) + 6px) 0 6px;
   background: var(--panel);
   border-right: 1px solid var(--border);
   overflow-y: auto;
@@ -1686,7 +1694,7 @@ input.switch:disabled {
   right: 0;
   z-index: 20;
   width: 320px;
-  max-height: 70vh;
+  max-height: calc(70vh / var(--ui-s));
   overflow-y: auto;
   padding: 12px;
   background: var(--panel);
@@ -2928,7 +2936,7 @@ body.light #tooltip {
   width: 260px;
   min-width: 200px;
   flex-shrink: 0;
-  padding-top: var(--top-h, 88px);
+  padding-top: calc(var(--top-h, 88px) / var(--ui-s));
   background: var(--panel);
   border-left: 1px solid var(--border);
   min-height: 0;
@@ -4059,7 +4067,7 @@ button.with-label svg {
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding-top: 10vh;
+  padding-top: calc(10vh / var(--ui-s));
   background: rgba(0, 0, 0, 0.35);
   animation: fade-in var(--t-fast) ease-out;
 }
@@ -4072,8 +4080,8 @@ body.light .indicator-dialog {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  width: min(720px, calc(100vw - 32px));
-  height: min(540px, 80vh);
+  width: min(720px, calc(100vw / var(--ui-s) - 32px));
+  height: min(540px, calc(80vh / var(--ui-s)));
   padding: 14px;
   background: var(--panel);
   border: 1px solid var(--border);
@@ -4520,12 +4528,12 @@ body.light .symbol-sheet-overlay {
 .symbol-sheet {
   position: absolute;
   left: 50%;
-  top: calc(var(--top-h, 90px) + 12px);
+  top: calc(var(--top-h, 90px) / var(--ui-s) + 12px);
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
-  width: min(1080px, calc(100vw - 32px));
-  height: min(690px, calc(100vh - var(--top-h, 90px) - 28px));
+  width: min(1080px, calc(100vw / var(--ui-s) - 32px));
+  height: min(690px, calc((100vh - var(--top-h, 90px)) / var(--ui-s) - 28px));
   overflow: hidden;
   border: 1px solid var(--glass-line);
   border-radius: var(--r-xl);
@@ -5228,7 +5236,7 @@ body.light .symbol-sheet-overlay {
 /* --- Keyboard shortcuts dialog ------------------------------------------------------- */
 
 dialog.shortcuts-dialog {
-  max-width: min(820px, calc(100vw - 32px));
+  max-width: min(820px, calc(100vw / var(--ui-s) - 32px));
   width: 820px;
 }
 
@@ -5254,7 +5262,7 @@ dialog.shortcuts-dialog {
 
 #settingsDialog {
   /* As wide as the preview beside the settings needs (at the end of this file). */
-  max-width: calc(100vw - 32px);
+  max-width: calc(100vw / var(--ui-s) - 32px);
 }
 
 .settings-body {
@@ -5296,7 +5304,7 @@ dialog.shortcuts-dialog {
 .settings-pages {
   min-width: 0;
   /* The same height for every page, so the dialog doesn't jump when switching. */
-  height: min(500px, 64vh);
+  height: min(500px, calc(64vh / var(--ui-s)));
   overflow-y: auto;
   padding-right: 4px;
 }
@@ -5318,11 +5326,11 @@ dialog.shortcuts-dialog {
 
 dialog.licenses-dialog {
   width: 760px;
-  max-width: calc(100vw - 32px);
+  max-width: calc(100vw / var(--ui-s) - 32px);
 }
 
 #licensesText {
-  height: min(520px, 60vh);
+  height: min(520px, calc(60vh / var(--ui-s)));
   margin: 8px 0 0;
   padding: 12px;
   overflow: auto;
@@ -5974,4 +5982,31 @@ html.touch body {
 html.touch .context-shortcut:not(.context-value),
 html.touch .ss-foot {
   display: none;
+}
+
+/* The desktop layout used by finger (an iPad held sideways; maintainer, 2026-12-28: "one standard
+   on every device"): its bars, menus, the symbol search and the dialogs a size class larger, as the
+   phone shell's on a tablet (src/mobile/mobile.css), and menu rows a finger's height. The chart
+   keeps its own size. */
+html.touch:not(.mobile) {
+  --ui-s: 1.12;
+}
+
+html.touch:not(.mobile) :is(#top, #sidebar, #rightPanel, .context-menu, .symbol-sheet-overlay, .indicator-dialog, dialog) {
+  zoom: var(--ui-s);
+}
+
+html.touch:not(.mobile) .context-item {
+  height: 36px;
+}
+
+/* The top bar is wider in its own pixels than the window's steps (above) see: the narrowest
+   window's spacing, so the timeframes keep their room. */
+html.touch:not(.mobile) .toolbar {
+  gap: 6px;
+  padding: 8px;
+}
+
+html.touch:not(.mobile) #symbol {
+  width: 104px;
 }

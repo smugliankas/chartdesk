@@ -77,6 +77,15 @@
 - **No tooltip stuck after a tap** (an iPad in the wide layout: "Exit full screen" stayed under
   the button over the others): tooltips show only for a mouse (or an iPad's trackpad) resting on
   a button, never after a finger's tap, and they go when the window changes size.
+- **One scale on every screen**: a tablet no longer shows the phone's parts at a phone's size.
+  On an iPad held upright the header, tab bar, Draw tray, menus, sheets and dialogs are drawn a
+  size larger (a step more on the bigger iPads) and laid out as a tablet app's: a menu opens as a
+  popover just under its button; the welcome card, the symbol search, the indicators and an
+  indicator's settings are cards in the middle; Settings lists its pages at the left; the
+  watchlist, alerts and More are a panel at the right, above the tab bar, as tall as what they
+  hold. Held sideways, the desktop layout is drawn a size larger too, with menu rows a finger's
+  height. The chart keeps its own size. Phones are as before, but Settings on a phone held
+  sideways now fits the screen (its buttons were below the edge).
 - **Drawing with a finger**, as in TradingView's app, on phones and tablets: with a tool on, its
   crosshair sits a little above the finger, so the finger never hides where the point goes; lift
   it to place the point. The brush draws above the finger too. With the cursor, a tap selects a
