@@ -889,6 +889,15 @@ test.describe('on a phone’s first visit', () => {
     await expect(card.locator('h2')).toHaveText('Welcome to ChartDesk');
     await expect(card.locator('.m-welcome-tips b')).toHaveText(['Press and hold', 'Draw', 'Replay', 'Add to Home Screen']);
     await expectCard(app, '.m-sheet.m-welcome-sheet');
+    // A small card with room inside (maintainer, 2026-12-28: it filled its card edge to edge).
+    const box = (await card.boundingBox())!;
+    expect(box.width).toBeLessThanOrEqual(344);
+    expect(box.height).toBeLessThan(600);
+    for (const part of ['.m-welcome-tips', '.m-welcome-charts', '.m-welcome-go']) {
+      const b = (await card.locator(part).boundingBox())!;
+      expect(b.x - box.x).toBeGreaterThanOrEqual(20);
+      expect(box.x + box.width - (b.x + b.width)).toBeGreaterThanOrEqual(20);
+    }
     await card.locator('.m-welcome-chart[data-chart="gold"]').tap();
     await expect(card.locator('.m-welcome-chart[data-chart="gold"]')).toHaveAttribute('aria-checked', 'true');
     await card.locator('.m-welcome-go').tap();
@@ -966,6 +975,37 @@ test.describe('on a tablet', () => {
     await app.setViewportSize(TABLET_UPRIGHT.viewport);
     await expect(app.locator('#mobileHeader')).toBeVisible();
     await expect(app.locator('#top')).toBeHidden();
+  });
+});
+
+test.describe('opened from the home screen', () => {
+  test.describe('on a tablet held sideways', () => {
+    test.use(TABLET);
+
+    test('the desktop layout keeps clear of the status bar and the home indicator', async ({ app, page, browserName }) => {
+      test.skip(browserName !== 'chromium', 'safe areas are set through Chromium’s DevTools protocol');
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride' as never, { insets: { top: 24, bottom: 20, left: 0, right: 0 } } as never);
+      await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+      await page.reload();
+      await expect(app.locator('#top')).toBeVisible();
+      expect((await app.locator('#top').boundingBox())!.y).toBeGreaterThanOrEqual(24);
+      const chart = await chartBox(app);
+      expect(chart.y + chart.height).toBeLessThanOrEqual(834 - 20);
+    });
+  });
+
+  test.describe('on a phone', () => {
+    test.use(PHONE);
+
+    test('the status bar takes the app bars’ color, light in the light theme', async ({ app, page }) => {
+      const color = () => app.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content);
+      expect(await color()).toBe(await app.evaluate(() => getComputedStyle(document.body).getPropertyValue('--panel').trim()));
+      await page.evaluate(() => localStorage.setItem('chartdesk:appearance', JSON.stringify({ theme: 'light' })));
+      await page.reload();
+      await expect(app.locator('#mobileHeader')).toBeVisible();
+      expect(await color()).toMatch(/^#fff(fff)?$/);
+    });
   });
 });
 

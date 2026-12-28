@@ -70,6 +70,7 @@ import { createWatchlist } from './ui/watchlist';
 import { setupGlassTop } from './layout/glassTop';
 import { setupScrollbars } from './ui/scrollbars';
 import { setupMobileMode } from './mobile/mode';
+import { setupStandalone, syncThemeColor } from './app/standalone';
 import type { MobileHost } from './mobile/host';
 import type { MoreModel } from './mobile/more';
 import type { MobileShell } from './mobile/shell';
@@ -86,6 +87,7 @@ translatePage();
 setupScrollbars();
 // Phones, tablets held upright and narrow windows: the phone shell (`html.mobile`; src/mobile/,
 // put together at the end of this file). Never in the desktop app.
+if (!IS_DESKTOP) setupStandalone();
 const mobile = setupMobileMode(!IS_DESKTOP);
 
 const providerSelect = $<HTMLSelectElement>('provider');
@@ -299,6 +301,7 @@ function applyAppearance(a: Appearance): void {
   }
   saveAppearance(a);
   document.body.classList.toggle('light', a.theme === 'light');
+  syncThemeColor();
   document.body.style.setProperty('--up', a.upColor);
   document.body.style.setProperty('--down', a.downColor);
   document.body.style.setProperty('--chart-text', effectiveTextColor(a));
@@ -1095,3 +1098,4 @@ void initDrawingStorage().then(() => {
   for (const i of shownPanels(layout)) panels[i].show(layout.panels[i]);
   syncActiveUi();
 });
+

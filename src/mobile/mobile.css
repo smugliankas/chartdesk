@@ -816,18 +816,32 @@ html.mobile .m-sheet .dl-row {
 
 /* --- More (more.ts): tab cards, vol / log / auto, an icon grid ------------------------------ */
 
-/* The welcome card (welcome.ts): the gestures, the home screen, a market to start from. */
+/* The welcome card (welcome.ts): the gestures, the home screen, a market to start from. A
+   smaller card with room around its parts (maintainer, 2026-12-28: it filled its card edge to
+   edge and the card was too big). */
+.m-sheet.m-welcome-sheet {
+  max-width: 344px;
+}
+
+.m-welcome-sheet .m-sheet-head {
+  padding: 0 12px 2px 22px;
+}
+
+.m-welcome-sheet .m-sheet-head h2 {
+  font-size: var(--text-lg);
+}
+
 .m-welcome {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 2px 2px 14px;
+  gap: 20px;
+  padding: 10px 22px 18px;
 }
 
 .m-welcome-tips {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -838,15 +852,15 @@ html.mobile .m-sheet .dl-row {
   align-items: flex-start;
   gap: 12px;
   font-size: var(--text-sm);
-  line-height: 1.35;
+  line-height: 1.4;
   color: var(--muted);
 }
 
 .m-welcome-tips b {
   display: block;
-  margin-bottom: 1px;
+  margin-bottom: 2px;
   color: var(--text);
-  font-size: var(--text-md);
+  font-size: var(--text-base);
   font-weight: 600;
 }
 
@@ -855,21 +869,22 @@ html.mobile .m-sheet .dl-row {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 30px;
+  height: 30px;
+  margin-top: 1px;
   border-radius: 50%;
   background: var(--glass-control);
   color: var(--text);
 }
 
 .m-welcome-icon svg {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
 }
 
 .m-welcome-start h3 {
-  margin: 0 0 8px;
-  font-size: var(--text-md);
+  margin: 0 0 10px;
+  font-size: var(--text-base);
   font-weight: 600;
 }
 
@@ -881,8 +896,8 @@ html.mobile .m-sheet .dl-row {
 
 html.mobile .m-welcome-chart {
   flex-direction: column;
-  gap: 6px;
-  height: 84px;
+  gap: 5px;
+  height: 66px;
   padding: 0 4px;
   border: none;
   border-radius: var(--r-lg);
@@ -893,7 +908,7 @@ html.mobile .m-welcome-chart {
 }
 
 .m-welcome-chart .sym-icon {
-  --size: 26px;
+  --size: 20px;
 }
 
 .m-welcome-chart span {
@@ -904,13 +919,13 @@ html.mobile .m-welcome-chart {
 }
 
 .m-welcome-chart b {
-  font-size: var(--text-md);
+  font-size: var(--text-base);
   font-weight: 600;
 }
 
 .m-welcome-chart small {
   color: var(--muted);
-  font-size: var(--text-xs);
+  font-size: var(--text-2xs);
 }
 
 html.mobile .m-welcome-chart.on {
@@ -931,8 +946,8 @@ html.mobile .m-welcome-chart.on small {
 }
 
 html.mobile .m-welcome-go {
-  height: 44px;
-  font-size: var(--text-md);
+  height: 40px;
+  font-size: var(--text-base);
 }
 
 .m-more {

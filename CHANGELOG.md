@@ -53,6 +53,13 @@
   15-minute chart with the killzones). The page can be added to the home screen (iOS and
   Android), where it opens without the browser's bars, with our own icon. Tried on Android's
   screen size and Chrome too.
+- **Phones and tablets from the home screen.** Opened from its home-screen icon, the app now
+  fills the screen to the bottom: iOS 26 used to lay it out a status bar short, leaving an empty
+  strip under the tab bar. The status bar takes the app's colors (light in the light theme, from
+  the next start), and on an iPad held sideways the desktop layout keeps clear of the status bar
+  and the home indicator. Checked on an iPhone and an iPad (upright and sideways) in the iOS
+  Simulator.
+- **A smaller welcome card** with room around its parts and shorter tips.
 - **Phones: a floating tab bar.** The bottom bar is a capsule floating over the chart's own
   color, clear of the screen's sides and bottom, with a fill that slides to the tab that is on.
   The Draw tray and the replay controls float above it as cards to match. Sideways the capsule
